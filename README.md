@@ -1,32 +1,52 @@
 # JourneyOS
 
-JourneyOS is a new project with an engineering, documentation, and security
-foundation. Product requirements have not yet been defined. There is no application
-source code, dependency installation, deployment, or remote repository at this stage.
+JourneyOS is an AI-powered customer journey orchestration platform for residential
+property management. One agent combines contextual retrieval, typed tools, and
+deterministic business rules to produce persistent, auditable operational outcomes.
+All people, properties, messages, and operational data must be synthetic.
 
-## Start here
+## Current phase
 
-- [Engineering standards](AGENTS.md)
-- [Agent execution framework](LOOP_ENGINEERING.md)
-- [Development and secret scanning](docs/DEVELOPMENT.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Technology stack](docs/TECH_STACK.md)
-- [API](docs/API.md)
-- [Decision record](docs/DECISIONS.md)
+The foundation, private repository, Phase 1 architecture, and P1-P5 are approved.
+Only M1 application foundation is authorized. Business workflows and the full
+dashboard belong to later milestones. Live model execution remains disabled.
 
-## Local environment
+## Lean MVP
 
-Use native Windows and PowerShell. Python, Node.js, npm, Git, GitHub CLI, and Gitleaks
-are already installed. Do not reinstall tools or install application dependencies
-as part of this foundation. Follow the development guide to activate hooks in a
-future clone. `.env.example` contains empty configuration placeholders only.
+- Leasing recovery: retrieve context, validate alternatives, record an offer, and
+  recover only after explicit acceptance of a valid offer.
+- Maintenance resolution: triage reports, create or reuse orders, escalate urgent
+  issues deterministically, and preserve the existing issue on duplicates.
+- A light dashboard with journeys/replay, context graph, agent activity, work
+  orders, evaluation results, and an interactive runner for three scenarios.
+- Exactly four primary KPIs, calculated from persisted application records.
 
-## Requirements awaiting definition
+The agreed stack uses a Next.js interface, Python/FastAPI backend,
+SQLAlchemy/SQLite persistence, NetworkX contextual retrieval, and the official
+OpenAI Python SDK. Automated tests use deterministic model mocks. Detailed
+contracts follow the approved architecture; M1 does not implement business workflows.
 
-- Intended users and the problem JourneyOS will solve.
-- Initial use cases, scope, and explicit exclusions.
-- Acceptance criteria and nonfunctional requirements.
-- Data handling, access control, and integration requirements.
+## Documentation
 
-Technology and architecture choices remain pending those requirements. Stop after
-the foundation and obtain approval before starting the next phase.
+| Document | Purpose |
+| --- | --- |
+| [Product requirements](docs/PRODUCT_REQUIREMENTS.md) | Scope, policy, UI acceptance, and KPI definitions |
+| [Architecture](docs/ARCHITECTURE.md) | Services, graph, agent boundary, and sequence |
+| [Data model](docs/DATA_MODEL.md) | Entities, integrity, states, and timestamps |
+| [API](docs/API.md) | HTTP contracts and typed tools |
+| [Technology stack](docs/TECH_STACK.md) | Agreed stack and compatibility gate |
+| [Evaluation](docs/EVALUATION.md) | Mandatory scenarios and failure assertions |
+| [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Four-to-six-day milestones and gates |
+| [Development](docs/DEVELOPMENT.md) | Windows, secrets, checks, and future setup |
+| [Decisions](docs/DECISIONS.md) | Approved P1-P5, refinements, and deferred decisions |
+
+## Working rules
+
+Read [AGENTS.md](AGENTS.md) and [LOOP_ENGINEERING.md](LOOP_ENGINEERING.md).
+Use native Windows and PowerShell; no WSL or Docker. Existing security controls
+remain: sanitized .env.example, Gitleaks built-in rules, the active local hook,
+and GitHub Actions secret scanning. Future clones must activate the hook.
+
+The architecture checkpoint commit/push is authorized. M1 application changes
+require completion review before any commit/push. Verified startup commands will
+be recorded in the development guide after runtime validation.

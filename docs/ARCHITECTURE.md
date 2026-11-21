@@ -1,31 +1,203 @@
 # Architecture
 
-## Status
+## Status and scope
 
-Awaiting project requirements. No application architecture or deployment topology
-has been selected.
+Approved MVP design. [DECISIONS.md](DECISIONS.md) records P1-P5 approval and
+refinements. Only M1 application foundation is currently authorized. One modular monolith serves a
+local synthetic demo; it is not a production property-management deployment.
 
-## Product context and boundaries
+## System architecture
 
-Pending: intended users, workflows, external systems, and scope.
+~~~mermaid
+flowchart LR
+    UI["Next.js dashboard and scenario runner"] --> HTTP["FastAPI routes and Pydantic contracts"]
+    HTTP --> Services["Leasing / Maintenance / Journey / Metrics services"]
+    HTTP --> Runner["Bounded single-agent runner"]
+    Runner --> Context["Scoped context projection: NetworkX"]
+    Context --> Repo["SQLAlchemy repositories"]
+    Runner --> Model["Model adapter: deterministic mock or approved SDK"]
+    Runner --> Tools["Typed tool dispatcher and permission checks"]
+    Tools --> Services
+    Services --> Repo
+    Repo --> DB[("SQLite authoritative store")]
+    HTTP --> Eval["Evaluation harness: isolated synthetic stores"]
+    Eval --> Runner
+    Services --> Audit["Audit append within business transaction"]
+    Audit --> Repo
+~~~
 
-## Responsibility boundaries
+The frontend contains presentation and API calls, not business policy or secrets.
+Routes validate HTTP input and establish the server-owned actor/property scope.
+Services own state machines and policies; repositories own database access.
+The runner owns budgets and model I/O; the tool dispatcher calls the same services
+as operator routes. Metrics read records; the evaluation harness checks real effects.
 
-The engineering standard requires separating frontend, backend, business logic,
-and database responsibilities where applicable. Components, module boundaries,
-and interfaces will be defined after requirements are approved.
+Proposed future layout: frontend/ for UI, backend/app/api, services, repositories,
+agent, context, and contracts, plus backend/tests. These are boundaries, not
+permission to implement M2 or later milestones. Keep modules cohesive and mostly <250 lines.
 
-## Data and trust boundaries
+## Authoritative data and transaction boundaries
 
-Pending: data types, ownership, sensitivity, authentication, authorization,
-retention, and integration boundaries.
+SQLite holds all entities, audit events, evidence snapshots, and evaluation results.
+No graph-only mutations or model-owned state exist. Foreign keys, unique event/effect
+keys, active-incident uniqueness, and version checks complement service guards.
 
-## Runtime and deployment
+Persist the input/run before model work. Each mutating action commits its business
+effect, outcome, transition, and audit together. Never keep a transaction open while
+waiting for a model. A failed later response cannot erase an earlier committed action;
+return PARTIAL/needs_review with the true effect list. Database failure rolls back
+that action and produces a safe error, never a success claim.
 
-Pending: execution model, hosting requirements, performance targets, reliability,
-and operational needs. Infrastructure changes require explicit approval.
+Urgency preflight invokes the same create/reuse and escalation handlers in one
+transaction before the first model call. Trace actual handler calls as POLICY,
+not fictitious agent choices. An urgent create cannot commit without its escalation.
+If this transaction fails, expose an urgent manual-review failure; do not claim
+dispatch, notification, or a work order that was not saved.
 
-## Validation
+One backend process handles the local workload. Conflicting commands use short
+transactions, a SQLite busy timeout of min(5 seconds, remaining deadline), uniqueness, and
+optimistic versions. Reject operations whose deadline is already exhausted.
+Surface a busy/conflict error; do not silently repeat writes or extend run budgets.
+Abandoned RUNNING rows past deadline are marked TIMED_OUT on next inspection,
+with saved effects exposed; never automatically restart an abandoned run.
 
-Pending: architecture acceptance criteria, risks, and relevant experiments.
-Record approved decisions in [DECISIONS.md](DECISIONS.md).
+## Context graph projection
+
+Use request-scoped NetworkX MultiDiGraph constructed from authorized SQL rows.
+Start with customer, journey, and maintenance apartment as typed roots. Retrieve
+only relevant adjacent records, then build a maximum two-hop neighborhood per root:
+50 nodes, 100 edges, last 10 interactions, last 10 audit events, and at most 20
+inventory candidates. Include omitted counts/truncation flags; never imply an
+incomplete candidate set means no inventory exists. Eligibility search uses scoped
+SQL over all inventory, returning the first 20 deterministic eligible results.
+
+No global graph build/cache is needed. Rebuild each request and revalidate writes
+against fresh SQLite records. Missing context fails visibly or requests review;
+a stale/deleted relationship never becomes authority for a mutation.
+Persist the exact evidence supplied to each run, with entity type/id/version,
+retrieval time, relation, and bounded excerpts. Replay uses that snapshot, while
+the graph screen labels current projections separately.
+
+~~~mermaid
+flowchart LR
+    Prospect -->|INTERESTED_IN| Apartment
+    Resident -->|RESIDES_IN| Apartment
+    Apartment -->|BELONGS_TO| Property
+    Prospect -->|HAS_JOURNEY| Journey
+    Resident -->|HAS_JOURNEY| Journey
+    Journey -->|BELONGS_TO| Property
+    Journey -->|HAS_INTERACTION| Interaction
+    Journey -->|OFFERED_ALTERNATIVE| Offer["LeasingOffer"]
+    Offer -->|FOR_APARTMENT| Apartment
+    Resident -->|REPORTED_ISSUE| Request["MaintenanceRequest"]
+    Request -->|HAS_WORK_ORDER| Order["WorkOrder"]
+    Journey -->|HAS_WORK_ORDER| Order
+~~~
+
+Each edge corresponds to a stored foreign key or join in DATA_MODEL.md.
+Multiple resident reports may point to the same order. Audit/model runs and
+evaluation results remain inspectable SQLite records; no separate graph persistence.
+
+## Single-agent execution
+
+~~~mermaid
+sequenceDiagram
+    participant UI as Dashboard
+    participant API as FastAPI
+    participant DB as SQLite/services
+    participant G as Context projection
+    participant R as Agent runner
+    participant M as Mock or approved model
+    participant T as Typed dispatcher
+    UI->>API: Synthetic event + event_id
+    API->>DB: Validate scope, insert or deduplicate event/run
+    alt Same event already exists
+        DB-->>API: Saved result or running status
+        API-->>UI: Same result, no reexecution
+    else New event
+        API->>DB: Urgency preflight; urgent create/reuse + escalate atomically
+        API->>G: Retrieve bounded authorized neighborhood
+        G->>DB: Scoped reads
+        G-->>R: Evidence snapshot and truncation
+        loop Within request/tool/token/time budgets
+            R->>M: Untrusted data separated from instructions + strict schemas
+            M-->>R: Structured decision or tool requests
+            R->>T: Validate schema, allowlist, scope, counters
+            T->>DB: Recheck rules/version; commit effect + audit
+            DB-->>R: Saved result or structured rejection
+        end
+        R->>DB: Save summary/reply/status/usage; preserve earlier effects
+        API-->>UI: Auditable result or partial/error
+    end
+~~~
+
+Use the seven exposed tools in [API.md](API.md). record_interaction is a
+runtime-owned ingress operation, not a model-controlled write tool.
+The runner may prefetch context; read tools can request only scoped refinements.
+Leasing recovery and maintenance lifecycle completion are guarded explicit events,
+never generic model-selected state changes.
+
+Strict Pydantic schemas reject extra fields, wrong types, unknown enums, and
+unknown tools. Structured final output: intent, proposed_action, evidence_refs,
+decision_summary, and reply_text. The summary explains the recorded business choice
+briefly, not hidden reasoning. Validate references against supplied evidence;
+render customer-facing confirmation only from committed effect results.
+On model refusal, malformed output, timeout, or unavailable service, persist a
+structured failure and show a safe deterministic outcome message/manual-review cue.
+
+## Trust and permissions
+
+Approved P1: bind frontend/backend to loopback; fixed server-side demo_operator
+with explicit allowed property IDs and allowed actions. The UI may select only
+seeded synthetic customers; it cannot supply role grants or change dataset kind.
+Reject nonloopback host/origin requests, allow only the configured frontend origin,
+validate Origin for mutations, and use JSON-only requests. No public port exposure.
+This is a demo boundary, not a substitute for production authentication.
+
+Treat customer text, history, graph labels, and tool output as untrusted data.
+Separate them from system/tool instructions; never concatenate text into SQL,
+commands, paths, URLs, or tool names. Do not provide browsing/shell/filesystem tools.
+Tools obtain actor/dataset/property from server context, not model arguments.
+Scope before reading, and recheck before writing. Prompt injection tests must
+attempt budget overrides, cross-property access, fake acceptance, and hidden tools.
+
+## Bounded usage and resource behavior
+
+P5 limits are canonical in PRODUCT_REQUIREMENTS.md. Count invalid tool attempts,
+including every call in a batch and policy preflight; stop dispatch when a limit
+is reached. Policy calls share the same run counters, not an additional allowance. Disable
+parallel tool execution and SDK automatic retries. Mutating tools execute serially.
+Each call reserves remaining time and conservative input/output tokens; include
+system text, schemas, context, and accumulated tool results in the input estimate.
+Use UTF-8 payload bytes plus a documented overhead allowance as a conservative
+reservation until an approved tokenizer exists. Store estimates and actual usage
+separately; reject calls whose reservation exceeds the remaining budget.
+
+Enforce the 60-second deadline before every tool/write and model request; cancel
+late model work and refuse late mutations. A timeout with persisted effects remains
+TIMED_OUT with partial_effects true and needs_review, not a false full rollback.
+Request-count/token/tool exhaustion yields PARTIAL if effects exist, otherwise
+FAILED, with a clear limit code. Do not restart automatically.
+
+## Aggregate live usage budget (disabled)
+
+A future live evaluation requires a separately approved aggregate call/spending
+cap, verified model/pricing, and a persisted reservation ledger. Proposed first
+evaluation ceiling is USD 1.00 from available API credits. This does not enable
+live mode. Before each future call, reserve conservative input plus maximum-output
+cost atomically against the aggregate budget as well as run limits. Fail closed
+if pricing, approval, remaining balance, or reservation is unavailable. Retain
+reservations for unknown usage/timeouts until reconciled; never assume they cost
+zero. Verify final call limits and current pricing before any activation.
+
+## Operational boundaries and tradeoffs
+
+The operations queue is a filtered persisted work-order view, not a new service.
+Audit is append-only through application APIs, not cryptographically tamper-proof.
+No outbound resident communication is sent; the UI shows the generated reply.
+Local SQLite and one process favor clarity over scale; measure contention and
+memory before adding concurrency. No Redis, vector database, graph service,
+microservices, scheduler, or orchestration framework is needed.
+
+See [EVALUATION.md](EVALUATION.md) for failure acceptance and
+[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for gated delivery.

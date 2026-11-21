@@ -47,6 +47,10 @@ adds requirements. Explicit user instructions take precedence.
 
 ## Current project scope
 
-JourneyOS currently contains an engineering and security foundation only.
-Product requirements, technology selections, and application architecture await
-human input. Do not invent them or treat candidate technologies as decisions.
+JourneyOS has an approved engineering foundation and private repository. Phase 1
+defines product requirements and architecture in the project documentation.
+P1-P5 and the MVP architecture are approved with the refinements recorded in
+docs/DECISIONS.md. M1 application foundation and its project-local dependencies
+are authorized; M2 and later milestones are not. Live model execution stays disabled.
+Only the architecture documentation checkpoint commit/push is authorized now.
+M1 application changes must remain uncommitted until the user reviews the report.

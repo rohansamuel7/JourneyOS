@@ -1,103 +1,126 @@
 # Development
 
-## Foundation status
+## Current phase
 
-Use native Windows and PowerShell. Existing tools are Python, Node.js, npm, Git,
-GitHub CLI, and Gitleaks. No application dependencies or source code exist yet.
-Do not reinstall existing software. Do not use WSL or Docker.
+The foundation, Phase 1 architecture, and P1-P5 are approved. The architecture
+documentation checkpoint commit/push is authorized, followed by M1 application
+foundation and required project-local dependency installation. Do not commit/push
+M1 application changes before completion review. M2+, live calls, and paid
+infrastructure are not authorized. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 Read [AGENTS.md](../AGENTS.md) and [LOOP_ENGINEERING.md](../LOOP_ENGINEERING.md).
-Application setup, run commands, and business tests await approved requirements.
+Use native Windows, PowerShell, and VS Code. Python, Node.js, npm, Git, GitHub CLI,
+and Gitleaks are already installed. Do not reinstall them; no WSL or Docker.
 
-## Local configuration
+## Future local layout and setup - proposed
 
-`.env.example` contains empty `OPENAI_API_KEY`, `OPENAI_MODEL`, and `DATABASE_URL`
-placeholders. Their presence does not select a provider, model, or database.
-When application configuration is authorized, copy the example to `.env` locally.
-Never place real values in the example or print credentials in commands or logs.
+During M1, use frontend/ for Next.js presentation and backend/
+for FastAPI routes/contracts, application services, persistence, context, model
+adapter/runner, synthetic seed utilities, and tests. Keep responsibilities separate
+without multiplying tiny layers. Most files should remain below 250 lines.
 
-## Activate the local pre-commit hook
+M1 first checks installed versions and existing files, then selects compatible
+dependencies and records reproducible versions. Application run/install commands
+will be added when manifests exist and are tested on Windows. This document does
+not provide speculative commands for nonexistent applications.
 
-The foundation configures `core.hooksPath` locally. Future clones must run:
+Use one backend process and a separate local Next.js development process. Future
+configuration binds to loopback and permits only the configured frontend origin.
+Normal demo and evaluation stores are isolated; never silently reset a database
+to fix a test or incompatible schema. Destructive resets need explicit approval.
 
-```powershell
+## Environment and model handling
+
+.env.example keeps empty OPENAI_API_KEY, OPENAI_MODEL, DATABASE_URL placeholders.
+Never commit real values, print credentials, send them to the browser, include them
+in fixtures, or copy provider debug errors into audit/log output.
+
+During M1, use ignored local environment files and server-side
+configuration. Default to the deterministic MOCK adapter without credentials or
+network access. Live mode requires separate explicit authorization, selected model,
+finite aggregate call/token/cost budget, and server configuration; a UI request cannot enable it.
+An absent key in MOCK mode is normal. An absent key in authorized LIVE mode must
+fail clearly, without falling back to unexpected model calls.
+
+All fixtures use seeded Faker data, stable IDs, controlled clocks, and explicit
+DEMO/EVALUATION dataset kinds. Test assertions check database outcomes, not canned
+dashboard values. Never use real residents or import production exports.
+
+## Local pre-commit hook
+
+The repository is configured with core.hooksPath = .githooks. Future clones run:
+
+~~~powershell
 git config --local core.hooksPath .githooks
 git config --local --get core.hooksPath
-```
+~~~
 
-Git for Windows uses its bundled hook launcher to invoke the PowerShell scanner;
-this does not require WSL or a separate shell installation. `.gitattributes` keeps
-the launcher in LF format. The scanner refreshes its process PATH from Windows
-machine and user settings to support clients opened before tool installation.
+Git for Windows uses its bundled hook launcher to invoke PowerShell; no WSL or
+additional shell installation is required. .gitattributes preserves LF on the
+launcher. The PowerShell scanner refreshes its process PATH from installed Windows
+machine/user settings, checks that the staged diff is readable, and invokes
+Gitleaks with all built-in rules, full redaction, and inline suppression disabled.
+A failed diff/scan or missing executable blocks the commit. Do not bypass it.
+Human approval is still required for every commit/push unless expressly authorized.
 
-The hook scans the staged diff, including the first commit, using
-`.gitleaks.toml`. It blocks commits on findings or scanner errors, including a
-missing Gitleaks executable. `--redact=100` redacts detected secrets, and
-`--ignore-gitleaks-allow` prevents inline suppression comments. Do not bypass it.
-The hook first validates that Git can read the staged diff, because Gitleaks may
-not propagate failures from its Git subprocess.
-Commit and push still require explicit human approval.
+## Documentation and security verification
 
-## Manual verification
+Run from the repository root, with installed Gitleaks available on the process PATH:
 
-Run from the repository root with Gitleaks on PATH:
-
-```powershell
-git status --short
+~~~powershell
+git status --short --branch
 git diff --check
 gitleaks dir --config .gitleaks.toml --redact=100 --no-banner --ignore-gitleaks-allow .
 if ($LASTEXITCODE -ne 0) { throw 'Working tree secret scan failed.' }
-powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .githooks/pre-commit.ps1
-if ($LASTEXITCODE -ne 0) { throw 'Staged secret scan failed.' }
-```
-
-The directory scan covers files before they are staged. After the first approved
-commit exists, also scan history:
-
-```powershell
 gitleaks git --log-opts="--all" --config .gitleaks.toml --redact=100 --no-banner --ignore-gitleaks-allow .
 if ($LASTEXITCODE -ne 0) { throw 'History secret scan failed.' }
-```
+git hook run pre-commit
+if ($LASTEXITCODE -ne 0) { throw 'Staged secret scan failed.' }
+~~~
 
-Inspect ignore behavior without displaying file contents:
+A staged scan alone does not cover unstaged documentation; always scan the working
+tree too. Check new-file contents, relative links, Mermaid source, encoding,
+whitespace, policy consistency, and required coverage. State whether diagrams were
+actually rendered; source inspection is not a visual rendering check.
 
-```powershell
-git check-ignore -v -- .env .env.local backend/.env.production credentials.json private.key local.sqlite3
+~~~powershell
+git check-ignore -v -- .env .env.local credentials.json private.key local.sqlite3
 git check-ignore -- .env.example
-```
+~~~
 
-The second command should return exit code 1 because the example is trackable.
-Git ignore rules do not protect files already tracked or files force-added to Git.
-Review changes and preserve secret scanning as a separate protection.
+The example should return exit code 1 (trackable). Ignore rules do not protect
+already-tracked/force-added secrets; preserve scanning as an independent defense.
 
-## GitHub Actions secret scan
+## GitHub Actions
 
-[The workflow](../.github/workflows/secret-scan.yml) runs on pushes, pull requests,
-and manual dispatch after a remote repository exists and the files are published
-with approval. It uses a Windows runner and PowerShell, read-only repository
-permissions, full-history checkout, and no persisted checkout credentials.
+[Secret scan](../.github/workflows/secret-scan.yml) is already present in the private
+repository and passed on the initial foundation push. It runs on push, pull request,
+and manual dispatch using a Windows runner/PowerShell, read-only permissions,
+full-history checkout, and no persisted checkout credentials. Gitleaks 8.30.1 and
+checkout are pinned; the release archive checksum is verified before execution.
+Both Git history and checked-out files are scanned with redaction.
 
-The job downloads pinned Gitleaks 8.30.1 from its official release, verifies the
-archive against the release's SHA-256 checksums, then scans full history and the
-checked-out files with redaction. No application dependencies are installed.
-The checkout action is pinned to a full commit hash. No separate Gitleaks action,
-license secret, or paid service is configured. Any future runner costs or hosting
-changes require approval.
+There are no custom detection allowlists, baselines, or disabled rules. Do not
+weaken detection. No separate Gitleaks action license or paid service is configured.
+Branch protection is not configured by this phase. The architecture documentation
+checkpoint is authorized for commit/push; M1 changes remain local pending review.
+Do not imply CI tested unpushed application changes.
 
-The configuration inherits all [built-in Gitleaks rules](https://github.com/gitleaks/gitleaks#configuration)
-without custom allowlists, baselines, or disabled rules. Do not weaken detection
-to hide a finding. Hooks are local and can be bypassed; CI is additional detection,
-not a branch-protection rule. Remote execution and branch protection await a remote
-repository and explicit authorization.
+## Future test workflow
 
-## Handling findings
+Run relevant Pytest cases after each meaningful business change; use isolated
+SQLite files, mock model responses, a frozen clock, and assertions for transactions,
+state transitions, duplicate races, scope, budget bounds, and failures.
+Never call a live model from automated tests or ordinary CI.
+Frontend verification includes build/typecheck and focused interaction/accessibility
+checks; add only test tooling justified by the critical behavior being verified.
 
-Stop the commit, remove the secret from the proposed change, and rerun scanning.
-If a real credential was exposed, rotate or revoke it through the provider without
-printing it. Discuss any history rewrite before taking destructive action. Report
-unresolved scanner failures; do not treat a failed scan as success.
+Follow Plan -> Implement -> Test -> Review -> Correct -> Validate. Track correction
+attempts; stop/report after three unsuccessful fixes to one issue. Do not weaken
+assertions, suppress errors, or hardcode application outcomes to pass a test.
 
-## Application development
+## Handling secret findings
 
-Pending: approved requirements, stack selection, setup, run commands, test strategy,
-and contribution workflow. Follow the execution loop for each authorized change.
+Stop, remove the secret from the proposed change, and rerun scanning. If a real
+credential was exposed, revoke/rotate it without printing it. Discuss destructive
+history rewrites before acting. Report failures and partial verification honestly.

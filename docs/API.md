@@ -1,28 +1,182 @@
-# API
+# API and tool contracts
 
-## Status
+## Status and common contract
 
-Awaiting project requirements. No endpoints, API framework, or protocol have been
-selected or implemented.
+Approved versioned HTTP surface at /api/v1. M1 implements only GET /health;
+all business endpoints remain future work. FastAPI/Pydantic schemas enforce contracts. JSON only; reject
+unknown fields and invalid enums, oversized input, and unauthorized resource IDs.
+No endpoint accepts arbitrary SQL, tool names, target state, role, or dataset path.
 
-## Consumers and use cases
+P1 local demo authority is server-owned (ARCHITECTURE.md). Derive property/dataset
+and allowed actions from server context. Customer IDs select authorized seeded
+synthetic subjects; they do not grant access. Apply the same rules to read endpoints,
+tools, operator commands, graph, evaluations, and metrics.
 
-Pending: API consumers, supported operations, and access patterns.
+IDs are UUIDs. UTC dates use ISO 8601 Z. Currency is integer USD cents.
+Lists default to 25 rows, maximum 100; use offset/limit and return total/has_more.
+Proposed message maximum: 4,000 characters and 16 KiB UTF-8. Invalid input returns
+422 before business writes. Never include keys, provider debug bodies, or hidden
+reasoning in requests stored for audit or responses.
 
-## Authentication and authorization
+## HTTP endpoints
 
-Pending: identities, permissions, trust boundaries, and credential handling.
+| Method and path | Input/query | Result |
+| --- | --- | --- |
+| GET /health | No parameters | M1 process liveness and enforced mock-only mode |
+| GET /properties | Authorized demo scope | Synthetic property choices |
+| GET /customers | property_id, kind PROSPECT/RESIDENT, pagination | Authorized scenario/customer choices |
+| GET /journeys | property_id, workflow, state, pagination | Persisted journeys and latest event |
+| GET /journeys/{id} | Authorized journey | Subject, current state, offers/order, outcomes, versions |
+| GET /journeys/{id}/timeline | pagination | Ordered messages, audit events, evidence refs; read-only replay |
+| GET /journeys/{id}/context | Fixed server limits | Current bounded nodes/edges, source versions, retrieved_at, truncated |
+| GET /agent-runs | journey_id/status, pagination | Saved run status, latency, available usage |
+| GET /agent-runs/{id} | Authorized run | Evidence snapshots, decision summary, tool events, errors/results |
+| GET /work-orders | property_id, status, priority, escalated, pagination | Canonical orders and linked reports |
+| GET /metrics | property_id, start, end | Exactly four primary metric objects under PR KPI formulas |
+| POST /events | event_id, customer {kind,id}, workflow, message, journey_id for LEASING | Saved interaction/run, journey linkage, outcome, reply, versions |
+| GET /events/{event_id} | Authorized event ID | Running/saved terminal result without reexecution |
+| POST /journeys/{id}/commands | event_id, expected_journey_version, discriminated command | Transactional recorded business event; no model call |
+| POST /evaluations | event_id, scenario A/B/C/SUITE, mode MOCK | New isolated synthetic dataset and saved assertion results |
+| GET /evaluations | pagination | Evaluation runs and mode/fixture versions |
+| GET /evaluations/{id} | Authorized evaluation | Assertions, expected/actual records, evidence and failure codes |
 
-## Contracts
+Commands are ACCEPT_OFFER, REJECT_OFFER, EXPIRE_OFFER, END_SEARCH, START_WORK,
+RESOLVE_WORK, CLOSE_WORK. Offer commands require offer_id; work commands require
+work_order_id and expected_work_order_version. Pydantic discriminated schemas
+reject irrelevant fields. ACCEPT_OFFER represents explicit confirmation in the
+synthetic customer control; it is never a model tool. Expiry is a guarded explicit
+command or incoming-event policy action, not a scheduler; it cannot expire a
+still-valid offer. Reads never silently expire offers or mutate journeys.
 
-Pending: paths or operations, request and response schemas, validation rules,
-pagination, versioning, and compatibility requirements.
+Commands enforce the transitions in DATA_MODEL.md, persist an Interaction event,
+and append audit. Reject invalid/stale/expired acceptance without writes. An
+expiry/rejection command can separately invalidate an offer and return AT_RISK.
+Resolve requires IN_PROGRESS; close requires RESOLVED. No arbitrary PATCH-state API.
 
-## Errors and limits
+LEASING events require journey_id; validate its workflow, prospect ownership,
+property/dataset scope, and nonterminal state. Never guess the latest journey if
+multiple exist. MAINTENANCE events forbid caller-selected journey_id: validated
+incident matching routes to the canonical case or creates a new one atomically.
+The seeded demo supplies initial leasing journeys; general journey creation is
+outside MVP. Missing/wrong leasing IDs fail before model execution/business writes.
 
-Pending: error format, failure scenarios, rate limits, timeouts, and retry behavior.
+## M1 health contract
 
-## Verification
+GET /api/v1/health returns HTTP 200 and exactly this JSON object:
 
-Pending: contract tests and examples derived from approved requirements. Examples
-must never contain real credentials or sensitive data.
+~~~json
+{"status":"ok","service":"journeyos-api","version":"0.1.0","model_mode":"mock","live_model_enabled":false}
+~~~
+
+Content type is application/json; reject unknown query parameters with 422.
+The response is strictly validated with no additional fields. This is process
+liveness, not proof that future business workflows or external services work.
+No credentials, model requests, or business writes are required.
+
+## Event delivery and failure behavior
+
+- event_id is the idempotency key, unique within a dataset, for every mutation.
+  Store normalized payload hash. Same ID/same payload returns the original result;
+  different payload returns 409 IDEMPOTENCY_CONFLICT.
+- Insert and claim the event/run transactionally before model work. The first
+  normal successful request returns 201; completed replays return 200; an existing
+  RUNNING event returns 202 plus poll URL. No second run starts for that key.
+- RUNNING records past their deadline are surfaced as TIMED_OUT/needs_review by
+  a bounded reconciliation step before returning status, with a single audit
+  event. No background worker or automatic reexecution is introduced.
+- Persist the incoming Interaction once via runtime-owned record_interaction.
+  Match existing maintenance orders before creating a new journey. Model-proposed
+  triage becomes validated runtime service input before any mutation dispatch.
+- Use per-effect transactions. The final result distinguishes SUCCEEDED, PARTIAL,
+  FAILED, TIMED_OUT, needs_review, and partial_effects, with actual committed IDs.
+- Expected model/budget failures after input acceptance return the saved result
+  envelope, not a fabricated successful outcome. Transport/storage failures may
+  return 503; callers can query/replay the same event ID to discover committed state.
+- On storage failure, never promise that an audit record exists. No blind retry.
+  No transaction remains open while waiting on a provider.
+
+## Structured errors and response shape
+
+Errors include code, safe message, correlation_id, event_id if known, retryable,
+and safe field_errors. Never echo raw exception bodies or credential-bearing input.
+
+| HTTP | Examples |
+| --- | --- |
+| 403 | SCOPE_DENIED, ACTION_DENIED, NON_DEMO_DATASET |
+| 404 | RESOURCE_NOT_FOUND within authorized scope; do not reveal cross-scope existence |
+| 409 | IDEMPOTENCY_CONFLICT, STALE_VERSION, INVALID_TRANSITION, OFFER_EXPIRED |
+| 422 | INVALID_ARGUMENT, INVALID_SCHEMA, MESSAGE_TOO_LARGE |
+| 503 | STORAGE_UNAVAILABLE; inspect the event before any operator-approved retry |
+
+A stored run result includes event_id, interaction_id, run_id, journey_id when
+assigned, processing_status, run_status, needs_review, partial_effects, outcome,
+reply, committed_effect_ids, and safe error. Final replies must match committed
+effects; uncertain delivery/status is displayed honestly.
+
+## Typed agent tools
+
+All tools use strict object schemas, forbid extra fields, validate UUIDs/enums,
+and obtain actor/dataset/property from server context. Normal traffic uses DEMO;
+only the trusted evaluation harness injects isolated EVALUATION scope. Model or
+browser arguments cannot select a store/scope. Calls reference only IDs
+present in authorized evidence. The dispatcher verifies the workflow allowlist.
+Expected versions are integers >=0; tool results return updated versions.
+
+| Tool | Arguments | Result and authority |
+| --- | --- | --- |
+| get_customer_context | customer_kind, customer_id | Bounded evidence, source versions, truncation; scoped read |
+| get_journey_history | journey_id | Last 10 interactions and 10 audit events with truncation; scoped read |
+| find_available_apartments | prospect_id | Up to 20 eligible apartments, ranking, eligibility facts, has_more; all filters from saved prospect |
+| create_leasing_offer | journey_id, apartment_id, expected_journey_version | Saved offer/expiry and ALTERNATIVE_OFFERED transition; derives budget/rent from fresh rows |
+| find_existing_work_orders | request_id | Matching open canonical order or no match/needs_review; deterministic key, not fuzzy text |
+| create_work_order | request_id, expected_journey_version | New canonical order or existing association; enforces uniqueness, triage, and urgent policy |
+| escalate_work_order | work_order_id, expected_work_order_version, reason_code | URGENT/REVIEW_CONCERN reason validated against evidence/permissions; escalation saved once, never downgrade |
+
+record_interaction is deliberately runtime-owned, not exposed to model argument
+selection. Run/event/effect IDs are also injected by the dispatcher. The model
+cannot invent them, grant itself approval, change a budget, set rent, resolve/close
+an order, mark RECOVERED, or supply arbitrary outcome/KPI values.
+
+create_work_order on an already-linked request returns its saved linkage. For
+distinct duplicate requests, it records DUPLICATE_PREVENTED once and returns the
+existing order; it does not create another journey or regress state.
+
+For urgent reports, policy dispatches the same typed create/reuse and escalation
+handlers in one database transaction before the model call. Both actual handler
+calls/results are audited as actor_kind POLICY, not falsely attributed to the
+model. A model-requested later repeat returns saved effects without a second
+escalation. If that transaction fails, surface urgent manual intervention; never
+claim the issue has been escalated.
+
+## Decision schema and context envelope
+
+The validated structured decision contains intent, proposed_action, category and
+location when applicable, concern flags, evidence_refs, concise summary, and reply.
+Allowed intents/actions are workflow-specific enums. Evidence references must
+resolve to saved scoped records. Summaries describe observable facts and chosen
+action, not hidden reasoning. Uncertain category/location maps to OTHER/UNKNOWN;
+it must not invent evidence to enable deduplication.
+
+Context includes customer preferences/budget or apartment, relevant history,
+current journey/offer/order, source IDs/versions, safety-rule results, and fixed
+limits. Mark all customer/history text as untrusted data. Persist snapshots and
+subsequent tool results actually supplied to each model request.
+
+Invalid output/refusal/provider timeout consumes its attempted call and yields
+a safe error or one bounded corrective turn if budget remains; never fall back to
+unvalidated text parsing. SDK network retries remain disabled. Ground the final
+reply in tool results; deterministic templates handle model failure honestly.
+
+## Metrics and evaluation isolation
+
+Metric values include value, unit, numerator/denominator where applicable,
+applicable_states, scope/window/as_of/computed_at, and no_data_reason. Only these
+keys are primary metrics: active_journeys, leasing_recovery_rate,
+average_maintenance_resolution_time, duplicate_maintenance_work_orders_prevented.
+No graph query or model response supplies aggregate truth.
+
+Normal endpoints cannot address evaluation datasets by supplying an ID/path.
+Evaluation routes resolve isolated stores server-side, invoke the same services,
+and never reset the DEMO database. MOCK is the only initially enabled mode.
+LIVE must fail closed until separately authorized/configured; no browser-submitted
+flag can enable it. No application API key is ever sent to the browser.
