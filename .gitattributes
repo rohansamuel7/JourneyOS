@@ -1,0 +1,10 @@
+# Stable text files; Git's hook launcher needs an LF shebang on Windows.
+* text=auto
+*.md text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.ps1 text eol=lf
+.githooks/pre-commit text eol=lf
+.env.example text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf

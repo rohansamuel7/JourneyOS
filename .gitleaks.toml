@@ -1,0 +1,5 @@
+title = "JourneyOS secret scanning"
+
+# Inherit all built-in rules without overrides, exclusions, or disabled rules.
+[extend]
+useDefault = true
