@@ -4,9 +4,9 @@
 
 P1-P5 and the MVP architecture were approved on 2026-11-21 in the user's
 architecture-refinement and M1 request. The refinements below are part of that
-approval. M1-M3 are approved, committed, and pushed. The M4 request authorizes
-maintenance resolution and its interface; M4 changes remain uncommitted for review.
-M5+ and live execution remain disabled.
+approval. M1-M4 are approved, committed, and pushed. The M5 request authorizes the
+unified dashboard and isolated saved mock evaluations; M5 remains uncommitted for
+review. M6+ and live execution remain disabled. No P1-P5 policy is changed by M5.
 
 ## Agreed requirements
 

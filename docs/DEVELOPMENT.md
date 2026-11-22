@@ -2,8 +2,8 @@
 
 ## Current scope and prerequisites
 
-M1-M3 are approved, committed, and pushed. M4 maintenance resolution is
-implemented locally and remains uncommitted for review. M5+, public
+M1-M4 are approved, committed, and pushed. M5 unified dashboard is
+implemented locally and remains uncommitted for review. M6+, public
 deployment, real data, live model calls, dependency installation, and paid
 infrastructure are not authorized in this milestone.
 
@@ -219,6 +219,32 @@ M4 adds nullable request triage and order-details JSON columns transactionally a
 startup. Existing rows, seed markers and the version-1 schema identity are preserved.
 The original dependency versions and startup scripts are unchanged.
 
+## Use the M5 operational dashboard
+
+Use the existing PowerShell startup scripts, then open http://127.0.0.1:3000.
+The shared navigation links to /, /journeys, /context, /activity, /leasing,
+/maintenance and /evaluations. On mobile, use the Navigation button.
+
+Overview keeps the four API metrics and property/window filters. Customer journeys
+adds workflow/state/property filters and individual /journeys/{id} pages. Inspect
+chronological records or load more history without reexecuting actions. In Context
+graph, select a journey, then click/focus a node or use the record selector to
+inspect fields and relationships. Agent activity shows saved runs and tool audits;
+mock usage is unavailable, not a fabricated token or price total.
+
+Leasing and Maintenance reuse the M3/M4 workspace controls. They change the normal
+synthetic demo. Evaluation results runs A (leasing offer without recovery), B
+(urgent water leak through mock failure), C (duplicate prevention), or their
+suite in separate stores. Inspect saved assertions after refresh/restart. A new run
+creates a new event; uncertain delivery retains the original event/payload for a
+manual retry. No live mode is exposed.
+
+Evaluation files are local ignored SQLite data under the demo file's parent,
+evaluations/<demo-dataset-id>. Keep them with that demo dataset when retaining
+saved results. No automatic deletion, destructive reset or retention action is
+exposed. Browser tests continue to use unique temporary demo/evaluation files.
+See [M5 verification](M5_VERIFICATION.md) for actual check results and limitations.
+
 ## Secret scanning
 
 ~~~powershell
@@ -242,8 +268,8 @@ force-added/already-tracked secrets. Keep examples, fixture data, logs, and erro
 responses free of credentials and real personal data.
 
 [GitHub Actions](../.github/workflows/secret-scan.yml) scans pushed history/files on
-Windows. Remote runs do not validate uncommitted M4 code. No application CI job
-or branch protection is introduced in M4.
+Windows. Remote runs do not validate uncommitted M5 code. No application CI job
+or branch protection is introduced in M5.
 
 ## Review and later work
 

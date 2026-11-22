@@ -3,8 +3,8 @@
 ## Status and purpose
 
 Approved Phase 1 specification, including P1-P5 refinements in
-[DECISIONS.md](DECISIONS.md). M1-M3 are approved; M4 maintenance is implemented
-locally for review. M5+ requirements define later scope.
+[DECISIONS.md](DECISIONS.md). M1-M4 are approved and committed; M5 operational
+dashboard is implemented locally for review. M6+ requires separate authorization.
 
 JourneyOS demonstrates measurable outcomes from one AI agent operating on
 persistent synthetic property-management data through authorized tools.

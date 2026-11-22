@@ -8,9 +8,9 @@ All people, properties, messages, and operational data must be synthetic.
 ## Current phase
 
 The foundation, private repository, Phase 1 architecture, and P1-P5 are approved.
-M1-M3 are approved, committed, and pushed. M4 adds deterministic maintenance
-triage, duplicate prevention, internal escalation, operator resolution/feedback,
-and the maintenance workspace. M4 changes await review; M5+ is not authorized.
+M1-M4 are approved, committed, and pushed. M5 adds the unified dashboard,
+journey explorer/details, interactive graph, agent activity, existing workflow
+pages, and isolated saved mock evaluations. M5 awaits review; M6+ is not authorized.
 Live model execution remains disabled.
 
 ## Lean MVP
@@ -27,7 +27,7 @@ The agreed stack uses a Next.js interface, Python/FastAPI backend,
 SQLAlchemy/SQLite persistence, NetworkX contextual retrieval, and the official
 OpenAI Python SDK. Automated tests use deterministic model mocks. Detailed
 contracts follow the approved architecture. The maintenance workflow uses fixed
-policy operations; the isolated evaluation-suite runner remains later work.
+policy operations; isolated A/B/C evaluation runs reuse the same workflow services.
 
 ## Documentation
 
@@ -45,6 +45,7 @@ policy operations; the isolated evaluation-suite runner remains later work.
 | [M2 verification](docs/M2_VERIFICATION.md) | Persistence, KPI, API, and dashboard verification |
 | [M3 verification](docs/M3_VERIFICATION.md) | Leasing recovery, context, offers, and acceptance evidence |
 | [M4 verification](docs/M4_VERIFICATION.md) | Maintenance safety, duplicate prevention, lifecycle, and acceptance evidence |
+| [M5 verification](docs/M5_VERIFICATION.md) | Unified dashboard, saved activity, isolated evaluations, and acceptance evidence |
 | [Decisions](docs/DECISIONS.md) | Approved P1-P5, refinements, and deferred decisions |
 
 ## Working rules
@@ -54,6 +55,6 @@ Use native Windows and PowerShell; no WSL or Docker. Existing security controls
 remain: sanitized .env.example, Gitleaks built-in rules, the active local hook,
 and GitHub Actions secret scanning. Future clones must activate the hook.
 
-M4 changes remain uncommitted pending review. Start the backend/frontend with
+M5 changes remain uncommitted pending review. Start the backend/frontend with
 scripts/Start-Backend.ps1 and scripts/Start-Frontend.ps1 from PowerShell. See the
 development guide for installation, verification, safe defaults, and exact commands.

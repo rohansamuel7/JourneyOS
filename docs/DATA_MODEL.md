@@ -4,7 +4,7 @@
 
 M2 implements all 13 business entities below in backend/app/models. Agent and
 evaluation tables were storage foundations. M3/M4 persist leasing and maintenance
-AgentRuns; the persisted evaluation runner remains later work.
+AgentRuns; M5 persists EvaluationRun/Result in separate evaluation files.
 SQLite is authoritative. Use SQLAlchemy models, enabled SQLite foreign keys,
 CHECK constraints, unique indexes, and transactional Python services.
 [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) owns policy/KPI definitions.
@@ -14,6 +14,17 @@ Money is integer USD cents. UTC timestamps serialize as ISO 8601 with Z and are
 assigned by the server. Persist dataset_kind DEMO/EVALUATION and dataset_id on
 every root; related rows inherit and must match dataset and property scope.
 Evaluation datasets use separate SQLite files; dashboard queries accept DEMO only.
+
+## M5 evaluation records
+
+No new entity or business schema change is required. Each evaluation event owns
+a server-derived UUID catalog file under evaluations/<demo-dataset-id>, next to
+the configured demo database. The original input is saved as internal RUN_INPUT
+metadata using EvaluationResult and excluded from public assertion totals.
+Scenario assertions store expected/actual JSON and actual dataset/entity evidence
+IDs. A deliberate new event receives fresh isolated scenario stores; redelivery
+reads the original run and cannot repeat its effects. Store identity and property
+scope are validated; no evaluation record is inserted into the DEMO database.
 
 ## Implemented storage lifecycle
 

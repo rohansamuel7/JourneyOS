@@ -42,12 +42,6 @@ export function Dashboard() {
   }
 
   return <div className="dashboard" aria-label="Operational overview">
-    <div className="leasing-launcher"><div><h2>Leasing recovery</h2><p>Inspect context and offer a better fit to a synthetic prospect.</p></div>
-      <Button variant="outline" aria-expanded={leasingOpen} onClick={() => setLeasingOpen((value) => !value)}>
-        {leasingOpen ? "Close leasing recovery" : "Open leasing recovery"}</Button></div>
-    <div className="maintenance-launcher"><div><h2>Maintenance resolution</h2><p>Track resident issues, internal escalation, and recorded repair outcomes.</p></div>
-      <Button variant="outline" aria-expanded={maintenanceOpen} onClick={() => setMaintenanceOpen((value) => !value)}>
-        {maintenanceOpen ? "Close maintenance workspace" : "Open maintenance workspace"}</Button></div>
     <div className="dashboard-filters">
       <label>Property<div className="select-wrap"><select value={filters.property}
         onChange={(event) => reload({ property: event.target.value, offset: 0 })}>
@@ -82,6 +76,14 @@ export function Dashboard() {
           </section>
           {selectedJourney && <JourneyHistory key={selectedJourney} id={selectedJourney} onClose={() => setSelectedJourney(null)} />}
         </>}
+    <section className="overview-actions" aria-label="Quick workflow controls">
+    <div className="leasing-launcher"><div><h2>Leasing recovery</h2><p>Inspect context and offer a better fit to a synthetic prospect.</p></div>
+      <Button variant="outline" aria-expanded={leasingOpen} onClick={() => setLeasingOpen((value) => !value)}>
+        {leasingOpen ? "Close leasing recovery" : "Open leasing recovery"}</Button></div>
+    <div className="maintenance-launcher"><div><h2>Maintenance resolution</h2><p>Track resident issues, internal escalation, and recorded repair outcomes.</p></div>
+      <Button variant="outline" aria-expanded={maintenanceOpen} onClick={() => setMaintenanceOpen((value) => !value)}>
+        {maintenanceOpen ? "Close maintenance workspace" : "Open maintenance workspace"}</Button></div>
+    </section>
     {leasingOpen && <LeasingWorkspace onChange={() => reload()} />}
     {maintenanceOpen && <MaintenanceWorkspace onChange={() => reload()} />}
   </div>;

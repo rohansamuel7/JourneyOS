@@ -2,8 +2,8 @@
 
 ## Status and harness
 
-M1-M4 checks now have executed automated tests. The persisted evaluation-runner
-interface remains later work. Tests
+M1-M4 checks have executed automated tests. M5 adds the persisted isolated mock
+evaluation runner and unified dashboard verification. Tests
 use Pytest, a frozen UTC clock, seeded Faker data, deterministic mock model
 responses, and the actual SQLAlchemy services/constraints. Each evaluation gets an
 isolated SQLite file, dataset_kind EVALUATION, fixture version, policy version,
@@ -12,9 +12,26 @@ and audit, not just response wording or mock tool declarations.
 
 Fixture aliases below map to stable synthetic UUIDs. Times are explicit fixture
 instants, not implementation-time wall clocks. Policies P1-P5 are approved;
-the leasing and maintenance scenarios are implemented; the persisted evaluation
-runner remains later-milestone work. No model credentials,
+the leasing and maintenance scenarios and persisted mock evaluation runner are
+implemented. No model credentials,
 real people, or real properties are needed.
+
+## M5 saved scenario runner
+
+POST /evaluations runs A/B/C independently or sequentially as SUITE, with one
+catalog and separate seeded scenario stores, all EVALUATION. A verifies one eligible
+offer, no implicit recovery, and idempotent replay. B checks urgent escalation
+before a deliberately failing mock, truthful fallback, order/journey counts and
+replay. C checks canonical duplicate association, no extra order/journey, preserved
+open state and replay. The full suite persists eleven actual assertions; metadata
+is not scored. Expected values are compared with real persisted rows and effects.
+
+Every run saves input, fixture/policy versions, timestamps, expected/actual values,
+pass/fail and evidence references. Failed execution is recorded as a failed
+assertion, not a passing template. Unknown paths/LIVE mode are rejected. Repeated
+delivery returns the same saved event, concurrent claims execute once, and stale
+runs fail visibly without restarting. Evaluation data is never included in normal
+metrics/activity. See M5_VERIFICATION.md for observed test results.
 
 ## M4 maintenance acceptance evidence
 

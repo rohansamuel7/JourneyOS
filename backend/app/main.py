@@ -9,6 +9,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.agent.model import MockModelAdapter
+from app.api.activity import router as activity_router
+from app.api.evaluations import router as evaluations_router
 from app.api.health import router
 from app.api.leasing import router as leasing_router
 from app.api.maintenance import router as maintenance_router
@@ -84,9 +86,11 @@ def create_app(settings: Settings | None = None, *, clock=utcnow) -> FastAPI:
         )
 
     application.include_router(router)
+    application.include_router(activity_router)
     application.include_router(records_router)
     application.include_router(leasing_router)
     application.include_router(maintenance_router)
+    application.include_router(evaluations_router)
     return application
 
 

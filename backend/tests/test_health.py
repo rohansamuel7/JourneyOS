@@ -35,13 +35,14 @@ def test_health_rejects_unknown_query_without_echoing_it(client):
     assert "synthetic-private-input" not in response.text
 
 
-def test_future_evaluation_endpoint_is_not_available(client):
-    assert (
-        client.post(
-            "/api/v1/evaluations", json={}, headers={"Origin": "http://127.0.0.1:3000"}
-        ).status_code
-        == 404
-    )
+def test_evaluation_endpoint_requires_valid_input_and_rejects_live_mode(client):
+    for payload in ({}, {"event_id": "health:live", "scenario": "A", "mode": "LIVE"}):
+        response = client.post(
+            "/api/v1/evaluations", json=payload, headers={"Origin": "http://127.0.0.1:3000"}
+        )
+        assert response.status_code == 422
+        assert response.json() == {"detail": "Invalid request."}
+    assert client.get("/api/v1/evaluations").json()["total"] == 0
 
 
 def test_external_host_is_rejected(client):

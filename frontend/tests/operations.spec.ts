@@ -1,0 +1,124 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { metricNames } from "../lib/records";
+
+const api = "http://127.0.0.1:8000/api/v1";
+
+test("unified navigation, journey replay and interactive graphs are read-only and responsive", async ({ page, request }) => {
+  const mutations: string[] = [];
+  page.on("request", (incoming) => { if (incoming.method() === "POST") mutations.push(incoming.url()); });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(nav.getByRole("link")).toHaveCount(7);
+  await nav.getByRole("link", { name: "Customer journeys", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Customer journeys", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^View journey for/ }).first()).toBeVisible();
+  await page.getByLabel("Journey workflow").selectOption("MAINTENANCE");
+  await expect(page.getByRole("cell", { name: "MAINTENANCE", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "LEASING", exact: true })).toHaveCount(0);
+  const first = page.getByRole("link", { name: /^View journey for/ }).first();
+  const href = await first.getAttribute("href");
+  const actual = await (await request.get(`${api}${href}`)).json();
+  await first.click();
+  await expect(page.getByRole("heading", { name: actual.subject.display_name, exact: true })).toBeVisible();
+  const history = page.getByRole("region", { name: "Chronological journey timeline" });
+  await expect(history).toBeVisible();
+  const timeline = await (await request.get(`${api}${href}/timeline?limit=25`)).json();
+  for (const item of timeline.interactions.items) if (item.message) await expect(history).toContainText(item.message);
+  await expect(page.getByRole("region", { name: "Journey offers and work orders" })).toBeVisible();
+  await nav.getByRole("link", { name: "Context graph", exact: true }).click();
+  const node = page.locator("svg g[role=button]").first();
+  await expect(node).toBeVisible();
+  await node.focus(); await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Selected context record" }).getByRole("heading", { level: 3 })).toBeVisible();
+  await nav.getByRole("link", { name: "Leasing", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Leasing recovery workspace" })).toBeVisible();
+  await nav.getByRole("link", { name: "Maintenance", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Maintenance intake", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Navigation", exact: true }).click();
+  await expect(nav.getByRole("link", { name: "Agent activity", exact: true })).toBeVisible();
+  await nav.getByRole("link", { name: "Agent activity", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Agent activity", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(mutations).toEqual([]);
+  await page.screenshot({ path: "test-results/m5-mobile.png", fullPage: true });
+});
+
+test("activity shows actual execution and audited tools with unavailable mock usage", async ({ page, request }) => {
+  const residents = await (await request.get(`${api}/customers?kind=RESIDENT`)).json();
+  const response = await request.post(`${api}/events`, { headers: { Origin: "http://127.0.0.1:3000" }, data: {
+    event_id: `m5:${randomUUID()}`, workflow: "MAINTENANCE", customer: { kind: "RESIDENT", id: residents.items[0].id },
+    message: "A separate kitchen sink is dripping slowly.",
+  } });
+  expect(response.ok()).toBeTruthy();
+  const result = await response.json();
+  await page.goto(`/activity?run=${result.run_id}`);
+  const evidence = page.getByRole("region", { name: "Saved agent execution" });
+  await expect(evidence).toContainText(result.run_id);
+  await expect(evidence).toContainText("find_existing_work_orders");
+  await expect(evidence).toContainText("create_work_order");
+  await expect(evidence).toContainText("Not available in mock mode");
+  await expect(evidence).toContainText("NEW ORDER");
+});
+
+test("saved evaluations persist real assertions and never alter operational metrics", async ({ page, request }) => {
+  const before = (await (await request.get(`${api}/metrics`)).json()).metrics;
+  const orders = (await (await request.get(`${api}/work-orders`)).json()).total;
+  await page.goto("/evaluations");
+  const completed = page.waitForResponse((response) => response.url().endsWith("/api/v1/evaluations") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Run new evaluation", exact: true }).click();
+  const response = await completed;
+  expect(response.ok()).toBeTruthy();
+  const result = await response.json();
+  expect(result.status).toBe("SUCCEEDED");
+  expect(result.total).toBe(11);
+  const detail = page.getByRole("region", { name: "Evaluation assertion details" });
+  await expect(detail).toContainText(result.id);
+  await expect(detail.getByText("Pass", { exact: true })).toHaveCount(result.passed);
+  await page.reload();
+  await page.getByRole("button", { name: "SUITE", exact: true }).first().click();
+  await expect(detail).toContainText(result.id);
+  expect((await (await request.get(`${api}/metrics`)).json()).metrics).toEqual(before);
+  expect((await (await request.get(`${api}/work-orders`)).json()).total).toBe(orders);
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Overview", exact: true }).click();
+  for (const name of metricNames) {
+    const value = before[name].value;
+    const display = value === null ? "No data" : name === "leasing_recovery_rate" ? `${Number(value.toFixed(1))}%`
+      : name === "average_maintenance_resolution_time" ? `${value.toFixed(1)} h` : value.toLocaleString();
+    await expect(page.getByTestId(`metric-${name}`).locator(".metric-value")).toHaveText(display);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: "test-results/m5-desktop.png", fullPage: true });
+});
+
+test("evaluation uncertain delivery retries the same event without creating another run", async ({ page, request }) => {
+  const before = (await (await request.get(`${api}/evaluations`)).json()).total;
+  const payloads: string[] = [];
+  await page.route("**/api/v1/evaluations", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    payloads.push(route.request().postData()!);
+    if (payloads.length === 1) { expect((await route.fetch()).ok()).toBeTruthy(); await route.abort("connectionreset"); }
+    else await route.continue();
+  });
+  await page.goto("/evaluations");
+  await page.getByRole("combobox", { name: "Scenario", exact: true }).selectOption("C");
+  await page.getByRole("button", { name: "Run new evaluation", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Isolated evaluation runner" }).getByRole("alert")).toContainText("Delivery is uncertain");
+  await expect(page.getByRole("button", { name: "Run new evaluation", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Retry same evaluation", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Evaluation assertion details" })).toContainText("SUCCEEDED");
+  expect(payloads).toHaveLength(2); expect(payloads[0]).toBe(payloads[1]);
+  expect((await (await request.get(`${api}/evaluations`)).json()).total).toBe(before + 1);
+});
+
+test("new pages show visible service errors without invented records", async ({ page }) => {
+  await page.route("**/api/v1/agent-runs?*", (route) => route.fulfill({ status: 503, body: "Unavailable" }));
+  await page.goto("/activity");
+  await expect(page.getByRole("region", { name: "Agent activity records" }).getByRole("alert")).toContainText("503");
+  await expect(page.locator("tbody tr")).toHaveCount(0);
+  await page.route("**/api/v1/evaluations?*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"items":[{"status":"SUCCEEDED"}]}' }));
+  await page.goto("/evaluations");
+  await expect(page.getByRole("region", { name: "Saved evaluation results" }).getByRole("alert")).toContainText("could not be verified");
+  await expect(page.locator("tbody tr")).toHaveCount(0);
+});

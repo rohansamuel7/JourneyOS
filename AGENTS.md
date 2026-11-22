@@ -50,8 +50,8 @@ adds requirements. Explicit user instructions take precedence.
 JourneyOS has an approved engineering foundation and private repository. Phase 1
 defines product requirements and architecture in the project documentation.
 P1-P5 and the MVP architecture are approved with the refinements recorded in
-docs/DECISIONS.md. M1-M3 are approved, committed, and pushed. M4 maintenance
-intake, deterministic safety/escalation, duplicate prevention, operator lifecycle,
-feedback, and their interface are authorized. M5+ is not authorized.
-Live model execution stays disabled. M4 changes must remain uncommitted for review.
+docs/DECISIONS.md. M1-M4 are approved, committed, and pushed. M5 unified operational
+dashboard, journey details, context visualization, activity, existing workspaces,
+and isolated saved evaluations are authorized. M6+ is not authorized.
+Live model execution stays disabled. M5 changes must remain uncommitted for review.
 Reuse existing dependencies; do not deploy, add infrastructure, commit, or push.

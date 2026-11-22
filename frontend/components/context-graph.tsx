@@ -1,10 +1,13 @@
+"use client";
+
 import type { LeasingContext } from "@/lib/leasing-types";
 import { label, utcTime } from "@/lib/format";
 
 type Projection = Pick<LeasingContext, "nodes" | "edges" | "roots" | "retrieved_at" | "truncated" | "omitted_counts">;
 
-export function ContextGraph({ context, saved = false, subject = "leasing" }: {
+export function ContextGraph({ context, saved = false, subject = "leasing", onSelectNode, selectedNodeId }: {
   context: Projection; saved?: boolean; subject?: "leasing" | "maintenance";
+  onSelectNode?: (id: string) => void; selectedNodeId?: string;
 }) {
   const columns = Array.from(new Set(context.nodes.map((node) => node.kind)));
   const positions = new Map<string, { x: number; y: number }>();
@@ -18,15 +21,24 @@ export function ContextGraph({ context, saved = false, subject = "leasing" }: {
   return <section className="leasing-context" aria-label={`${saved ? "Saved" : "Current"} ${subject} context graph`}>
     <h3>{saved ? "Saved context graph" : "Current context graph"}</h3>
     <p className="leasing-muted">Derived from saved records at {utcTime(context.retrieved_at)}.</p>
-    <svg viewBox={`0 0 ${Math.max(360, columns.length * 180)} ${height}`} className="leasing-graph" aria-hidden="true">
+    <svg viewBox={`0 0 ${Math.max(360, columns.length * 180)} ${height}`} className="leasing-graph"
+      aria-hidden={onSelectNode ? undefined : true} aria-label={onSelectNode ? "Interactive context relationships" : undefined}>
       {context.edges.map((edge, index) => {
         const from = positions.get(edge.source), to = positions.get(edge.target);
         return from && to ? <line key={index} x1={from.x} y1={from.y} x2={to.x} y2={to.y} /> : null;
       })}
       {context.nodes.map((node) => {
         const point = positions.get(node.id)!;
-        return <g key={node.id} transform={`translate(${point.x},${point.y})`}>
-          <rect x={-77} y={-20} width={154} height={40} rx={7} className={context.roots.includes(node.id) ? "graph-root" : ""} />
+        return <g key={node.id} transform={`translate(${point.x},${point.y})`}
+          role={onSelectNode ? "button" : undefined} tabIndex={onSelectNode ? 0 : undefined}
+          aria-label={onSelectNode ? `Inspect ${node.kind}: ${node.label}` : undefined}
+          aria-pressed={onSelectNode ? selectedNodeId === node.id : undefined}
+          onClick={onSelectNode ? () => onSelectNode(node.id) : undefined}
+          onKeyDown={onSelectNode ? (event) => { if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault(); onSelectNode(node.id);
+          } } : undefined}>
+          <rect x={-77} y={-20} width={154} height={40} rx={7}
+            className={`${context.roots.includes(node.id) ? "graph-root" : ""} ${selectedNodeId === node.id ? "graph-selected" : ""}`} />
           <text y={-2}>{node.kind}</text><text y={12} className="graph-label">{node.label.slice(0, 22)}</text>
         </g>;
       })}

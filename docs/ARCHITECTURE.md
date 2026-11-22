@@ -3,10 +3,36 @@
 ## Status and scope
 
 Approved MVP design. [DECISIONS.md](DECISIONS.md) records P1-P5 approval and
-refinements. M1-M3 are approved, committed, and pushed. M4 maintenance execution
-is implemented locally for review. M5+ requires approval.
+refinements. M1-M4 are approved, committed, and pushed. M5 unified dashboard and
+isolated saved evaluations are implemented locally for review. M6+ requires approval.
 One modular monolith serves a
 local synthetic demo; it is not a production property-management deployment.
+
+## M5 operational interface and isolated evaluation
+
+Next.js shares one navigation shell across Overview, Customer journeys, Context
+graph, Agent activity, Leasing, Maintenance, and Evaluation results. Individual
+journey URLs show merged chronological interactions/audits and saved outcomes.
+Existing workflow components and policy services are reused. Current graph nodes
+support keyboard selection and record inspection; saved execution evidence is
+labelled separately. History/graph/activity views do not execute business actions.
+
+The activity read API provides paginated run summaries and actual audited tool
+events; it does not estimate provider usage when none exists. The overview retains
+the existing four KPI queries and DEMO scope. No metric formula changes in M5.
+
+The evaluation API controls store locations under the demo database's parent,
+evaluations/<demo-dataset-id>. Each event has a separate EVALUATION catalog file;
+each selected A/B/C scenario gets its own freshly seeded EVALUATION store. Existing
+EvaluationRun/Result entities save inputs, expected/actual assertions and evidence
+references. The caller selects a scenario and event ID, never a path or dataset.
+The same event returns saved results; changed input conflicts. Interrupted runs
+are failed after their deadline and are never automatically restarted. A compatible
+store interrupted before its run claim is not listed as a started evaluation.
+
+Evaluation execution is serial, mock-only, at most three scenario model attempts,
+60 seconds overall and zero retries, while each workflow retains its existing P5
+limits. No background queue, new dependencies, deployment or live API is added.
 
 ## System architecture
 
@@ -37,8 +63,8 @@ as operator routes. Metrics read records; the evaluation harness checks real eff
 Current layout: frontend/ for UI, backend/app/api, services, repositories, models,
 agent, context, and contracts, plus backend/tests. Leasing context and the fixed
 mock leasing workflow are implemented. M4 adds typed maintenance policy tools,
-safety execution and operator lifecycle; the evaluation runner remains later work. Keep modules cohesive
-and mostly <250 lines.
+safety execution and operator lifecycle. M5 adds the unified UI, activity reads
+and isolated saved evaluation runner. Keep modules cohesive and mostly <250 lines.
 
 ## Authoritative data and transaction boundaries
 

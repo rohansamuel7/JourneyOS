@@ -6,7 +6,7 @@ Approved versioned HTTP surface at /api/v1. M1 implements GET /health; M2 implem
 the scoped record and metric reads listed below. M3 adds leasing events, context,
 offers, explicit responses, and saved run evidence. M4 adds resident maintenance
 events, context, typed policy operations, work-order lifecycle and feedback.
-Evaluation routes remain later work.
+M5 implements isolated saved evaluations and paginated activity reads.
 FastAPI/Pydantic schemas enforce contracts. JSON only; reject
 unknown fields and invalid enums, oversized input, and unauthorized resource IDs.
 No endpoint accepts arbitrary SQL, tool names, target state, role, or dataset path.
@@ -55,6 +55,27 @@ Implemented: health, properties, apartments, customers, journeys, journey detail
 journey timeline, interactions, work-orders, and metrics. All other rows above
 describe later milestones unless listed in the M3 or M4 sections below. These M2 reads
 retain their original semantics.
+
+## M5 activity and evaluation contracts
+
+All paths are under /api/v1. Existing loopback scope, strict JSON and Origin
+requirements apply. Operational reads never accept an evaluation dataset/path.
+
+| Method/path | Input and saved result |
+| --- | --- |
+| GET /agent-runs | property_id, journey_id, status, limit/offset; Page of operational run summaries with journey/workflow, status/outcome, latency, errors and available usage. |
+| GET /agent-runs/{id}/activity | limit/offset; run evidence, summary and Page of ordered audits, including actual tool names, saved arguments/results and evidence references. No reexecution or timeout mutation. |
+| POST /evaluations | event_id, scenario A/B/C/SUITE, mode MOCK only; EvaluationDetail. First execution 201, completed replay 200, still running 202; conflicting input 409. LIVE and caller paths are rejected. |
+| GET /evaluations | limit/offset; Page of saved summaries, isolated from operational runs. |
+| GET /evaluations/{id} | Saved inputs, assertion pass/fail with expected_json, actual_json, evidence_refs_json and safe error_code. |
+
+EvaluationSummary includes id, event_id, scenario, mode, status, fixture_version,
+policy_version, started_at, ended_at, passed (integer count) and total. Detail adds
+inputs [{scenario,message}] and results [{id,assertion_id,passed (boolean),
+expected_json,actual_json,evidence_refs_json,error_code}]. Internal input metadata
+is excluded from assertion counts. An abandoned RUNNING evaluation is marked FAILED
+with RUN_TIMEOUT on inspection after 60 seconds, without replaying scenario work.
+No empty or failed run is reported as a successful evaluation.
 
 ## M4 maintenance contracts
 
