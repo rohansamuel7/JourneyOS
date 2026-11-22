@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from app.models import Base, Property
 from app.models.base import UTCDateTime, utcnow
 from app.repositories.database import create_sqlite_engine
+from app.repositories.maintenance_schema import extend_maintenance_schema
 from app.repositories.offer_schema import extend_offer_schema
 from app.repositories.scope import Scope
 
@@ -53,6 +54,7 @@ class DataStore:
                     raise ValueError("Incompatible schema or dataset kind; startup stopped.")
             Base.metadata.create_all(connection)
             extend_offer_schema(connection)
+            extend_maintenance_schema(connection)
             dataset_id = info["dataset_id"] if info else str(uuid4())
             if not info:
                 connection.execute(

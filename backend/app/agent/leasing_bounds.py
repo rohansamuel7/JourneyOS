@@ -5,7 +5,7 @@ from app.services.errors import DomainError
 
 
 class LeasingBudget:
-    """Fixed M3 workflow shares the approved bounds; it has no retries or tool loop."""
+    """Shared workflow bounds; counter reservations include failed attempts."""
 
     def __init__(self):
         self.started = time.monotonic()

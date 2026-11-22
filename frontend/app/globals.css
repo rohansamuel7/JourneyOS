@@ -224,3 +224,41 @@ td { padding: 16px 20px; font-size: .875rem; border-top: 1px solid #edf1f6; }
   .leasing-actions { align-items: stretch; flex-direction: column; }
   .leasing-alternatives button { width: 100%; }
 }
+
+.maintenance-launcher { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 20px; margin-bottom: 24px; background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+.maintenance-launcher h2 { font-size: 1rem; }
+.maintenance-launcher p, .maintenance-intro { color: #526880; font-size: .875rem; line-height: 1.6; margin-top: 6px; }
+.maintenance-workspace { border-top: 1px solid var(--border); margin-top: 32px; padding-top: 28px; }
+.maintenance-heading, .maintenance-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.maintenance-heading h2 { margin-top: 7px; font-size: 1.5rem; letter-spacing: -.5px; }
+.maintenance-notice { margin: 16px 0; padding: 13px 16px; background: #fffaf0; color: #6c5528; border: 1px solid #e4d3aa; border-radius: 8px; font-size: .875rem; line-height: 1.6; }
+.maintenance-muted { font-size: .875rem; color: #60748c; line-height: 1.65; }
+.maintenance-intake { margin-top: 22px; }
+.maintenance-body { padding: 24px; }
+.maintenance-workspace h3, .maintenance-workspace h4 { font-size: 1rem; font-weight: 600; }
+.maintenance-workspace form { display: grid; gap: 14px; }
+.maintenance-workspace form label { display: block; color: #365979; font-size: .875rem; font-weight: 600; }
+.maintenance-workspace textarea { display: block; width: 100%; min-width: 0; resize: vertical; border: 1px solid #c9d7e5; border-radius: 7px; background: #fff; padding: 12px; color: var(--foreground); font: inherit; line-height: 1.5; }
+.maintenance-workspace textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.maintenance-workspace form > button { justify-self: start; }
+.maintenance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 15px 0; }
+.maintenance-result { padding: 16px 18px; margin-bottom: 20px; border: 1px solid #bcded1; border-radius: 9px; color: #24604d; background: #edf7f3; font-size: .875rem; line-height: 1.7; }
+.maintenance-triage { padding: 16px; margin: 18px 0; background: #f2f6fa; border: 1px solid #cfdae6; border-radius: 9px; line-height: 1.65; }
+.maintenance-triage > div { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.maintenance-triage p { font-size: .875rem; margin-top: 8px; }
+.maintenance-triage.emergency { background: #fff1ef; border-color: #ecc2bd; color: #8e3831; }
+.maintenance-triage.high { background: #fff8e9; border-color: #e7d3aa; color: #76561d; }
+.maintenance-guidance { font-weight: 600; }
+.maintenance-request-list, .maintenance-detail { margin-top: 24px; }
+.state-label.duplicate { background: #e9f1fc; color: #355e90; }
+.maintenance-original { padding: 14px 16px; margin-top: 16px; border-radius: 8px; background: #f5f8fc; font-size: .875rem; line-height: 1.65; overflow-wrap: anywhere; }
+.maintenance-detail-heading h4 { margin-top: 8px; }
+.maintenance-block, .maintenance-form { margin-top: 24px; border-top: 1px solid #e5ebf2; padding-top: 22px; }
+.maintenance-block ul { padding-left: 20px; font-size: .875rem; line-height: 1.7; }
+.maintenance-block time { font-size: .8rem; color: #60748c; }
+@media (max-width: 600px) {
+  .maintenance-launcher, .maintenance-heading, .maintenance-detail-heading { align-items: stretch; flex-direction: column; }
+  .maintenance-body { padding: 18px; }
+  .maintenance-actions { align-items: stretch; flex-direction: column; }
+  .maintenance-workspace form > button { justify-self: stretch; }
+}

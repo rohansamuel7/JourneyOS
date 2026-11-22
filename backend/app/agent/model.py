@@ -2,6 +2,16 @@ from app.contracts.foundation import MockModelRequest, MockModelResponse
 
 
 class MockModelAdapter:
+    async def maintenance_reply(self, request):
+        from app.agent.maintenance_copy import (
+            MaintenanceCopyRequest,
+            MaintenanceCopyResponse,
+            maintenance_reply,
+        )
+
+        request = MaintenanceCopyRequest.model_validate(request)
+        return MaintenanceCopyResponse(reply_text=maintenance_reply(request))
+
     async def leasing_offer(self, request):
         from app.agent.leasing_copy import (
             LeasingCopyRequest,

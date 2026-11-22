@@ -2,17 +2,17 @@
 
 ## Status, duration, and gate
 
-Phase 1 and P1-P5 are approved. M1 and M2 are approved, committed, and pushed.
-M3 leasing recovery/context is implemented locally for review; see
-M3_VERIFICATION.md. M4 and later milestones remain gated on approval.
+Phase 1 and P1-P5 are approved. M1-M3 are approved, committed, and pushed.
+M4 maintenance resolution is implemented locally for review; see
+M4_VERIFICATION.md. M5 and later milestones remain gated on approval.
 Target a lean MVP in four to six focused development days, with six days as the
 baseline (roughly 32-40 focused hours for one experienced developer). Four days is
 a stretch requiring settled policies and no compatibility delays, not reduced
 tests. Record actual effort and report schedule risk instead of skipping gates.
 
-Keep M3 changes uncommitted for review. No dependencies were added for M3.
+Keep M4 changes uncommitted for review. No dependencies were added for M4.
 Live calls, paid infrastructure, deployment, destructive changes, committing,
-pushing, and starting M4+ remain unauthorized.
+pushing, and starting M5+ remain unauthorized.
 
 ## Milestones and independently testable acceptance
 

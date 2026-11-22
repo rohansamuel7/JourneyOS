@@ -4,9 +4,9 @@
 
 P1-P5 and the MVP architecture were approved on 2026-11-21 in the user's
 architecture-refinement and M1 request. The refinements below are part of that
-approval. M1 and M2 are approved, committed, and pushed. The user's M3 request
-authorizes leasing recovery/context and its interface only; M3 changes remain
-uncommitted for review. M4+ and live execution remain disabled.
+approval. M1-M3 are approved, committed, and pushed. The M4 request authorizes
+maintenance resolution and its interface; M4 changes remain uncommitted for review.
+M5+ and live execution remain disabled.
 
 ## Agreed requirements
 
@@ -59,6 +59,12 @@ flag, not external delivery. Safety rules need review before any real-world use.
 Reason: prevents duplicate records and lets urgent handling survive model failure.
 Tradeoff: a coarse exact key can merge distinct incidents in one location; incomplete
 classification can miss duplicates. Approval: accepted by the user on 2026-11-21.
+
+M4 implementation refinement under P3: a known fixture supplements category/location
+keys to avoid merging sink/ceiling or heating/cooling incidents. Explicit separate
+reports use request-specific keys. Legacy coarse keys require explicit same-case
+evidence. Explanatory EMERGENCY/HIGH/NORMAL/LOW labels retain the approved canonical
+URGENT/NORMAL database priorities. No fuzzy matching or external dispatch is added.
 
 ### P4 - KPI cohorts and reporting window
 

@@ -11,6 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.agent.model import MockModelAdapter
 from app.api.health import router
 from app.api.leasing import router as leasing_router
+from app.api.maintenance import router as maintenance_router
 from app.api.records import router as records_router
 from app.config import Settings
 from app.models.base import utcnow
@@ -85,6 +86,7 @@ def create_app(settings: Settings | None = None, *, clock=utcnow) -> FastAPI:
     application.include_router(router)
     application.include_router(records_router)
     application.include_router(leasing_router)
+    application.include_router(maintenance_router)
     return application
 
 

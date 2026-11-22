@@ -59,6 +59,7 @@ class MaintenanceRequest(OwnedRecord):
     work_order_id: Mapped[str | None] = mapped_column(String(36))
     outcome: Mapped[str] = mapped_column(String(24), default="NEEDS_REVIEW")
     duplicate_prevented_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)
+    triage_json: Mapped[dict | None] = mapped_column(JSON)
     interaction = relationship("Interaction", viewonly=True)
     work_order = relationship(
         "WorkOrder",
@@ -116,6 +117,7 @@ class WorkOrder(OwnedRecord):
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     version: Mapped[int] = mapped_column(Integer, default=0)
+    details_json: Mapped[dict | None] = mapped_column(JSON)
     journey = relationship("Journey", viewonly=True)
     requests = relationship(
         "MaintenanceRequest",

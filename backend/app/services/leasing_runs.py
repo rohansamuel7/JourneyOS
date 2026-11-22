@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from app.models import AgentRun, Apartment, AuditEvent, Interaction, Prospect
+from app.models import AgentRun, Apartment, AuditEvent, Interaction, Journey, Prospect
 from app.services.apartment_matching import eligibility_reasons
 from app.services.errors import DomainError
 from app.services.interactions import record_interaction
@@ -211,11 +211,10 @@ def saved_event(store, scope, event_id, *, clock):
             raise DomainError("RESOURCE_NOT_FOUND", "Leasing execution not found.", 404)
         run = session.scalar(select(AgentRun).where(AgentRun.interaction_id == item.id))
         if run and run.status == "RUNNING" and run.deadline_at <= clock():
-            effects = session.scalars(
-                select(AuditEvent.id).where(
-                    AuditEvent.interaction_id == item.id, AuditEvent.kind == "STATE_TRANSITION"
-                )
-            ).all()
+            conditions = [AuditEvent.interaction_id == item.id]
+            if not item.resident_id:
+                conditions.append(AuditEvent.kind == "STATE_TRANSITION")
+            effects = session.scalars(select(AuditEvent.id).where(*conditions)).all()
             run.status, run.ended_at, run.error_code = "TIMED_OUT", clock(), "RUN_TIMEOUT"
             run.needs_review, run.partial_effects = True, bool(effects)
             item.processing_status = "NEEDS_REVIEW"
@@ -233,9 +232,9 @@ def saved_event(store, scope, event_id, *, clock):
             append_audit(
                 session,
                 scope,
-                leasing_journey(session, scope, item.journey_id),
+                scope.get(session, Journey, item.journey_id),
                 item,
-                kind="LEASING_RUN_TIMED_OUT",
+                kind="MAINTENANCE_RUN_TIMED_OUT" if item.resident_id else "LEASING_RUN_TIMED_OUT",
                 at=clock(),
                 run_id=run.id,
                 effect_key=f"{run.id}:timed-out",

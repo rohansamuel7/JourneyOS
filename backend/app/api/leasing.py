@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Body, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
@@ -15,6 +15,7 @@ from app.contracts.leasing import (
     LeasingOfferView,
     LeasingResult,
 )
+from app.contracts.maintenance import MaintenanceEvent, MaintenanceResult
 from app.contracts.queries import PageQuery
 from app.contracts.records import AgentRunView, Page
 from app.models import AgentRun, LeasingOffer
@@ -25,6 +26,7 @@ from app.services.leasing_commands import audit_rejected_command, execute_comman
 from app.services.leasing_offers import leasing_journey, offer_view
 from app.services.leasing_runs import saved_event
 from app.services.leasing_runtime import execute_leasing
+from app.services.maintenance_runtime import execute_maintenance
 
 router = APIRouter(prefix="/api/v1")
 
@@ -35,13 +37,32 @@ def run_evidence(run_id: UUID, session: DB, scope: Access):
 
 
 def result_response(result, status):
+    contract = MaintenanceResult if "request_id" in result else LeasingResult
     return JSONResponse(
-        status_code=status, content=jsonable_encoder(LeasingResult.model_validate(result))
+        status_code=status, content=jsonable_encoder(contract.model_validate(result))
     )
 
 
-@router.post("/events", response_model=LeasingResult, status_code=201)
-async def prospect_event(body: LeasingEvent, request: Request, scope: Access):
+@router.post("/events", response_model=LeasingResult | MaintenanceResult, status_code=201)
+async def prospect_event(
+    body: Annotated[LeasingEvent | MaintenanceEvent, Body(discriminator="workflow")],
+    request: Request,
+    scope: Access,
+):
+    if isinstance(body, MaintenanceEvent):
+        result, status = await execute_maintenance(
+            request.app.state.store,
+            scope,
+            body,
+            adapter=request.app.state.model_adapter,
+            clock=request.app.state.clock,
+        )
+        if status == 202:
+            result = saved_event(
+                request.app.state.store, scope, body.event_id, clock=request.app.state.clock
+            )
+            status = 202 if result["run_status"] == "RUNNING" else 200
+        return result_response(result, status)
     result, status = await execute_leasing(
         request.app.state.store,
         scope,
@@ -55,7 +76,7 @@ async def prospect_event(body: LeasingEvent, request: Request, scope: Access):
     return result_response(result, status)
 
 
-@router.get("/events/{event_id}", response_model=LeasingResult)
+@router.get("/events/{event_id}", response_model=LeasingResult | MaintenanceResult)
 def event_status(event_id: str, request: Request, scope: Access):
     return saved_event(request.app.state.store, scope, event_id, clock=request.app.state.clock)
 

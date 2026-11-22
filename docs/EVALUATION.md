@@ -2,8 +2,8 @@
 
 ## Status and harness
 
-M1/M2 checks and M3 leasing checks now have executed automated tests; the complete
-maintenance/evaluation-runner specification below remains later work. Tests
+M1-M4 checks now have executed automated tests. The persisted evaluation-runner
+interface remains later work. Tests
 use Pytest, a frozen UTC clock, seeded Faker data, deterministic mock model
 responses, and the actual SQLAlchemy services/constraints. Each evaluation gets an
 isolated SQLite file, dataset_kind EVALUATION, fixture version, policy version,
@@ -12,9 +12,30 @@ and audit, not just response wording or mock tool declarations.
 
 Fixture aliases below map to stable synthetic UUIDs. Times are explicit fixture
 instants, not implementation-time wall clocks. Policies P1-P5 are approved;
-the M3 leasing scenarios are implemented; maintenance execution and the persisted
-evaluation runner remain later-milestone requirements. No model credentials,
+the leasing and maintenance scenarios are implemented; the persisted evaluation
+runner remains later-milestone work. No model credentials,
 real people, or real properties are needed.
+
+## M4 maintenance acceptance evidence
+
+The M4 request's labels mean A routine work, B emergency electrical issue,
+C duplicate, D separate incidents, E explicit resolution/feedback/closure, and
+F event idempotency. They supplement the original MVP B/C scenarios below.
+See M4_VERIFICATION.md for observed results.
+
+Tests inspect actual stored orders, requests, transitions, audits, feedback,
+rule metadata, and API/SQLite-derived metrics. They include normal/safety cases,
+unknown urgent issues, fixture distinctions and explicit separate incidents,
+same-unit co-residents, other apartments, new reports after resolution, repeated
+escalation, higher-severity duplicates, simultaneous intake, invalid relationships,
+malformed/failed/timed-out mocks, transaction rollback, optional-column rollback,
+interrupted duplicate reconciliation, evaluation isolation, and rejected tool calls.
+
+No successful full suite is repeated. The initial backend run had one incorrect
+frozen-clock assertion: P4 excludes a duplicate exactly at end. The inspection clock
+was advanced one microsecond; the affected test and existing metric regressions
+then passed without changing KPI code. Browser checks include real emergency and
+routine-to-close flows, uncertainty replay, malformed context, and retained M1-M3.
 
 ## M3 leasing acceptance evidence
 

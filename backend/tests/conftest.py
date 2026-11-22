@@ -23,6 +23,11 @@ def leasing_api(m2_store):
 
 
 @pytest.fixture
+def maintenance_api(leasing_api):
+    return leasing_api
+
+
+@pytest.fixture
 def m2_store(tmp_path):
     store = DataStore("sqlite:///" + (tmp_path / "m2.sqlite3").as_posix())
     store.initialize()

@@ -2,8 +2,8 @@
 
 ## Current scope and prerequisites
 
-M1 and M2 are approved, committed, and pushed. M3 leasing recovery and context
-graphs are implemented locally and remain uncommitted for review. M4+, public
+M1-M3 are approved, committed, and pushed. M4 maintenance resolution is
+implemented locally and remains uncommitted for review. M5+, public
 deployment, real data, live model calls, dependency installation, and paid
 infrastructure are not authorized in this milestone.
 
@@ -143,10 +143,9 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/journeys
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/metrics
 ~~~
 
-The dashboard reads the API and shows loading, error, and empty states. Internal maintenance persistence
-accepts already-classified normal reports only; the safety preflight and public
-maintenance event workflow remain M4. M3 adds the database-derived leasing context
-projection and explicit leasing operations described below.
+The dashboard reads the API and shows loading, error, and empty states. M3 adds
+the database-derived leasing context projection and explicit leasing operations.
+M4 adds the safety preflight and public maintenance event workflow described below.
 
 ## Run the M3 leasing scenario
 
@@ -185,7 +184,42 @@ there is no automatic retry or automatic new execution.
 POSTs require JSON and the configured frontend Origin. Nonbrowser test clients
 must supply that header explicitly. See API.md for exact request shapes.
 
-## Security checks
+## Run the M4 maintenance scenario
+
+Use the existing backend/frontend PowerShell scripts and **Open maintenance
+workspace**. Select a synthetic resident and inspect their saved apartment.
+The routine sink example creates a NORMAL-priority case; another distinct report
+of that same fixture associates with it and increments the persisted duplicate
+counter once. Redelivery with the same event ID creates nothing new.
+
+The emergency electrical example records EMERGENCY triage, an URGENT order and
+internal escalation before the mock reply. Guidance says to contact local emergency
+services for immediate danger and explicitly confirms that this demo contacted
+nobody. HIGH essential-service cases also use URGENT priority. This rule set is a
+synthetic demonstration, not a complete real-world safety classifier.
+
+Inspect the original message, classification/reason, linked reports, work-order
+details, current bounded graph/list and timeline. **Start work**, **Record
+resolution**, **Save resident feedback**, and **Close maintenance journey** are
+separate explicit actions. Resolution requires written details; closing requires
+RESOLVED. Feedback never automatically resolves or closes work. Escalation preserves
+IN_PROGRESS and records only the first flag; later more severe evidence is retained.
+
+Unknown nonurgent reports remain TRIAGED; creating a reviewed order requires a
+nonblank operator reason and keeps a unique incident instead of guessing a match.
+Separate fixtures or explicitly separate incidents do not merge. Offers and other
+leasing behavior remain available through the existing workspace.
+
+Controls use normal synthetic DEMO records, as disclosed in the UI; tests use
+separate temporary DEMO/EVALUATION stores. No destructive reset is exposed.
+Uncertain delivery retains the same payload/key for a manual retry. There is no
+external delivery, vendor assignment, real dispatch, or live OpenAI execution.
+
+M4 adds nullable request triage and order-details JSON columns transactionally at
+startup. Existing rows, seed markers and the version-1 schema identity are preserved.
+The original dependency versions and startup scripts are unchanged.
+
+## Secret scanning
 
 ~~~powershell
 git diff --check
@@ -208,8 +242,8 @@ force-added/already-tracked secrets. Keep examples, fixture data, logs, and erro
 responses free of credentials and real personal data.
 
 [GitHub Actions](../.github/workflows/secret-scan.yml) scans pushed history/files on
-Windows. Remote runs do not validate uncommitted M3 code. No application CI job
-or branch protection is introduced in M3.
+Windows. Remote runs do not validate uncommitted M4 code. No application CI job
+or branch protection is introduced in M4.
 
 ## Review and later work
 

@@ -1,7 +1,11 @@
 import type { LeasingContext } from "@/lib/leasing-types";
 import { label, utcTime } from "@/lib/format";
 
-export function ContextGraph({ context, saved = false }: { context: LeasingContext; saved?: boolean }) {
+type Projection = Pick<LeasingContext, "nodes" | "edges" | "roots" | "retrieved_at" | "truncated" | "omitted_counts">;
+
+export function ContextGraph({ context, saved = false, subject = "leasing" }: {
+  context: Projection; saved?: boolean; subject?: "leasing" | "maintenance";
+}) {
   const columns = Array.from(new Set(context.nodes.map((node) => node.kind)));
   const positions = new Map<string, { x: number; y: number }>();
   for (const [column, kind] of columns.entries()) {
@@ -11,7 +15,7 @@ export function ContextGraph({ context, saved = false }: { context: LeasingConte
   }
   const height = Math.max(110, ...Array.from(positions.values()).map(({ y }) => y + 45));
   const labels = new Map(context.nodes.map((node) => [node.id, node.label]));
-  return <section className="leasing-context" aria-label={saved ? "Saved leasing context graph" : "Current leasing context graph"}>
+  return <section className="leasing-context" aria-label={`${saved ? "Saved" : "Current"} ${subject} context graph`}>
     <h3>{saved ? "Saved context graph" : "Current context graph"}</h3>
     <p className="leasing-muted">Derived from saved records at {utcTime(context.retrieved_at)}.</p>
     <svg viewBox={`0 0 ${Math.max(360, columns.length * 180)} ${height}`} className="leasing-graph" aria-hidden="true">

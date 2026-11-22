@@ -3,8 +3,8 @@
 ## Status and conventions
 
 M2 implements all 13 business entities below in backend/app/models. Agent and
-evaluation tables were storage foundations. M3 now persists leasing AgentRuns;
-evaluation execution remains later work.
+evaluation tables were storage foundations. M3/M4 persist leasing and maintenance
+AgentRuns; the persisted evaluation runner remains later work.
 SQLite is authoritative. Use SQLAlchemy models, enabled SQLite foreign keys,
 CHECK constraints, unique indexes, and transactional Python services.
 [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) owns policy/KPI definitions.
@@ -46,6 +46,14 @@ UTC-aware application datetimes round-trip through SQLite with explicit conversi
 naive datetimes are rejected.
 
 ## Entities
+
+M4 adds optional JSON columns MaintenanceRequest.triage_json and
+WorkOrder.details_json using the same transactional, additive compatibility
+extension as M3. Existing rows and seed identity remain unchanged; missing historical
+triage/repair text stays absent. Triage stores severity, canonical urgency/priority,
+category/location/fixture, rule IDs/version, reason, guidance, and match-confidence
+flags. Order details store the most severe escalation reason and explicit repair
+details. Feedback remains immutable Interaction/AuditEvent data, not overwritten text.
 
 | Entity | Essential fields and purpose |
 | --- | --- |
@@ -99,6 +107,19 @@ a review-only journey may have none. original_request_id references the founding
 request, whose work_order_id can be set within the order-creation transaction.
 
 ## Integrity and idempotency
+
+M4 retains canonical work-order priority NORMAL/URGENT and request urgency
+NORMAL/URGENT/REVIEW. Explanatory severity is EMERGENCY/HIGH/NORMAL/LOW:
+EMERGENCY/HIGH map to URGENT, NORMAL/LOW to NORMAL. This preserves the existing
+SQLite CHECK constraints. New precise keys add a known fixture to category/location;
+explicitly separate or unknown urgent/manual-review cases use request-specific keys.
+The existing active-incident index and serialized writer transaction remain in force.
+
+Resolution, feedback, escalation, and creation/association use normalized event
+payload hashes and fresh scoped versions. Feedback does not resolve or close work.
+New reports after resolution start a new case. A duplicate never changes the
+canonical first_reported_at or fabricates a resolution. Its distinct linkage time
+and outcome feed the unchanged duplicate-prevention KPI.
 
 M3 command arguments are included in the normalized interaction payload hash,
 including offer/apartment IDs and expected journey version. Failed command writes

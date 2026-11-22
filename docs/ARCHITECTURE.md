@@ -3,8 +3,8 @@
 ## Status and scope
 
 Approved MVP design. [DECISIONS.md](DECISIONS.md) records P1-P5 approval and
-refinements. M1 and M2 are approved, committed, and pushed. M3 leasing recovery
-and context graphs are implemented locally for review. M4+ requires approval.
+refinements. M1-M3 are approved, committed, and pushed. M4 maintenance execution
+is implemented locally for review. M5+ requires approval.
 One modular monolith serves a
 local synthetic demo; it is not a production property-management deployment.
 
@@ -36,11 +36,38 @@ as operator routes. Metrics read records; the evaluation harness checks real eff
 
 Current layout: frontend/ for UI, backend/app/api, services, repositories, models,
 agent, context, and contracts, plus backend/tests. Leasing context and the fixed
-mock leasing workflow are implemented; general tool orchestration, maintenance
-safety execution, and the evaluation runner remain later work. Keep modules cohesive
+mock leasing workflow are implemented. M4 adds typed maintenance policy tools,
+safety execution and operator lifecycle; the evaluation runner remains later work. Keep modules cohesive
 and mostly <250 lines.
 
 ## Authoritative data and transaction boundaries
+
+M4 accepts a resident event with a server-derived apartment and canonical case.
+Versioned deterministic rules classify category, location, fixture, severity, and
+urgency. In one short write transaction, policy tools find existing work, create or
+associate the report, and escalate urgent cases before any model call. Unknown
+urgent cases use report-specific incident keys. Unknown nonurgent cases remain
+TRIAGED for operator review; creating a reviewed order requires an explicit reason.
+
+Matching uses the same authorized apartment, category, known location and fixture.
+Explicitly separate incidents get unique keys. Legacy M2 category/location keys are
+reused only for explicit same-case reports, after preferring exact fixture matches.
+A co-resident may report the same unit's case while preserving their own reporter
+identity. Resolved/closed orders never match new intake.
+
+Maintenance context is a fresh bounded NetworkX projection from SQLite. Exact
+evidence and the smaller validated reply input are saved before the mock await.
+The mock may phrase a factual reply but cannot classify, downgrade urgency, choose
+tools, dispatch responders, resolve, close, or supply KPI values. Actual policy tool
+calls/results are audited as POLICY; invalid attempts consume the shared budget.
+
+Explicit operator actions enforce work-order and journey versions together.
+Resolution requires IN_PROGRESS and written repair details; feedback is a separate
+resident-associated event after resolution. Closure requires RESOLVED and preserves
+the original resolved_at. Escalation preserves IN_PROGRESS and records its first
+timestamp once. Higher severity updates the saved reason without a second escalation.
+Interrupted maintenance results retain duplicate/linkage effects even without a
+state transition. No background worker, scheduler, or outbound integration is added.
 
 M3 receives a scoped leasing event, claims one Interaction/AgentRun, and records
 rejection transitions before retrieving context. A fresh SQLite read builds the

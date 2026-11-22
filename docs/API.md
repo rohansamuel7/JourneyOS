@@ -4,8 +4,9 @@
 
 Approved versioned HTTP surface at /api/v1. M1 implements GET /health; M2 implements
 the scoped record and metric reads listed below. M3 adds leasing events, context,
-offers, explicit responses, and saved run evidence. Maintenance events, the general
-agent dispatcher, and evaluation routes remain future work.
+offers, explicit responses, and saved run evidence. M4 adds resident maintenance
+events, context, typed policy operations, work-order lifecycle and feedback.
+Evaluation routes remain later work.
 FastAPI/Pydantic schemas enforce contracts. JSON only; reject
 unknown fields and invalid enums, oversized input, and unauthorized resource IDs.
 No endpoint accepts arbitrary SQL, tool names, target state, role, or dataset path.
@@ -52,8 +53,37 @@ reasoning in requests stored for audit or responses.
 
 Implemented: health, properties, apartments, customers, journeys, journey detail,
 journey timeline, interactions, work-orders, and metrics. All other rows above
-describe later milestones unless listed in the M3 section below. These M2 reads
+describe later milestones unless listed in the M3 or M4 sections below. These M2 reads
 retain their original semantics.
+
+## M4 maintenance contracts
+
+All mutation routes use JSON, the configured loopback Origin, event_id, and
+server-owned scope. The existing /events route now discriminates workflow:
+
+| Method/path | Implemented behavior |
+| --- | --- |
+| POST /events | MAINTENANCE body: event_id, workflow, customer {kind:RESIDENT,id}, message, optional apartment_id that must match the saved resident. Caller-selected journey_id and classification/priority overrides are rejected. |
+| GET /maintenance-requests | Page of reports, original message/time, reporter/unit, triage, canonical journey/order and outcome; property_id/resident_id filters. |
+| GET /residents/{id}/context | Fresh bounded unit context; optional authorized maintenance journey_id; graph nodes/edges and omissions. |
+| GET /work-orders/{id} | Versioned order/journey, canonical resident, up to 100 linked reports, escalation/repair details and latest ten feedback records. |
+| POST /maintenance-requests/{id}/work-order | event_id, expected_journey_version, reason. Return existing association without a new duplicate outcome; manually reviewed vague cases get a unique order. |
+| POST /work-orders/{id}/commands | event_id, expected_journey_version, expected_work_order_version, command {type,details?}. Types START_WORK, RESOLVE_WORK, CLOSE_WORK, ESCALATE_WORK; resolve/escalate require nonblank details. |
+| POST /work-orders/{id}/feedback | event_id, resident_id, both expected versions, comment, optional rating 1-5. Resident must belong to the order's apartment; order must be resolved/closed. |
+
+Maintenance results extend the existing event envelope with nullable request_id,
+work_order_id, and triage. Intake runs safety policy and create/reuse/escalation in
+one transaction before the mock reply. EMERGENCY/HIGH map to existing URGENT
+priority; NORMAL/LOW map to NORMAL. Vague nonurgent reports request review.
+The reply never claims external dispatch or repair. Failed safety persistence
+returns 503 SAFETY_ACTION_FAILED, without claiming an escalation was saved.
+
+Existing GET /events/{id} and /agent-runs/{id} also expose maintenance saved results
+and evidence. Running replays use 202; expired runs reconcile once, retaining
+committed report/duplicate/escalation effects. Completed replays return 200 without
+execution. First successful operations return 201; stale/invalid transitions return
+409. Stored input cannot be repurposed under an existing event ID. Escalation never
+downgrades urgency or regresses IN_PROGRESS; later higher severity is retained.
 
 ## M3 implemented leasing contracts
 
@@ -96,14 +126,15 @@ audit. Changed payload under an existing key returns 409 without another effect.
 All POSTs require the configured loopback Origin and application/json (403/415
 otherwise). CORS permits only GET/POST from that origin. Public reads cannot select
 an evaluation file, dataset kind, role, or model. The adapter remains mock-only.
-The complete seven-tool dispatcher and non-leasing event schemas are M4 work.
+M4 adds the maintenance event schema and three typed maintenance policy operations.
+Both workflows use fixed service-controlled steps, without a general model tool loop.
 
 List responses contain items, total, limit, offset, and has_more. Customers default
 to kind=PROSPECT; request kind=RESIDENT for residents. Journey detail contains journey,
 subject, offers (at most 100), offers_truncated, and nullable work_order. Timeline
 contains independently counted/paginated interactions and events, ordered oldest
 first; the same limit/offset applies to each collection. M2 events expose persisted
-transition results; full agent evidence/replay is later work.
+transition results; M3/M4 agent runs expose the saved execution evidence.
 
 Metrics default to the previous 24 hours ending at the server's current time.
 Use timezone-aware start/end; start must precede end, and end cannot be in the future.
