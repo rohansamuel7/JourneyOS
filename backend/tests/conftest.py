@@ -1,12 +1,25 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx2
 import pytest
+from app.config import Settings
+from app.main import create_app
 from app.repositories.store import DataStore
 from app.seed_ids import fixture_id
+from fastapi.testclient import TestClient
 
 ANCHOR = datetime(2030, 1, 15, 11, tzinfo=UTC)
 PROPERTY_IDS = (fixture_id("property:juniper"),)
+
+
+@pytest.fixture
+def leasing_api(m2_store):
+    now = [ANCHOR + timedelta(minutes=5)]
+    app = create_app(Settings(database_url=str(m2_store.engine.url)), clock=lambda: now[0])
+    with TestClient(
+        app, base_url="http://127.0.0.1", headers={"Origin": "http://127.0.0.1:3000"}
+    ) as client:
+        yield client, m2_store, now
 
 
 @pytest.fixture

@@ -3,8 +3,10 @@
 ## Status and common contract
 
 Approved versioned HTTP surface at /api/v1. M1 implements GET /health; M2 implements
-the scoped record and metric reads listed below. Mutation, agent, graph, and
-evaluation routes remain future work. FastAPI/Pydantic schemas enforce contracts. JSON only; reject
+the scoped record and metric reads listed below. M3 adds leasing events, context,
+offers, explicit responses, and saved run evidence. Maintenance events, the general
+agent dispatcher, and evaluation routes remain future work.
+FastAPI/Pydantic schemas enforce contracts. JSON only; reject
 unknown fields and invalid enums, oversized input, and unauthorized resource IDs.
 No endpoint accepts arbitrary SQL, tool names, target state, role, or dataset path.
 
@@ -32,6 +34,9 @@ reasoning in requests stored for audit or responses.
 | GET /journeys/{id}/timeline | pagination | Ordered messages, audit events, evidence refs; read-only replay |
 | GET /interactions | property_id, pagination | Persisted incoming events without private payload hashes |
 | GET /journeys/{id}/context | Fixed server limits | Current bounded nodes/edges, source versions, retrieved_at, truncated |
+| GET /journeys/{id}/alternatives | Leasing journey scope | Up to 20 eligible apartments, rationale, score, total/has_more, exclusion counts |
+| GET /journeys/{id}/offers | pagination | Saved offers, generated message/rationale, stored and effective status |
+| POST /journeys/{id}/offers | event_id, apartment_id, expected_journey_version | Freshly validated mock offer for an AT_RISK journey |
 | GET /agent-runs | journey_id/status, pagination | Saved run status, latency, available usage |
 | GET /agent-runs/{id} | Authorized run | Evidence snapshots, decision summary, tool events, errors/results |
 | GET /work-orders | property_id, status, priority, escalated, pagination | Canonical orders and linked reports |
@@ -47,7 +52,51 @@ reasoning in requests stored for audit or responses.
 
 Implemented: health, properties, apartments, customers, journeys, journey detail,
 journey timeline, interactions, work-orders, and metrics. All other rows above
-describe later milestones. No business write endpoint is available in M2.
+describe later milestones unless listed in the M3 section below. These M2 reads
+retain their original semantics.
+
+## M3 implemented leasing contracts
+
+- POST /events accepts event_id, customer {kind:"PROSPECT",id}, workflow:"LEASING",
+  journey_id, and a nonblank message up to 4,000 characters/16 KiB. Unknown fields
+  are rejected. A pricing/preference rejection retrieves context, chooses the first
+  deterministic eligible alternative, and generates/persists an offer. Plain-text
+  interest/acceptance returns CONFIRMATION_REQUIRED; it never recovers a journey.
+  Unrecognized input requests review without changing saved preferences.
+- GET /journeys/{id}/context returns current prospect/journey/property, bounded
+  typed nodes/edges, source fields/versions, retrieved_at, omission counts, and the
+  alternative search result. GET /journeys/{id}/alternatives returns only that
+  search result. Graph truncation does not narrow the inventory eligibility search.
+- GET /journeys/{id}/offers returns the normal page envelope. Items include
+  id/prospect_id/journey_id/apartment_id, quote, message, matching_rationale, timestamps,
+  status, and effective_status. An expired OFFERED row reads as effective EXPIRED
+  without a write. Legacy M2 message is null when none was stored.
+- POST /journeys/{id}/offers accepts event_id, apartment_id, and integer
+  expected_journey_version. The journey must be AT_RISK, the selected apartment must
+  be an eligible returned alternative, and there must be no outstanding OFFERED row.
+  Generate another offer after explicit rejection or processed expiry.
+- POST /journeys/{id}/commands accepts event_id, expected_journey_version, and
+  command {type:"ACCEPT_OFFER"|"REJECT_OFFER"|"EXPIRE_OFFER",offer_id}. Acceptance
+  rechecks ownership, expiry after lock acquisition, availability, saved preferences,
+  and unchanged quoted rent. It returns ACCEPTED and RECOVERED once. Rejection or
+  valid processed expiry returns AT_RISK. These commands invoke no model.
+- GET /events/{event_id} returns the saved execution result. A RUNNING record past
+  its deadline is reconciled to TIMED_OUT once, preserving actual effects; it never
+  restarts the adapter. GET /agent-runs/{id} returns the scoped saved evidence,
+  summary, reply, safe error, usage/reservations, limits, and run status.
+
+Mutation response: event_id, interaction_id, run_id (null for explicit responses),
+journey_id, processing_status, run_status, needs_review, partial_effects, outcome,
+reply, offer_id, committed_effect_ids, error. First accepted execution returns 201,
+completed replay 200, and still-running replay 202. Failed/partial work that has
+accepted input returns its saved outcome rather than claiming rollback of earlier
+effects. Stale/ineligible/expired commands return 409 and a separate safe rejection
+audit. Changed payload under an existing key returns 409 without another effect.
+
+All POSTs require the configured loopback Origin and application/json (403/415
+otherwise). CORS permits only GET/POST from that origin. Public reads cannot select
+an evaluation file, dataset kind, role, or model. The adapter remains mock-only.
+The complete seven-tool dispatcher and non-leasing event schemas are M4 work.
 
 List responses contain items, total, limit, offset, and has_more. Customers default
 to kind=PROSPECT; request kind=RESIDENT for residents. Journey detail contains journey,

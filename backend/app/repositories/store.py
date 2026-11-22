@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from app.models import Base, Property
 from app.models.base import UTCDateTime, utcnow
 from app.repositories.database import create_sqlite_engine
+from app.repositories.offer_schema import extend_offer_schema
 from app.repositories.scope import Scope
 
 
@@ -51,6 +52,7 @@ class DataStore:
                 if not info or info["schema_version"] != 1 or info["dataset_kind"] != kind:
                     raise ValueError("Incompatible schema or dataset kind; startup stopped.")
             Base.metadata.create_all(connection)
+            extend_offer_schema(connection)
             dataset_id = info["dataset_id"] if info else str(uuid4())
             if not info:
                 connection.execute(
@@ -85,10 +87,15 @@ class DataStore:
         return Scope(self.dataset_id, self.dataset_kind, property_ids)
 
     @contextmanager
-    def session(self, write: bool = False) -> Iterator[Session]:
+    def session(
+        self, write: bool = False, remaining_seconds: float | None = None
+    ) -> Iterator[Session]:
         with (
             Session(
-                self.engine.execution_options(sqlite_write=write), expire_on_commit=False
+                self.engine.execution_options(
+                    sqlite_write=write, sqlite_remaining_seconds=remaining_seconds
+                ),
+                expire_on_commit=False,
             ) as session,
             session.begin(),
         ):

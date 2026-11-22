@@ -2,7 +2,8 @@
 
 ## Status and harness
 
-This is a test specification, not executed application tests. Implementation must
+M1/M2 checks and M3 leasing checks now have executed automated tests; the complete
+maintenance/evaluation-runner specification below remains later work. Tests
 use Pytest, a frozen UTC clock, seeded Faker data, deterministic mock model
 responses, and the actual SQLAlchemy services/constraints. Each evaluation gets an
 isolated SQLite file, dataset_kind EVALUATION, fixture version, policy version,
@@ -11,7 +12,31 @@ and audit, not just response wording or mock tool declarations.
 
 Fixture aliases below map to stable synthetic UUIDs. Times are explicit fixture
 instants, not implementation-time wall clocks. Policies P1-P5 are approved;
-these business evaluations remain later-milestone requirements. No model credentials, real people, or real properties are needed.
+the M3 leasing scenarios are implemented; maintenance execution and the persisted
+evaluation runner remain later-milestone requirements. No model credentials,
+real people, or real properties are needed.
+
+## M3 leasing acceptance evidence
+
+The M3 request's scenario labels are local to this milestone: A pricing rejection,
+B explicit successful recovery, C expired acceptance, D no eligible alternatives,
+E duplicate interaction. They do not rename the original MVP maintenance B/C below.
+See M3_VERIFICATION.md for actual results.
+
+Tests use the unchanged M2 seed's ACTIVE third prospect/journey as the independent
+starting point. The stored requirements match the shared pricing fixture; A-102 is
+the only eligible apartment. Each backend test gets its own temporary store.
+Browser tests use a separate per-run store, never the normal demo database.
+
+Assertions cover persisted offer/message/rationale and 15-minute expiry;
+ALTERNATIVE_OFFERED before confirmation; explicit acceptance and the changed
+2/3 recovery cohort; exact expiry and expiry during lock acquisition; rejection,
+supersession, manual re-offer, no inventory, unchanged preferences under injection,
+malformed/unavailable/timeout mock fallback, fresh price/availability/bedroom/pet
+checks, replay and conflicting payloads, concurrent acceptance, partial effects,
+deadline reconciliation, schema-extension rollback, bounded graph freshness, and
+immutable saved evidence. Mock output is graded against facts and persisted rows,
+not another model. No live request or model credentials are used.
 
 ## Shared synthetic fixture
 

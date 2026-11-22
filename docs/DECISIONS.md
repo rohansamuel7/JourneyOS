@@ -4,9 +4,9 @@
 
 P1-P5 and the MVP architecture were approved on 2026-11-21 in the user's
 architecture-refinement and M1 request. The refinements below are part of that
-approval. Only M1 implementation and project-local dependencies are authorized.
-The architecture documentation commit/push is separately authorized; M1 application
-changes must remain uncommitted pending review. Live execution remains disabled.
+approval. M1 and M2 are approved, committed, and pushed. The user's M3 request
+authorizes leasing recovery/context and its interface only; M3 changes remain
+uncommitted for review. M4+ and live execution remain disabled.
 
 ## Agreed requirements
 

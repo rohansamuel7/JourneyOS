@@ -22,6 +22,7 @@ def record_interaction(
     message: str | None = None,
     event_type: str = "MESSAGE",
     received_at: datetime | None = None,
+    operation_payload: dict | None = None,
 ) -> tuple[Interaction, bool]:
     if customer_kind not in {"PROSPECT", "RESIDENT"} or not event_id or len(event_id) > 100:
         raise DomainError("INVALID_ARGUMENT", "Invalid interaction identity.", 422)
@@ -46,6 +47,8 @@ def record_interaction(
         "message": message,
         "event_type": event_type,
     }
+    if operation_payload is not None:
+        payload["operation_payload"] = operation_payload
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     existing = session.scalar(
         select(Interaction).where(Interaction.event_id == event_id, *scope.filters(Interaction))

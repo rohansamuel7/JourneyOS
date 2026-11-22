@@ -3,7 +3,8 @@
 ## Status and conventions
 
 M2 implements all 13 business entities below in backend/app/models. Agent and
-evaluation tables are storage foundations; their execution services remain later work.
+evaluation tables were storage foundations. M3 now persists leasing AgentRuns;
+evaluation execution remains later work.
 SQLite is authoritative. Use SQLAlchemy models, enabled SQLite foreign keys,
 CHECK constraints, unique indexes, and transactional Python services.
 [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) owns policy/KPI definitions.
@@ -21,6 +22,14 @@ records schema_version=1, dataset identity/kind, and the seed completion time.
 Schema creation and identity initialization share one explicit transaction. Unknown
 or incompatible schemas, wrong dataset kinds, and mixed ownership fail startup;
 existing files are never reset. No migration or reset endpoint is provided.
+
+M3 adds two optional LeasingOffer columns: message and matching_rationale_json.
+Startup inspects and adds only missing columns within the existing schema/identity
+transaction. This is a backward-compatible extension of the version-1 baseline:
+no rows/tables are removed, identity and seed marker are preserved, and older offers
+keep null content rather than fabricated historical messages. An injected failure
+between the two additions rolls both back. Future incompatible schemas still fail
+startup and require a separately reviewed migration.
 
 Seeding runs once in a separate atomic transaction. It refuses to merge into a
 nonempty unseeded store. Stable synthetic fixture IDs and the stored seed marker
@@ -46,7 +55,7 @@ naive datetimes are rejected.
 | Resident | id, apartment_id, synthetic display_name, version; property is derived from apartment |
 | Journey | id, property_id, workflow LEASING/MAINTENANCE, prospect_id or resident_id, apartment_id for maintenance, state, version, created_at, first_at_risk_at, first_reported_at, recovered_at, resolved_at, closed_at |
 | Interaction | id, property_id, journey_id nullable until attached, prospect_id or resident_id, event_id, payload_hash, event_type, message nullable, received_at, processing_status, saved_result_json |
-| LeasingOffer | id, journey_id, prospect_id, apartment_id, source_interaction_id, quoted_rent_cents, expires_at, status OFFERED/ACCEPTED/REJECTED/EXPIRED, created_at, accepted_at nullable |
+| LeasingOffer | id, journey_id, prospect_id, apartment_id, source_interaction_id, quoted_rent_cents, message nullable for historical M2 rows, matching_rationale_json nullable for historical rows, expires_at, status OFFERED/ACCEPTED/REJECTED/EXPIRED, created_at, accepted_at nullable |
 | MaintenanceRequest | id, interaction_id, resident_id, apartment_id, journey_id, category, location, urgency NORMAL/URGENT/REVIEW, rule_version, matched_rule_ids, work_order_id nullable, outcome NEW_ORDER/DUPLICATE_PREVENTED/NEEDS_REVIEW, duplicate_prevented_at nullable |
 | WorkOrder | id, journey_id, original_request_id, property_id, apartment_id, incident_key, category, location, status OPEN/IN_PROGRESS/RESOLVED/CLOSED, priority NORMAL/URGENT, escalated_at, started_at, resolved_at, closed_at, version |
 | AgentRun | id, interaction_id unique, status RUNNING/SUCCEEDED/PARTIAL/FAILED/TIMED_OUT, started_at, deadline_at, ended_at, needs_review, partial_effects, evidence_json, decision_summary_json, reply_text, limits_json, usage_json, latency_ms, error_code nullable, policy_version |
@@ -90,6 +99,18 @@ a review-only journey may have none. original_request_id references the founding
 request, whose work_order_id can be set within the order-creation transaction.
 
 ## Integrity and idempotency
+
+M3 command arguments are included in the normalized interaction payload hash,
+including offer/apartment IDs and expected journey version. Failed command writes
+roll back first; a separate safe rejection record reserves that event ID, so a
+later changed payload cannot repurpose it. Offer status changes preserve earlier
+rows. One OFFERED row per journey is enforced in serialized write transactions
+with a fresh active-offer guard and journey version comparison.
+
+Leasing runs retain the bounded graph/context snapshot and the exact smaller
+model-copy request before awaiting the adapter. Saved decisions, limits,
+estimated reservations, mock mode, safe error codes, and final replies are
+persisted; actual provider usage is null because no provider is contacted.
 
 - Unique (dataset_id, event_id) on Interaction and a normalized payload hash.
   Same key/same payload returns the saved result (202 if still running); different

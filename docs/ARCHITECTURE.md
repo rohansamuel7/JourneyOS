@@ -3,8 +3,9 @@
 ## Status and scope
 
 Approved MVP design. [DECISIONS.md](DECISIONS.md) records P1-P5 approval and
-refinements. M1 is approved; M2 persistence and its read dashboard are authorized.
-M3 and later milestones require approval. One modular monolith serves a
+refinements. M1 and M2 are approved, committed, and pushed. M3 leasing recovery
+and context graphs are implemented locally for review. M4+ requires approval.
+One modular monolith serves a
 local synthetic demo; it is not a production property-management deployment.
 
 ## System architecture
@@ -34,11 +35,33 @@ The runner owns budgets and model I/O; the tool dispatcher calls the same servic
 as operator routes. Metrics read records; the evaluation harness checks real effects.
 
 Current layout: frontend/ for UI, backend/app/api, services, repositories, models,
-agent, context, and contracts, plus backend/tests. The complete agent workflows,
-graph retrieval, and evaluation runner remain later work. Keep modules cohesive
+agent, context, and contracts, plus backend/tests. Leasing context and the fixed
+mock leasing workflow are implemented; general tool orchestration, maintenance
+safety execution, and the evaluation runner remain later work. Keep modules cohesive
 and mostly <250 lines.
 
 ## Authoritative data and transaction boundaries
+
+M3 receives a scoped leasing event, claims one Interaction/AgentRun, and records
+rejection transitions before retrieving context. A fresh SQLite read builds the
+NetworkX neighborhood and deterministic alternatives. The selected apartment's
+validated details go to the mock copy adapter outside any transaction. A short
+write transaction rechecks versions, eligibility, and active offers before saving
+the quote, generated message, rationale, transition, and audit together.
+
+Only explicit offer commands can recover a journey. Acceptance uses processing
+time after acquiring the writer lock, rechecks the current listed rent against the
+quote, and does not reserve inventory. Rejection/processed expiry returns AT_RISK.
+Event delivery reuses saved results, including failed responses; no automatic
+write or model retry occurs. Interrupted runs reconcile once on status inspection,
+retaining actual committed offer IDs and partial effects.
+
+The fixed M3 path makes at most one mock request, two context/matching attempts,
+and one offer mutation attempt. Shared guards enforce the approved ceilings and
+60-second deadline. Mock response timeout is at most 20 seconds; validated offer
+copy has a deterministic fallback with a saved error code. This is not the general
+M4 model/tool loop. Read-only run evidence exposes the saved context separately
+from the current graph; neither view reruns the workflow.
 
 SQLite holds all entities, audit events, evidence snapshots, and evaluation results.
 No graph-only mutations or model-owned state exist. Foreign keys, unique event/effect

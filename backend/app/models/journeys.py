@@ -136,5 +136,7 @@ class LeasingOffer(OwnedRecord):
     status: Mapped[str] = mapped_column(String(16), default="OFFERED")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    message: Mapped[str | None] = mapped_column(String(2000))
+    matching_rationale_json: Mapped[list | None] = mapped_column(JSON)
     journey = relationship("Journey", viewonly=True)
     apartment = relationship("Apartment", viewonly=True)

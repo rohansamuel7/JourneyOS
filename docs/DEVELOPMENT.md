@@ -2,10 +2,10 @@
 
 ## Current scope and prerequisites
 
-M1 is approved, committed, and pushed. M2 persistence, seeds, four KPIs, read APIs,
-and dashboard integration are implemented locally and remain uncommitted for review.
-M3+, public deployment, real data, live model calls, dependency installation,
-and paid infrastructure are not authorized in this milestone.
+M1 and M2 are approved, committed, and pushed. M3 leasing recovery and context
+graphs are implemented locally and remain uncommitted for review. M4+, public
+deployment, real data, live model calls, dependency installation, and paid
+infrastructure are not authorized in this milestone.
 
 Read [AGENTS.md](../AGENTS.md) and [LOOP_ENGINEERING.md](../LOOP_ENGINEERING.md).
 Use native Windows and PowerShell, without Docker or WSL. Inspected tools:
@@ -127,7 +127,8 @@ First startup atomically initializes schema version 1 and then seeds one synthet
 property, five apartments, three prospects, one resident, six journeys, and their
 interactions, offers, canonical work orders, and audit history. Restart reuses the
 same dataset and seed marker without inserting again. Unknown/incompatible files
-fail startup; no file is silently deleted or migrated. Do not delete a database
+fail startup. M3 adds only missing optional offer-content columns within a
+transaction; no existing rows, identity, or tables are replaced. Do not delete a database
 to refresh the demo without approval.
 
 Seed timestamps are anchored five minutes before first startup. The initial 24-hour
@@ -142,11 +143,47 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/journeys
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/metrics
 ~~~
 
-The dashboard reads the API and shows loading, error, and empty states. It has no
-operational mutation controls or model calls. Internal maintenance persistence
+The dashboard reads the API and shows loading, error, and empty states. Internal maintenance persistence
 accepts already-classified normal reports only; the safety preflight and public
-event workflow remain M4. NetworkX infrastructure remains unchanged from M1;
-the full database-derived context projection remains M3.
+maintenance event workflow remain M4. M3 adds the database-derived leasing context
+projection and explicit leasing operations described below.
+
+## Run the M3 leasing scenario
+
+Start the same two PowerShell scripts above; no new dependency or credential is
+needed. Open the dashboard and choose **Open leasing recovery**. Select the ACTIVE
+synthetic journey (initially the third seeded prospect), inspect saved preferences,
+the current graph and alternatives, then submit a pricing rejection to generate
+an offer. The state remains ALTERNATIVE_OFFERED until **Accept offer** is used.
+Acceptance changes the persisted cohort from 1/2 to 2/3 (displayed as 66.7%) in the
+initial 24-hour reporting window. Other KPIs continue to query the database.
+
+**Reject offer** records REJECTED and returns AT_RISK without deleting the quote.
+An AT_RISK journey can use an eligible alternative's create-offer control.
+Expired quotes display as expired; **Record expired offer** explicitly processes
+expiry before creating another. An expired or stale quote cannot be accepted.
+Acceptance does not reserve inventory or execute a lease.
+
+These controls mutate the normal synthetic demo and its metrics; the UI discloses
+this. They are not the isolated evaluation-suite runner planned for M5. No reset
+control is offered. Backend and browser tests use separate temporary stores.
+Completed journeys stay completed across restarts.
+
+The details pane shows a current bounded SVG graph and accessible record list,
+matching rationale/exclusion counts, quote history, and chronological events.
+**View saved action** loads the historical evidence and exact limited mock-copy
+input for that action. Current inventory changes do not rewrite that snapshot.
+Reads do not execute a model or replay business actions.
+
+The mock adapter makes one bounded local copy request at most, with no SDK client
+or external call. Invalid/unavailable copy uses an audited deterministic fallback.
+Messages cannot change saved budgets, bedrooms, pets, property, or authority.
+Unknown input requests review; apparent acceptance requires explicit controls.
+After uncertain delivery, **Retry same request** retains the event ID/payload;
+there is no automatic retry or automatic new execution.
+
+POSTs require JSON and the configured frontend Origin. Nonbrowser test clients
+must supply that header explicitly. See API.md for exact request shapes.
 
 ## Security checks
 
@@ -171,8 +208,8 @@ force-added/already-tracked secrets. Keep examples, fixture data, logs, and erro
 responses free of credentials and real personal data.
 
 [GitHub Actions](../.github/workflows/secret-scan.yml) scans pushed history/files on
-Windows. Remote runs do not validate uncommitted M2 code. No application CI job
-or branch protection is introduced in M2.
+Windows. Remote runs do not validate uncommitted M3 code. No application CI job
+or branch protection is introduced in M3.
 
 ## Review and later work
 

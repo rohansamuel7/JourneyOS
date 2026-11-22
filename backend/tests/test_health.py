@@ -35,8 +35,13 @@ def test_health_rejects_unknown_query_without_echoing_it(client):
     assert "synthetic-private-input" not in response.text
 
 
-def test_no_business_endpoint_is_available(client):
-    assert client.post("/api/v1/events", json={}).status_code == 404
+def test_future_evaluation_endpoint_is_not_available(client):
+    assert (
+        client.post(
+            "/api/v1/evaluations", json={}, headers={"Origin": "http://127.0.0.1:3000"}
+        ).status_code
+        == 404
+    )
 
 
 def test_external_host_is_rejected(client):

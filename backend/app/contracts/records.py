@@ -59,6 +59,7 @@ class InteractionView(RecordView):
 
 
 class AuditView(RecordView):
+    run_id: str | None
     sequence: int
     kind: str
     actor_kind: str
@@ -66,6 +67,21 @@ class AuditView(RecordView):
     to_state: str | None
     occurred_at: datetime
     result_json: dict
+
+
+class AgentRunView(RecordView):
+    interaction_id: str
+    status: str
+    started_at: datetime
+    ended_at: datetime | None
+    needs_review: bool
+    partial_effects: bool
+    evidence_json: list
+    decision_summary_json: dict
+    reply_text: str | None
+    limits_json: dict
+    usage_json: dict
+    error_code: str | None
 
 
 class OfferView(RecordView):

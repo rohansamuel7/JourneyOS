@@ -2,6 +2,20 @@ from app.contracts.foundation import MockModelRequest, MockModelResponse
 
 
 class MockModelAdapter:
+    async def leasing_offer(self, request):
+        from app.agent.leasing_copy import (
+            LeasingCopyRequest,
+            LeasingCopyResponse,
+            grounded_offer_message,
+        )
+
+        request = LeasingCopyRequest.model_validate(request)
+        return LeasingCopyResponse(
+            apartment_id=request.apartment_id,
+            rent_cents=request.rent_cents,
+            message=grounded_offer_message(request),
+        )
+
     def respond(self, request: MockModelRequest) -> MockModelResponse:
         MockModelRequest.model_validate(request)
         return MockModelResponse(

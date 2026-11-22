@@ -35,15 +35,19 @@ function isHealthResponse(value: unknown): value is HealthResponse {
     && data.model_mode === "mock" && data.live_model_enabled === false;
 }
 
-export async function getJson(path: string, signal: AbortSignal, query?: URLSearchParams): Promise<unknown> {
-  try {
+export function apiUrl(path: string, query?: URLSearchParams): URL {
     const base = new URL(healthUrl());
     const url = new URL(path, base);
     if (url.origin !== base.origin || !url.pathname.startsWith("/api/v1/")) {
       throw new HealthError("error", "Only local application endpoints are allowed.");
     }
     if (query) url.search = query.toString();
-    const response = await fetch(url, {
+    return url;
+}
+
+export async function getJson(path: string, signal: AbortSignal, query?: URLSearchParams): Promise<unknown> {
+  try {
+    const response = await fetch(apiUrl(path, query), {
       cache: "no-store",
       signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
       headers: { Accept: "application/json" },

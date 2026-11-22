@@ -8,7 +8,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.agent.model import MockModelAdapter
 from app.api.health import router
+from app.api.leasing import router as leasing_router
 from app.api.records import router as records_router
 from app.config import Settings
 from app.models.base import utcnow
@@ -34,10 +36,11 @@ def create_app(settings: Settings | None = None, *, clock=utcnow) -> FastAPI:
     application.state.settings = settings
     application.state.store = store
     application.state.clock = clock
+    application.state.model_adapter = MockModelAdapter()
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.frontend_origin],
-        allow_methods=["GET"],
+        allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
         allow_credentials=False,
     )
@@ -48,6 +51,14 @@ def create_app(settings: Settings | None = None, *, clock=utcnow) -> FastAPI:
         origin = request.headers.get("origin")
         if origin and origin != settings.frontend_origin:
             return JSONResponse(status_code=403, content={"detail": "Origin not allowed."})
+        if request.method == "POST":
+            if origin != settings.frontend_origin:
+                return JSONResponse(status_code=403, content={"detail": "Origin required."})
+            if (
+                request.headers.get("content-type", "").split(";")[0].strip().lower()
+                != "application/json"
+            ):
+                return JSONResponse(status_code=415, content={"detail": "JSON body required."})
         return await call_next(request)
 
     @application.exception_handler(RequestValidationError)
@@ -73,6 +84,7 @@ def create_app(settings: Settings | None = None, *, clock=utcnow) -> FastAPI:
 
     application.include_router(router)
     application.include_router(records_router)
+    application.include_router(leasing_router)
     return application
 
 

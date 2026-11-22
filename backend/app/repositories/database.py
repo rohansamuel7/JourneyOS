@@ -45,6 +45,9 @@ def create_sqlite_engine(
 
     @event.listens_for(engine, "begin")
     def begin_transaction(connection: Connection) -> None:
+        remaining = connection.get_execution_options().get("sqlite_remaining_seconds")
+        bounded_timeout = busy_timeout_ms(remaining) if remaining is not None else timeout
+        connection.exec_driver_sql(f"PRAGMA busy_timeout={bounded_timeout}")
         # Writers acquire the SQLite lock before reading guards or idempotency keys.
         statement = (
             "BEGIN IMMEDIATE" if connection.get_execution_options().get("sqlite_write") else "BEGIN"

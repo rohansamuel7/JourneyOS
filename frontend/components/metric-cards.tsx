@@ -12,7 +12,7 @@ export function MetricCards({ response }: { response: MetricsResponse }) {
     {cards.map(({ key, title, help }) => {
       const metric = response.metrics[key];
       const display = metric.value === null ? "No data" : key === "leasing_recovery_rate"
-        ? `${metric.value}%` : key === "average_maintenance_resolution_time"
+        ? `${Number(metric.value.toFixed(1))}%` : key === "average_maintenance_resolution_time"
           ? `${metric.value.toFixed(1)} h` : metric.value.toLocaleString();
       return <article className="metric-card" key={key} data-testid={`metric-${key}`}>
         <h2>{title}</h2><p className="metric-value">{display}</p>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { JourneyHistory } from "@/components/journey-history";
+import { LeasingWorkspace } from "@/components/leasing-workspace";
 import { MetricCards } from "@/components/metric-cards";
 import { RecordTables, type RecordTab } from "@/components/record-tables";
 import { loadDashboard, type Filters } from "@/lib/dashboard-api";
@@ -19,6 +20,7 @@ export function Dashboard() {
   const [properties, setProperties] = useState<DashboardData["properties"]["items"]>([]);
   const [tab, setTab] = useState<RecordTab>("Journeys");
   const [selectedJourney, setSelectedJourney] = useState<string | null>(null);
+  const [leasingOpen, setLeasingOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,6 +40,9 @@ export function Dashboard() {
   }
 
   return <div className="dashboard" aria-label="Operational overview">
+    <div className="leasing-launcher"><div><h2>Leasing recovery</h2><p>Inspect context and offer a better fit to a synthetic prospect.</p></div>
+      <Button variant="outline" aria-expanded={leasingOpen} onClick={() => setLeasingOpen((value) => !value)}>
+        {leasingOpen ? "Close leasing recovery" : "Open leasing recovery"}</Button></div>
     <div className="dashboard-filters">
       <label>Property<div className="select-wrap"><select value={filters.property}
         onChange={(event) => reload({ property: event.target.value, offset: 0 })}>
@@ -72,5 +77,6 @@ export function Dashboard() {
           </section>
           {selectedJourney && <JourneyHistory key={selectedJourney} id={selectedJourney} onClose={() => setSelectedJourney(null)} />}
         </>}
+    {leasingOpen && <LeasingWorkspace onChange={() => reload()} />}
   </div>;
 }

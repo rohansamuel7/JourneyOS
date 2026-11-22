@@ -8,9 +8,9 @@ All people, properties, messages, and operational data must be synthetic.
 ## Current phase
 
 The foundation, private repository, Phase 1 architecture, and P1-P5 are approved.
-M1 is approved, committed, and pushed. M2 adds persistent synthetic records,
-scoped read APIs, four database-derived KPIs, and a dashboard for those records.
-M2 changes await review; M3 and later milestones are not authorized.
+M1 and M2 are approved, committed, and pushed. M3 adds deterministic leasing
+recovery, bounded context graphs, saved evidence, and explicit offer response
+controls. M3 changes await review; M4 and later milestones are not authorized.
 Live model execution remains disabled.
 
 ## Lean MVP
@@ -26,8 +26,8 @@ Live model execution remains disabled.
 The agreed stack uses a Next.js interface, Python/FastAPI backend,
 SQLAlchemy/SQLite persistence, NetworkX contextual retrieval, and the official
 OpenAI Python SDK. Automated tests use deterministic model mocks. Detailed
-contracts follow the approved architecture. Operational agent workflows and the
-full scenario runner remain later milestones.
+contracts follow the approved architecture. General maintenance/agent orchestration
+and the isolated evaluation-suite runner remain later milestones.
 
 ## Documentation
 
@@ -43,6 +43,7 @@ full scenario runner remain later milestones.
 | [Development](docs/DEVELOPMENT.md) | Verified Windows setup, secrets, and checks |
 | [M1 verification](docs/M1_VERIFICATION.md) | Actual acceptance results, file inventory, and limitations |
 | [M2 verification](docs/M2_VERIFICATION.md) | Persistence, KPI, API, and dashboard verification |
+| [M3 verification](docs/M3_VERIFICATION.md) | Leasing recovery, context, offers, and acceptance evidence |
 | [Decisions](docs/DECISIONS.md) | Approved P1-P5, refinements, and deferred decisions |
 
 ## Working rules
@@ -52,6 +53,6 @@ Use native Windows and PowerShell; no WSL or Docker. Existing security controls
 remain: sanitized .env.example, Gitleaks built-in rules, the active local hook,
 and GitHub Actions secret scanning. Future clones must activate the hook.
 
-M2 changes remain uncommitted pending review. Start the backend/frontend with
+M3 changes remain uncommitted pending review. Start the backend/frontend with
 scripts/Start-Backend.ps1 and scripts/Start-Frontend.ps1 from PowerShell. See the
 development guide for installation, verification, safe defaults, and exact commands.

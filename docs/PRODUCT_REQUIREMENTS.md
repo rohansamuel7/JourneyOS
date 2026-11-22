@@ -3,8 +3,8 @@
 ## Status and purpose
 
 Approved Phase 1 specification, including P1-P5 refinements in
-[DECISIONS.md](DECISIONS.md). Only M1 implementation is authorized. Later workflow
-requirements below define the MVP destination, not additional current scope.
+[DECISIONS.md](DECISIONS.md). M1/M2 are approved and M3 leasing/context is
+implemented locally for review. M4+ requirements define later scope.
 
 JourneyOS demonstrates measurable outcomes from one AI agent operating on
 persistent synthetic property-management data through authorized tools.
@@ -177,4 +177,4 @@ They must not displace mandatory tests.
 
 [EVALUATION.md](EVALUATION.md) defines scenario/failure evidence.
 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) maps PR-01-PR-11 to milestones.
-P1-P5 are approved; only M1 is currently authorized for implementation.
+P1-P5 are approved; implementation is authorized through M3 only.
