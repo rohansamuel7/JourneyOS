@@ -1,126 +1,154 @@
 # Development
 
-## Current phase
+## Current scope and prerequisites
 
-The foundation, Phase 1 architecture, and P1-P5 are approved. The architecture
-documentation checkpoint commit/push is authorized, followed by M1 application
-foundation and required project-local dependency installation. Do not commit/push
-M1 application changes before completion review. M2+, live calls, and paid
-infrastructure are not authorized. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+M1 application foundation is authorized and implemented locally. The architecture
+checkpoint was committed/pushed separately. Application changes remain uncommitted
+pending completion review. M2+, public deployment, real data, live model calls,
+global tool replacement, and paid infrastructure are not authorized.
 
 Read [AGENTS.md](../AGENTS.md) and [LOOP_ENGINEERING.md](../LOOP_ENGINEERING.md).
-Use native Windows, PowerShell, and VS Code. Python, Node.js, npm, Git, GitHub CLI,
-and Gitleaks are already installed. Do not reinstall them; no WSL or Docker.
+Use native Windows and PowerShell, without Docker or WSL. Inspected tools:
+Python 3.11.9, Node.js 26.13.1, npm 11.20.0, and Gitleaks 8.30.1.
+Open a fresh terminal if recently installed tools are absent from PATH.
+The startup scripts also refresh the frontend process PATH.
 
-## Future local layout and setup - proposed
+## Project-local installation
 
-During M1, use frontend/ for Next.js presentation and backend/
-for FastAPI routes/contracts, application services, persistence, context, model
-adapter/runner, synthetic seed utilities, and tests. Keep responsibilities separate
-without multiplying tiny layers. Most files should remain below 250 lines.
-
-M1 first checks installed versions and existing files, then selects compatible
-dependencies and records reproducible versions. Application run/install commands
-will be added when manifests exist and are tested on Windows. This document does
-not provide speculative commands for nonexistent applications.
-
-Use one backend process and a separate local Next.js development process. Future
-configuration binds to loopback and permits only the configured frontend origin.
-Normal demo and evaluation stores are isolated; never silently reset a database
-to fix a test or incompatible schema. Destructive resets need explicit approval.
-
-## Environment and model handling
-
-.env.example keeps empty OPENAI_API_KEY, OPENAI_MODEL, DATABASE_URL placeholders.
-Never commit real values, print credentials, send them to the browser, include them
-in fixtures, or copy provider debug errors into audit/log output.
-
-During M1, use ignored local environment files and server-side
-configuration. Default to the deterministic MOCK adapter without credentials or
-network access. Live mode requires separate explicit authorization, selected model,
-finite aggregate call/token/cost budget, and server configuration; a UI request cannot enable it.
-An absent key in MOCK mode is normal. An absent key in authorized LIVE mode must
-fail clearly, without falling back to unexpected model calls.
-
-All fixtures use seeded Faker data, stable IDs, controlled clocks, and explicit
-DEMO/EVALUATION dataset kinds. Test assertions check database outcomes, not canned
-dashboard values. Never use real residents or import production exports.
-
-## Local pre-commit hook
-
-The repository is configured with core.hooksPath = .githooks. Future clones run:
+From the repository root, for a fresh checkout:
 
 ~~~powershell
-git config --local core.hooksPath .githooks
-git config --local --get core.hooksPath
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+npm.cmd --prefix frontend ci --no-fund
 ~~~
 
-Git for Windows uses its bundled hook launcher to invoke PowerShell; no WSL or
-additional shell installation is required. .gitattributes preserves LF on the
-launcher. The PowerShell scanner refreshes its process PATH from installed Windows
-machine/user settings, checks that the staged diff is readable, and invokes
-Gitleaks with all built-in rules, full redaction, and inline suppression disabled.
-A failed diff/scan or missing executable blocks the commit. Do not bypass it.
-Human approval is still required for every commit/push unless expressly authorized.
+Do not repeat installation when dependencies and lock inputs are unchanged.
+backend/requirements.in records direct pins; requirements.txt pins the complete
+Python resolution. frontend/package.json has exact direct versions and
+package-lock.json pins the complete frontend dependency tree.
+[TECH_STACK.md](TECH_STACK.md) records selections and compatibility notes.
 
-## Documentation and security verification
+## Start the application
 
-Run from the repository root, with installed Gitleaks available on the process PATH:
+Use two PowerShell terminals from the repository root:
 
 ~~~powershell
-git status --short --branch
+.\scripts\Start-Backend.ps1
+~~~
+
+~~~powershell
+.\scripts\Start-Frontend.ps1
+~~~
+
+Backend: http://127.0.0.1:8000/api/v1/health
+Frontend: http://127.0.0.1:3000
+
+Both bind explicitly to 127.0.0.1. Press Ctrl+C in each terminal when finished.
+If local script policy blocks execution, use the process-scoped invocation below;
+do not change the machine execution policy:
+
+~~~powershell
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-Backend.ps1
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-Frontend.ps1
+~~~
+
+To serve the production build, run the frontend script with -Mode start after a
+successful build. Build/test servers must not be left running after verification.
+
+## Tests, lint, types, and builds
+
+Run sequentially on the 8 GB laptop. The production build uses one worker; browser
+tests use one worker and the already-installed Microsoft Edge, not a downloaded browser.
+
+~~~powershell
+# Backend collection and tests
+.\.venv\Scripts\python.exe -m pytest -c backend\pyproject.toml --collect-only -q backend\tests
+.\.venv\Scripts\python.exe -m pytest -c backend\pyproject.toml -q backend\tests
+
+# Backend/script lint and formatting
+.\.venv\Scripts\python.exe -m ruff check --config backend\pyproject.toml backend scripts\scan_secrets.py
+.\.venv\Scripts\python.exe -m ruff format --check --config backend\pyproject.toml backend scripts\scan_secrets.py
+
+# Frontend lint and static types
+npm.cmd --prefix frontend run lint
+npm.cmd --prefix frontend run typecheck
+
+# Frontend production build
+$env:NEXT_TELEMETRY_DISABLED = '1'
+npm.cmd --prefix frontend run build
+
+# Browser tests: manage their own production frontend/backend, then stop them
+npm.cmd --prefix frontend run test
+~~~
+
+Stop manually started servers before browser tests; the tests refuse to reuse
+unknown listeners on ports 3000/8000. Production browser tests require a build.
+For a focused development-server smoke check:
+
+~~~powershell
+$env:JOURNEYOS_E2E_FRONTEND_MODE = 'dev'
+npm.cmd --prefix frontend run test -- --grep 'real backend'
+Remove-Item Env:\JOURNEYOS_E2E_FRONTEND_MODE
+~~~
+
+This suite verifies the actual backend response, loading, disconnected/retry,
+HTTP-error, invalid-contract, and timeout states. Screenshots are ignored under
+frontend/test-results. M1 contains no workflow tables, metrics, or operational tools.
+
+## Safe configuration
+
+No credentials or environment file is required. Defaults are MOCK, in-memory
+SQLite for infrastructure checks, backend port 8000, and frontend port 3000.
+OPENAI_API_KEY and OPENAI_MODEL remain unused; the live adapter always raises a
+fixed disabled error without constructing an SDK client. Setting
+JOURNEYOS_MODEL_MODE=live fails startup rather than enabling paid execution.
+
+Optional process variables: DATABASE_URL (local SQLite), JOURNEYOS_FRONTEND_ORIGIN
+(default http://127.0.0.1:3000), and NEXT_PUBLIC_API_BASE_URL (frontend build-time
+value, default http://127.0.0.1:8000). Only loopback HTTP origins are accepted.
+frontend/.env.example has an empty public URL placeholder. Never put credentials
+in NEXT_PUBLIC variables. Root .env.example retains its empty placeholders.
+The backend does not automatically load .env files; use explicit process variables.
+
+The health contract is in [API.md](API.md). It reports process liveness and mock-only
+mode, not future business-service readiness. SQLite helpers enable foreign keys
+on every new connection and cap busy timeout at min(5 seconds, remaining deadline).
+Each future deadline-sensitive transaction must supply its current remaining time.
+
+## Security checks
+
+~~~powershell
 git diff --check
-gitleaks dir --config .gitleaks.toml --redact=100 --no-banner --ignore-gitleaks-allow .
-if ($LASTEXITCODE -ne 0) { throw 'Working tree secret scan failed.' }
-gitleaks git --log-opts="--all" --config .gitleaks.toml --redact=100 --no-banner --ignore-gitleaks-allow .
-if ($LASTEXITCODE -ne 0) { throw 'History secret scan failed.' }
-git hook run pre-commit
-if ($LASTEXITCODE -ne 0) { throw 'Staged secret scan failed.' }
+.\.venv\Scripts\python.exe scripts\scan_secrets.py
+git check-ignore -v -- .env .env.local .venv node_modules local.sqlite3
+git check-ignore -- .env.example frontend/.env.example
 ~~~
 
-A staged scan alone does not cover unstaged documentation; always scan the working
-tree too. Check new-file contents, relative links, Mermaid source, encoding,
-whitespace, policy consistency, and required coverage. State whether diagrams were
-actually rendered; source inspection is not a visual rendering check.
+Gitleaks must be on PATH. The source scanner uses Git's tracked/nonignored file
+inventory, copies a temporary source snapshot, and scans it plus full Git history.
+This includes uncommitted application files without staging them. Ignored local
+environments, dependencies, caches, and generated builds are not source artifacts.
+All built-in detection rules remain enabled; findings are fully redacted and inline
+suppression comments are ignored. The snapshot is removed after scanning.
 
-~~~powershell
-git check-ignore -v -- .env .env.local credentials.json private.key local.sqlite3
-git check-ignore -- .env.example
-~~~
+The pre-commit hook remains active through core.hooksPath=.githooks. Future clones
+must run git config --local core.hooksPath .githooks. It scans the staged diff and
+blocks scanner/diff failures. Never bypass it. Ignore rules do not protect
+force-added/already-tracked secrets. Keep examples, fixture data, logs, and error
+responses free of credentials and real personal data.
 
-The example should return exit code 1 (trackable). Ignore rules do not protect
-already-tracked/force-added secrets; preserve scanning as an independent defense.
+[GitHub Actions](../.github/workflows/secret-scan.yml) scans pushed history/files on
+Windows. Its architecture checkpoint run passed; it does not validate uncommitted
+M1 code. No application CI job or branch protection is introduced in M1.
 
-## GitHub Actions
+## Review and later work
 
-[Secret scan](../.github/workflows/secret-scan.yml) is already present in the private
-repository and passed on the initial foundation push. It runs on push, pull request,
-and manual dispatch using a Windows runner/PowerShell, read-only permissions,
-full-history checkout, and no persisted checkout credentials. Gitleaks 8.30.1 and
-checkout are pinned; the release archive checksum is verified before execution.
-Both Git history and checked-out files are scanned with redaction.
+Follow the bounded development loop, with at most three automatic correction
+attempts per issue. Automated tests use deterministic mocks and isolated SQLite
+fixtures, never live model calls. A future live evaluation requires verified
+model/pricing, an aggregate call/cost budget, and fail-closed reservations;
+the proposed USD 1.00 ceiling is not activation approval.
 
-There are no custom detection allowlists, baselines, or disabled rules. Do not
-weaken detection. No separate Gitleaks action license or paid service is configured.
-Branch protection is not configured by this phase. The architecture documentation
-checkpoint is authorized for commit/push; M1 changes remain local pending review.
-Do not imply CI tested unpushed application changes.
-
-## Future test workflow
-
-Run relevant Pytest cases after each meaningful business change; use isolated
-SQLite files, mock model responses, a frozen clock, and assertions for transactions,
-state transitions, duplicate races, scope, budget bounds, and failures.
-Never call a live model from automated tests or ordinary CI.
-Frontend verification includes build/typecheck and focused interaction/accessibility
-checks; add only test tooling justified by the critical behavior being verified.
-
-Follow Plan -> Implement -> Test -> Review -> Correct -> Validate. Track correction
-attempts; stop/report after three unsuccessful fixes to one issue. Do not weaken
-assertions, suppress errors, or hardcode application outcomes to pass a test.
-
-## Handling secret findings
-
-Stop, remove the secret from the proposed change, and rerun scanning. If a real
-credential was exposed, revoke/rotate it without printing it. Discuss destructive
-history rewrites before acting. Report failures and partial verification honestly.
+See [EVALUATION.md](EVALUATION.md) for later business scenarios and
+[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for milestone boundaries.

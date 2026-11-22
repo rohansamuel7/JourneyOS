@@ -1,0 +1,11 @@
+# Direct M1 dependencies; full exact resolution is requirements.txt.
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.14.4
+SQLAlchemy==2.1.9
+networkx==3.6.1
+Faker==40.63.0
+pytest==9.2.0
+openai==3.57.0
+httpx2==2.16.2
+ruff==0.17.6

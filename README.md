@@ -37,7 +37,8 @@ contracts follow the approved architecture; M1 does not implement business workf
 | [Technology stack](docs/TECH_STACK.md) | Agreed stack and compatibility gate |
 | [Evaluation](docs/EVALUATION.md) | Mandatory scenarios and failure assertions |
 | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Four-to-six-day milestones and gates |
-| [Development](docs/DEVELOPMENT.md) | Windows, secrets, checks, and future setup |
+| [Development](docs/DEVELOPMENT.md) | Verified Windows setup, secrets, and checks |
+| [M1 verification](docs/M1_VERIFICATION.md) | Actual acceptance results, file inventory, and limitations |
 | [Decisions](docs/DECISIONS.md) | Approved P1-P5, refinements, and deferred decisions |
 
 ## Working rules
@@ -47,6 +48,7 @@ Use native Windows and PowerShell; no WSL or Docker. Existing security controls
 remain: sanitized .env.example, Gitleaks built-in rules, the active local hook,
 and GitHub Actions secret scanning. Future clones must activate the hook.
 
-The architecture checkpoint commit/push is authorized. M1 application changes
-require completion review before any commit/push. Verified startup commands will
-be recorded in the development guide after runtime validation.
+The architecture checkpoint is committed and pushed. M1 application changes
+remain uncommitted pending completion review. Start the backend/frontend with
+scripts/Start-Backend.ps1 and scripts/Start-Frontend.ps1 from PowerShell. See the
+development guide for installation, verification, safe defaults, and exact commands.
