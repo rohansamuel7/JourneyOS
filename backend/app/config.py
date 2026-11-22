@@ -2,14 +2,24 @@
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import urlsplit
+
+from app.seed_ids import fixture_id
+
+DEFAULT_DATABASE_URL = (
+    "sqlite:///"
+    + (Path(__file__).resolve().parents[2] / "backend/data/journeyos.sqlite3").as_posix()
+)
 
 
 @dataclass(frozen=True)
 class Settings:
-    database_url: str = "sqlite:///:memory:"
+    database_url: str = DEFAULT_DATABASE_URL
     frontend_origin: str = "http://127.0.0.1:3000"
     model_mode: str = "mock"
+    seed_demo: bool = True
+    allowed_property_ids: tuple[str, ...] = (fixture_id("property:juniper"),)
 
     def __post_init__(self) -> None:
         if self.model_mode != "mock":
@@ -34,7 +44,7 @@ class Settings:
     @classmethod
     def from_environment(cls) -> "Settings":
         return cls(
-            database_url=os.environ.get("DATABASE_URL") or "sqlite:///:memory:",
+            database_url=os.environ.get("DATABASE_URL") or DEFAULT_DATABASE_URL,
             frontend_origin=os.environ.get("JOURNEYOS_FRONTEND_ORIGIN") or "http://127.0.0.1:3000",
             model_mode=os.environ.get("JOURNEYOS_MODEL_MODE") or "mock",
         )

@@ -5,6 +5,8 @@
 The stack below is agreed in the Phase 1 request. Select compatible versions,
 create manifests/lockfiles, and install project-locally during authorized M1.
 The exact M1 selections below were installed project-locally; no global tools were replaced.
+M2 uses those existing dependencies unchanged; no installation or new dependency
+was required.
 
 ## Agreed stack
 

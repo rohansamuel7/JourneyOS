@@ -1,6 +1,9 @@
 import { defineConfig } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
 
 const frontendMode = process.env.JOURNEYOS_E2E_FRONTEND_MODE === "dev" ? "dev" : "start";
+const testDatabase = path.resolve(process.cwd(), "../.cache", `browser-${randomUUID()}.sqlite3`).replaceAll("\\", "/");
 
 export default defineConfig({
   testDir: "./tests",
@@ -23,7 +26,7 @@ export default defineConfig({
       url: "http://127.0.0.1:8000/api/v1/health",
       reuseExistingServer: false,
       timeout: 15000,
-      env: { JOURNEYOS_MODEL_MODE: "mock", OPENAI_API_KEY: "" },
+      env: { JOURNEYOS_MODEL_MODE: "mock", OPENAI_API_KEY: "", DATABASE_URL: `sqlite:///${testDatabase}` },
     },
     {
       command: `powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File ../scripts/Start-Frontend.ps1 -Mode ${frontendMode}`,

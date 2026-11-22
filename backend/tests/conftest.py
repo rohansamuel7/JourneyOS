@@ -1,5 +1,23 @@
+from datetime import UTC, datetime
+
 import httpx2
 import pytest
+from app.repositories.store import DataStore
+from app.seed_ids import fixture_id
+
+ANCHOR = datetime(2030, 1, 15, 11, tzinfo=UTC)
+PROPERTY_IDS = (fixture_id("property:juniper"),)
+
+
+@pytest.fixture
+def m2_store(tmp_path):
+    store = DataStore("sqlite:///" + (tmp_path / "m2.sqlite3").as_posix())
+    store.initialize()
+    store.seed(PROPERTY_IDS, ANCHOR)
+    try:
+        yield store
+    finally:
+        store.close()
 
 
 @pytest.fixture(autouse=True)

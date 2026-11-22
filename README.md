@@ -8,8 +8,10 @@ All people, properties, messages, and operational data must be synthetic.
 ## Current phase
 
 The foundation, private repository, Phase 1 architecture, and P1-P5 are approved.
-Only M1 application foundation is authorized. Business workflows and the full
-dashboard belong to later milestones. Live model execution remains disabled.
+M1 is approved, committed, and pushed. M2 adds persistent synthetic records,
+scoped read APIs, four database-derived KPIs, and a dashboard for those records.
+M2 changes await review; M3 and later milestones are not authorized.
+Live model execution remains disabled.
 
 ## Lean MVP
 
@@ -24,7 +26,8 @@ dashboard belong to later milestones. Live model execution remains disabled.
 The agreed stack uses a Next.js interface, Python/FastAPI backend,
 SQLAlchemy/SQLite persistence, NetworkX contextual retrieval, and the official
 OpenAI Python SDK. Automated tests use deterministic model mocks. Detailed
-contracts follow the approved architecture; M1 does not implement business workflows.
+contracts follow the approved architecture. Operational agent workflows and the
+full scenario runner remain later milestones.
 
 ## Documentation
 
@@ -39,6 +42,7 @@ contracts follow the approved architecture; M1 does not implement business workf
 | [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Four-to-six-day milestones and gates |
 | [Development](docs/DEVELOPMENT.md) | Verified Windows setup, secrets, and checks |
 | [M1 verification](docs/M1_VERIFICATION.md) | Actual acceptance results, file inventory, and limitations |
+| [M2 verification](docs/M2_VERIFICATION.md) | Persistence, KPI, API, and dashboard verification |
 | [Decisions](docs/DECISIONS.md) | Approved P1-P5, refinements, and deferred decisions |
 
 ## Working rules
@@ -48,7 +52,6 @@ Use native Windows and PowerShell; no WSL or Docker. Existing security controls
 remain: sanitized .env.example, Gitleaks built-in rules, the active local hook,
 and GitHub Actions secret scanning. Future clones must activate the hook.
 
-The architecture checkpoint is committed and pushed. M1 application changes
-remain uncommitted pending completion review. Start the backend/frontend with
+M2 changes remain uncommitted pending review. Start the backend/frontend with
 scripts/Start-Backend.ps1 and scripts/Start-Frontend.ps1 from PowerShell. See the
 development guide for installation, verification, safe defaults, and exact commands.

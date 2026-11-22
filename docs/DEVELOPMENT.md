@@ -2,10 +2,10 @@
 
 ## Current scope and prerequisites
 
-M1 application foundation is authorized and implemented locally. The architecture
-checkpoint was committed/pushed separately. Application changes remain uncommitted
-pending completion review. M2+, public deployment, real data, live model calls,
-global tool replacement, and paid infrastructure are not authorized.
+M1 is approved, committed, and pushed. M2 persistence, seeds, four KPIs, read APIs,
+and dashboard integration are implemented locally and remain uncommitted for review.
+M3+, public deployment, real data, live model calls, dependency installation,
+and paid infrastructure are not authorized in this milestone.
 
 Read [AGENTS.md](../AGENTS.md) and [LOOP_ENGINEERING.md](../LOOP_ENGINEERING.md).
 Use native Windows and PowerShell, without Docker or WSL. Inspected tools:
@@ -94,12 +94,17 @@ Remove-Item Env:\JOURNEYOS_E2E_FRONTEND_MODE
 
 This suite verifies the actual backend response, loading, disconnected/retry,
 HTTP-error, invalid-contract, and timeout states. Screenshots are ignored under
-frontend/test-results. M1 contains no workflow tables, metrics, or operational tools.
+frontend/test-results. M2 additionally checks database-backed metric cards, record
+tables, filters, journey history, empty/error responses, and responsive layouts.
+Each browser run uses a unique ignored .cache/browser-UUID.sqlite3 file; it never
+resets or changes the normal demo store. Pytest uses temporary SQLite files or
+in-memory infrastructure fixtures. Evaluation stores are separate files and cannot
+be opened as DEMO; the evaluation runner is not implemented yet.
 
 ## Safe configuration
 
-No credentials or environment file is required. Defaults are MOCK, in-memory
-SQLite for infrastructure checks, backend port 8000, and frontend port 3000.
+No credentials or environment file is required. Defaults are MOCK, persistent
+backend/data/journeyos.sqlite3, backend port 8000, and frontend port 3000.
 OPENAI_API_KEY and OPENAI_MODEL remain unused; the live adapter always raises a
 fixed disabled error without constructing an SDK client. Setting
 JOURNEYOS_MODEL_MODE=live fails startup rather than enabling paid execution.
@@ -115,6 +120,33 @@ The health contract is in [API.md](API.md). It reports process liveness and mock
 mode, not future business-service readiness. SQLite helpers enable foreign keys
 on every new connection and cap busy timeout at min(5 seconds, remaining deadline).
 Each future deadline-sensitive transaction must supply its current remaining time.
+
+## Persistent demo and read API
+
+First startup atomically initializes schema version 1 and then seeds one synthetic
+property, five apartments, three prospects, one resident, six journeys, and their
+interactions, offers, canonical work orders, and audit history. Restart reuses the
+same dataset and seed marker without inserting again. Unknown/incompatible files
+fail startup; no file is silently deleted or migrated. Do not delete a database
+to refresh the demo without approval.
+
+Seed timestamps are anchored five minutes before first startup. The initial 24-hour
+KPI values are 3 active journeys, 50% leasing recovery, 1.0 hour mean resolution,
+and 2 duplicate orders prevented. These are queries over persisted records, not
+UI fixtures; as reporting windows move, the results naturally change. For an older
+seed, select the dashboard's seven-day window or request explicit UTC dates.
+
+~~~powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/properties
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/journeys
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/metrics
+~~~
+
+The dashboard reads the API and shows loading, error, and empty states. It has no
+operational mutation controls or model calls. Internal maintenance persistence
+accepts already-classified normal reports only; the safety preflight and public
+event workflow remain M4. NetworkX infrastructure remains unchanged from M1;
+the full database-derived context projection remains M3.
 
 ## Security checks
 
@@ -139,8 +171,8 @@ force-added/already-tracked secrets. Keep examples, fixture data, logs, and erro
 responses free of credentials and real personal data.
 
 [GitHub Actions](../.github/workflows/secret-scan.yml) scans pushed history/files on
-Windows. Its architecture checkpoint run passed; it does not validate uncommitted
-M1 code. No application CI job or branch protection is introduced in M1.
+Windows. Remote runs do not validate uncommitted M2 code. No application CI job
+or branch protection is introduced in M2.
 
 ## Review and later work
 

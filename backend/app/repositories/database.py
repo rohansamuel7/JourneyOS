@@ -45,6 +45,10 @@ def create_sqlite_engine(
 
     @event.listens_for(engine, "begin")
     def begin_transaction(connection: Connection) -> None:
-        connection.exec_driver_sql("BEGIN")
+        # Writers acquire the SQLite lock before reading guards or idempotency keys.
+        statement = (
+            "BEGIN IMMEDIATE" if connection.get_execution_options().get("sqlite_write") else "BEGIN"
+        )
+        connection.exec_driver_sql(statement)
 
     return engine

@@ -35,20 +35,30 @@ function isHealthResponse(value: unknown): value is HealthResponse {
     && data.model_mode === "mock" && data.live_model_enabled === false;
 }
 
-export async function getHealth(signal: AbortSignal): Promise<HealthResponse> {
+export async function getJson(path: string, signal: AbortSignal, query?: URLSearchParams): Promise<unknown> {
   try {
-    const response = await fetch(healthUrl(), {
+    const base = new URL(healthUrl());
+    const url = new URL(path, base);
+    if (url.origin !== base.origin || !url.pathname.startsWith("/api/v1/")) {
+      throw new HealthError("error", "Only local application endpoints are allowed.");
+    }
+    if (query) url.search = query.toString();
+    const response = await fetch(url, {
       cache: "no-store",
       signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
       headers: { Accept: "application/json" },
     });
     if (!response.ok) throw new HealthError("error", `Service returned HTTP ${response.status}.`);
-    const data: unknown = await response.json();
-    if (!isHealthResponse(data)) throw new HealthError("error", "Service response could not be verified.");
-    return data;
+    return await response.json();
   } catch (error) {
     if (error instanceof HealthError) throw error;
     if (error instanceof SyntaxError) throw new HealthError("error", "Service response was not valid JSON.");
     throw new HealthError("disconnected", "The local service could not be reached. Start it and try again.");
   }
+}
+
+export async function getHealth(signal: AbortSignal): Promise<HealthResponse> {
+  const data = await getJson("/api/v1/health", signal);
+  if (!isHealthResponse(data)) throw new HealthError("error", "Service response could not be verified.");
+  return data;
 }

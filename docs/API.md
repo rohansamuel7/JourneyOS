@@ -2,8 +2,9 @@
 
 ## Status and common contract
 
-Approved versioned HTTP surface at /api/v1. M1 implements only GET /health;
-all business endpoints remain future work. FastAPI/Pydantic schemas enforce contracts. JSON only; reject
+Approved versioned HTTP surface at /api/v1. M1 implements GET /health; M2 implements
+the scoped record and metric reads listed below. Mutation, agent, graph, and
+evaluation routes remain future work. FastAPI/Pydantic schemas enforce contracts. JSON only; reject
 unknown fields and invalid enums, oversized input, and unauthorized resource IDs.
 No endpoint accepts arbitrary SQL, tool names, target state, role, or dataset path.
 
@@ -24,10 +25,12 @@ reasoning in requests stored for audit or responses.
 | --- | --- | --- |
 | GET /health | No parameters | M1 process liveness and enforced mock-only mode |
 | GET /properties | Authorized demo scope | Synthetic property choices |
+| GET /apartments | property_id, pagination | Persisted apartment availability, rent, preferences, version |
 | GET /customers | property_id, kind PROSPECT/RESIDENT, pagination | Authorized scenario/customer choices |
-| GET /journeys | property_id, workflow, state, pagination | Persisted journeys and latest event |
+| GET /journeys | property_id, workflow, state, pagination | Persisted journeys, states, lifecycle times, and versions |
 | GET /journeys/{id} | Authorized journey | Subject, current state, offers/order, outcomes, versions |
 | GET /journeys/{id}/timeline | pagination | Ordered messages, audit events, evidence refs; read-only replay |
+| GET /interactions | property_id, pagination | Persisted incoming events without private payload hashes |
 | GET /journeys/{id}/context | Fixed server limits | Current bounded nodes/edges, source versions, retrieved_at, truncated |
 | GET /agent-runs | journey_id/status, pagination | Saved run status, latency, available usage |
 | GET /agent-runs/{id} | Authorized run | Evidence snapshots, decision summary, tool events, errors/results |
@@ -39,6 +42,32 @@ reasoning in requests stored for audit or responses.
 | POST /evaluations | event_id, scenario A/B/C/SUITE, mode MOCK | New isolated synthetic dataset and saved assertion results |
 | GET /evaluations | pagination | Evaluation runs and mode/fixture versions |
 | GET /evaluations/{id} | Authorized evaluation | Assertions, expected/actual records, evidence and failure codes |
+
+## M2 implemented reads
+
+Implemented: health, properties, apartments, customers, journeys, journey detail,
+journey timeline, interactions, work-orders, and metrics. All other rows above
+describe later milestones. No business write endpoint is available in M2.
+
+List responses contain items, total, limit, offset, and has_more. Customers default
+to kind=PROSPECT; request kind=RESIDENT for residents. Journey detail contains journey,
+subject, offers (at most 100), offers_truncated, and nullable work_order. Timeline
+contains independently counted/paginated interactions and events, ordered oldest
+first; the same limit/offset applies to each collection. M2 events expose persisted
+transition results; full agent evidence/replay is later work.
+
+Metrics default to the previous 24 hours ending at the server's current time.
+Use timezone-aware start/end; start must precede end, and end cannot be in the future.
+The UTC window is [start,end), including historical snapshot state strictly before
+end. A property filter restricts all four values. Workflow filtering applies to
+the journeys table, not to the four cross-workflow KPI cards.
+
+Unknown query parameters, malformed UUIDs/enums, and invalid limits return 422.
+Server-owned property scope is applied to every query; foreign resource IDs return
+404 and forbidden property filters return 403. SQLAlchemy failures return a safe
+503 STORAGE_UNAVAILABLE response. Current M2 domain errors contain code/detail;
+request validation returns detail="Invalid request." The richer event/run error
+envelope below is a later endpoint contract, not an implemented M2 claim.
 
 Commands are ACCEPT_OFFER, REJECT_OFFER, EXPIRE_OFFER, END_SEARCH, START_WORK,
 RESOLVE_WORK, CLOSE_WORK. Offer commands require offer_id; work commands require

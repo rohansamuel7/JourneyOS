@@ -3,7 +3,8 @@
 ## Status and scope
 
 Approved MVP design. [DECISIONS.md](DECISIONS.md) records P1-P5 approval and
-refinements. Only M1 application foundation is currently authorized. One modular monolith serves a
+refinements. M1 is approved; M2 persistence and its read dashboard are authorized.
+M3 and later milestones require approval. One modular monolith serves a
 local synthetic demo; it is not a production property-management deployment.
 
 ## System architecture
@@ -32,9 +33,10 @@ Services own state machines and policies; repositories own database access.
 The runner owns budgets and model I/O; the tool dispatcher calls the same services
 as operator routes. Metrics read records; the evaluation harness checks real effects.
 
-Proposed future layout: frontend/ for UI, backend/app/api, services, repositories,
-agent, context, and contracts, plus backend/tests. These are boundaries, not
-permission to implement M2 or later milestones. Keep modules cohesive and mostly <250 lines.
+Current layout: frontend/ for UI, backend/app/api, services, repositories, models,
+agent, context, and contracts, plus backend/tests. The complete agent workflows,
+graph retrieval, and evaluation runner remain later work. Keep modules cohesive
+and mostly <250 lines.
 
 ## Authoritative data and transaction boundaries
 

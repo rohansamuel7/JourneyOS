@@ -2,8 +2,8 @@
 
 ## Status and conventions
 
-Approved logical schema for later milestones. M1 creates only infrastructure
-smoke checks; none of these business tables is implemented during M1.
+M2 implements all 13 business entities below in backend/app/models. Agent and
+evaluation tables are storage foundations; their execution services remain later work.
 SQLite is authoritative. Use SQLAlchemy models, enabled SQLite foreign keys,
 CHECK constraints, unique indexes, and transactional Python services.
 [PRODUCT_REQUIREMENTS.md](PRODUCT_REQUIREMENTS.md) owns policy/KPI definitions.
@@ -13,6 +13,28 @@ Money is integer USD cents. UTC timestamps serialize as ISO 8601 with Z and are
 assigned by the server. Persist dataset_kind DEMO/EVALUATION and dataset_id on
 every root; related rows inherit and must match dataset and property scope.
 Evaluation datasets use separate SQLite files; dashboard queries accept DEMO only.
+
+## Implemented storage lifecycle
+
+The normal store defaults to backend/data/journeyos.sqlite3. Internal StoreInfo
+records schema_version=1, dataset identity/kind, and the seed completion time.
+Schema creation and identity initialization share one explicit transaction. Unknown
+or incompatible schemas, wrong dataset kinds, and mixed ownership fail startup;
+existing files are never reset. No migration or reset endpoint is provided.
+
+Seeding runs once in a separate atomic transaction. It refuses to merge into a
+nonempty unseeded store. Stable synthetic fixture IDs and the stored seed marker
+prevent duplicate records across restarts. Seed times are relative to first startup,
+then remain persisted; later startups do not refresh historical KPI windows.
+
+Every connection enforces foreign keys and a bounded busy timeout. Python 3.11
+uses explicit BEGIN; write sessions use BEGIN IMMEDIATE before reading guards.
+This serializes local writers without holding locks around network calls.
+Savepoint commits and schema changes remain reversible by outer rollback.
+Scoped composite foreign keys and a partial unique index for active incident keys
+back service validation. A state/version update and its audit event commit together.
+UTC-aware application datetimes round-trip through SQLite with explicit conversion;
+naive datetimes are rejected.
 
 ## Entities
 

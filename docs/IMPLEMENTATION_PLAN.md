@@ -2,17 +2,17 @@
 
 ## Status, duration, and gate
 
-Phase 1 and P1-P5 are approved. M1 implementation is authorized; M2 and later
-milestones are not. First create the authorized architecture documentation checkpoint.
+Phase 1 and P1-P5 are approved. M1 is approved, committed, and pushed. M2 alone is
+authorized; its implementation and verification are recorded in M2_VERIFICATION.md.
+M3 and later milestones remain gated on approval.
 Target a lean MVP in four to six focused development days, with six days as the
 baseline (roughly 32-40 focused hours for one experienced developer). Four days is
 a stretch requiring settled policies and no compatibility delays, not reduced
 tests. Record actual effort and report schedule risk instead of skipping gates.
 
-M1 application code and required project-local dependencies are authorized.
-Only the architecture documentation checkpoint commit/push is authorized. Do not
-commit/push M1 changes until completion review. Live calls, paid infrastructure,
-global tool replacement, destructive changes, and M2+ remain unauthorized.
+Keep M2 changes uncommitted for review. No dependencies were added for M2.
+Live calls, paid infrastructure, deployment, destructive changes, committing,
+pushing, and starting M3+ remain unauthorized.
 
 ## Milestones and independently testable acceptance
 

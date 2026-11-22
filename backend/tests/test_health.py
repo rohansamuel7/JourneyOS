@@ -9,7 +9,10 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def client():
-    with TestClient(create_app(Settings()), base_url="http://127.0.0.1") as client:
+    with TestClient(
+        create_app(Settings(database_url="sqlite:///:memory:", seed_demo=False)),
+        base_url="http://127.0.0.1",
+    ) as client:
         yield client
 
 
