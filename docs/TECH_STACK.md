@@ -10,6 +10,14 @@ was required.
 
 ## Agreed stack
 
+M6 reuses every existing dependency, including openai 3.57.0 and its HTTPX2
+transport. Responses API calls use explicit strict application function tools and
+structured JSON schemas; no agent framework, tokenizer dependency or hosted tool
+is added. Full UTF-8 payload bytes plus overhead reserve tokens conservatively.
+Selected model support/pricing is recorded in [MODEL_PRICING.md](MODEL_PRICING.md).
+Mock remains default. Initial implementation was offline; subsequent authorized
+live verification is recorded separately in M6_VERIFICATION.md.
+
 | Layer | Technology | Responsibility |
 | --- | --- | --- |
 | Frontend | Next.js, TypeScript | Dashboard routes, typed UI, backend API client |

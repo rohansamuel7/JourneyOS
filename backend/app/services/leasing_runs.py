@@ -23,6 +23,7 @@ def claim_run(
     budget,
     at,
     clock,
+    live=False,
 ):
     with store.session(write=True, remaining_seconds=budget.remaining()) as session:
         journey = leasing_journey(session, scope, journey_id)
@@ -78,7 +79,7 @@ def claim_run(
                 "prefer",
             )
         )
-        if operation is None and rejection and not confirmation:
+        if not live and operation is None and rejection and not confirmation:
             record_rejection(session, scope, journey, interaction, clock())
         run = AgentRun(
             **scope.values(journey.property_id),
@@ -99,7 +100,7 @@ def claim_run(
             kind="LEASING_RUN_STARTED",
             at=at,
             run_id=run.id,
-            result_json={"mode": "MOCK"},
+            result_json={"mode": "LIVE" if live else "MOCK"},
         )
         result = {
             "event_id": interaction.event_id,
@@ -141,6 +142,8 @@ def finish_run(
     error=None,
     offer_id=None,
     failed=False,
+    usage=None,
+    summary=None,
 ):
     with store.session(write=True) as session:
         interaction = scope.get(session, Interaction, initial["interaction_id"])
@@ -182,12 +185,21 @@ def finish_run(
         run.latency_ms = max(0, int((at - run.started_at).total_seconds() * 1000))
         if evidence is not None:
             run.evidence_json = evidence
-        run.usage_json = {
-            "mode": "MOCK",
-            "actual_usage": None,
-            "reserved_tokens": budget.reserved_tokens,
+        run.usage_json = (
+            usage
+            if usage is not None
+            else {
+                "mode": "MOCK",
+                "actual_usage": None,
+                "reserved_tokens": budget.reserved_tokens,
+            }
+        )
+        run.decision_summary_json = {
+            "outcome": outcome,
+            "offer_id": offer_id,
+            "error": error,
+            **(summary or {}),
         }
-        run.decision_summary_json = {"outcome": outcome, "offer_id": offer_id, "error": error}
         interaction.processing_status, interaction.saved_result_json = "COMPLETED", result
         append_audit(
             session,

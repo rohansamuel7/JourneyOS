@@ -3,8 +3,9 @@
 ## Status and purpose
 
 Approved Phase 1 specification, including P1-P5 refinements in
-[DECISIONS.md](DECISIONS.md). M1-M4 are approved and committed; M5 operational
-dashboard is implemented locally for review. M6+ requires separate authorization.
+[DECISIONS.md](DECISIONS.md). M1-M5 are approved and committed. M6 Responses
+integration and offline readiness are complete. Subsequent focused live checks and
+the final M6 commit/push were explicitly authorized; further live calls need approval.
 
 JourneyOS demonstrates measurable outcomes from one AI agent operating on
 persistent synthetic property-management data through authorized tools.
@@ -177,4 +178,6 @@ They must not displace mandatory tests.
 
 [EVALUATION.md](EVALUATION.md) defines scenario/failure evidence.
 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) maps PR-01-PR-11 to milestones.
-P1-P5 are approved; implementation is authorized through M4 only.
+P1-P5 remain approved. M6 prepares live integration under those bounds, with a
+USD 1 aggregate application spending ceiling. Initial implementation was offline;
+focused later live verification is recorded separately. Mock remains default.

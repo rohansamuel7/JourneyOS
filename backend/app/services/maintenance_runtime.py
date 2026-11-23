@@ -162,7 +162,7 @@ async def execute_maintenance(store, scope, body, *, adapter, clock):
                 503,
             ) from None
         raise
-    evidence, error = [], None
+    evidence, error, live_result = [], None, None
     try:
         budget.tool()
         with store.session(remaining_seconds=budget.remaining()) as session:
@@ -170,35 +170,67 @@ async def execute_maintenance(store, scope, body, *, adapter, clock):
                 session, scope, resident_id, journey_id=initial["journey_id"], at=clock()
             )
         evidence = [{"context": context}, {"model_request": payload.model_dump(mode="json")}]
-        timeout = budget.reserve_model(payload.model_dump(mode="json"))
-        with store.session(write=True, remaining_seconds=budget.remaining()) as session:
-            run = scope.get(session, AgentRun, initial["run_id"])
-            run.evidence_json, run.limits_json = evidence, budget.snapshot()
-            item = scope.get(session, Interaction, initial["interaction_id"])
-            append_audit(
-                session,
-                scope,
-                scope.get(session, Journey, item.journey_id),
-                item,
-                kind="CONTEXT_RETRIEVED",
-                at=clock(),
-                run_id=run.id,
-                result_json={"truncated": context["truncated"]},
-            )
-        try:
-            draft = await asyncio.wait_for(adapter.maintenance_reply(payload), timeout=timeout)
-            draft = MaintenanceCopyResponse.model_validate(draft)
-            if (
-                draft.reply_text != maintenance_reply(payload)
-                or len(draft.model_dump_json().encode()) > 1000
-            ):
-                raise ValueError("Ungrounded mock reply.")
-        except (ValidationError, ValueError, TypeError):
-            error = "MODEL_INVALID"
-        except TimeoutError:
-            error = "MODEL_TIMEOUT"
-        except Exception:
-            error = "MODEL_UNAVAILABLE"
+        if getattr(adapter, "is_live", False):
+            from app.services.live_workflow_maintenance import generate_live_maintenance
+
+            try:
+                live_result = await generate_live_maintenance(
+                    store,
+                    scope,
+                    initial,
+                    adapter=adapter,
+                    budget=budget,
+                    body=body,
+                    context=context,
+                    clock=clock,
+                )
+                evidence.append(live_result["evidence"])
+            except SQLAlchemyError:
+                raise
+            except Exception as failure:
+                error = getattr(failure, "code", "MODEL_UNAVAILABLE")
+                live_result = {
+                    "usage": {
+                        "mode": "LIVE",
+                        "model": adapter.model,
+                        **getattr(failure, "usage", {}),
+                    }
+                }
+                from app.services.live_workflow_support import save_live_trace
+
+                save_live_trace(
+                    store, scope, initial, getattr(failure, "tool_events", []), clock=clock
+                )
+        else:
+            timeout = budget.reserve_model(payload.model_dump(mode="json"))
+            with store.session(write=True, remaining_seconds=budget.remaining()) as session:
+                run = scope.get(session, AgentRun, initial["run_id"])
+                run.evidence_json, run.limits_json = evidence, budget.snapshot()
+                item = scope.get(session, Interaction, initial["interaction_id"])
+                append_audit(
+                    session,
+                    scope,
+                    scope.get(session, Journey, item.journey_id),
+                    item,
+                    kind="CONTEXT_RETRIEVED",
+                    at=clock(),
+                    run_id=run.id,
+                    result_json={"truncated": context["truncated"]},
+                )
+            try:
+                draft = await asyncio.wait_for(adapter.maintenance_reply(payload), timeout=timeout)
+                draft = MaintenanceCopyResponse.model_validate(draft)
+                if (
+                    draft.reply_text != maintenance_reply(payload)
+                    or len(draft.model_dump_json().encode()) > 1000
+                ):
+                    raise ValueError("Ungrounded mock reply.")
+            except (ValidationError, ValueError, TypeError):
+                error = "MODEL_INVALID"
+            except TimeoutError:
+                error = "MODEL_TIMEOUT"
+            except Exception:
+                error = "MODEL_UNAVAILABLE"
         budget.remaining()
     except DomainError as failure:
         error = failure.code
@@ -223,6 +255,9 @@ async def execute_maintenance(store, scope, body, *, adapter, clock):
         result = {
             **initial,
             "processing_status": "COMPLETED",
+            "reply": live_result.get("reply", initial["reply"])
+            if live_result
+            else initial["reply"],
             "run_status": status,
             "error": error,
             "needs_review": error is not None or initial["work_order_id"] is None,
@@ -234,13 +269,25 @@ async def execute_maintenance(store, scope, body, *, adapter, clock):
         run.reply_text, run.limits_json = result["reply"], budget.snapshot()
         run.evidence_json, run.decision_summary_json = (
             evidence,
-            {"outcome": initial["outcome"], "error": error},
+            {
+                "outcome": initial["outcome"],
+                "error": error,
+                **(
+                    {"ai_extraction": live_result["decision"]}
+                    if live_result and "decision" in live_result
+                    else {}
+                ),
+            },
         )
-        run.usage_json = {
-            "mode": "MOCK",
-            "actual_usage": None,
-            "reserved_tokens": budget.reserved_tokens,
-        }
+        run.usage_json = (
+            live_result["usage"]
+            if live_result
+            else {
+                "mode": "MOCK",
+                "actual_usage": None,
+                "reserved_tokens": budget.reserved_tokens,
+            }
+        )
         run.latency_ms = max(0, int((at - run.started_at).total_seconds() * 1000))
         item.processing_status, item.saved_result_json = "COMPLETED", result
         append_audit(
@@ -254,7 +301,7 @@ async def execute_maintenance(store, scope, body, *, adapter, clock):
             result_json={
                 "status": status,
                 "error": error,
-                "reply_source": "FALLBACK" if error else "MOCK",
+                "reply_source": "FALLBACK" if error else "LIVE" if live_result else "MOCK",
             },
         )
         return result, 201

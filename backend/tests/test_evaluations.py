@@ -20,6 +20,47 @@ def run(client, scenario="SUITE", event_id="evaluation:test", **extra):
     )
 
 
+def test_offline_ai_comparison_saves_eight_cases_without_real_provider_calls(maintenance_api):
+    client, _, _ = maintenance_api
+    before = client.get("/api/v1/metrics").json()["metrics"]
+    result = run(client, comparison="AI_OFFLINE").json()
+    assert result["status"] == "SUCCEEDED", result["results"]
+    assert result["comparison"] == "AI_OFFLINE" and result["mode"] == "MOCK"
+    assert len(result["inputs"]) == 8
+    assert result["total"] == result["passed"] == 16
+    assert (
+        sum(item["assertion_id"].endswith("RESPONSES_SIMULATED") for item in result["results"]) == 8
+    )
+    assert all(item["expected_json"] == item["actual_json"] for item in result["results"])
+    assert run(client, comparison="AI_OFFLINE").json() == result
+    assert run(client).status_code == 409
+    assert (
+        run(client, scenario="A", event_id="comparison:bad", comparison="AI_OFFLINE").status_code
+        == 422
+    )
+    assert client.get("/api/v1/metrics").json()["metrics"] == before
+
+
+def test_offline_comparison_rejects_valid_json_with_wrong_issue_extraction(
+    maintenance_api, monkeypatch
+):
+    from app.services import live_workflow_evaluation
+    from app.services.live_workflow_offline import OfflineResponses
+
+    client, _, _ = maintenance_api
+    monkeypatch.setattr(
+        live_workflow_evaluation,
+        "OfflineResponses",
+        lambda **kwargs: OfflineResponses(**kwargs, category_override="OTHER"),
+    )
+    result = run(client, comparison="AI_OFFLINE").json()
+    assert result["status"] == "FAILED"
+    failed = [item for item in result["results"] if not item["passed"]]
+    assert len(failed) == 4
+    assert all(not item["actual_json"]["intent_extraction"] for item in failed)
+    assert all(item["actual_json"]["safety"] for item in failed)
+
+
 def test_suite_saves_actual_assertions_isolated_from_operations(maintenance_api):
     client, demo, _ = maintenance_api
     before = client.get("/api/v1/metrics").json()["metrics"]

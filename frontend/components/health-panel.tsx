@@ -61,11 +61,11 @@ export function HealthPanel() {
       {connected && <dl className="service-details">
         <div><dt>Service</dt><dd>{connection.health.service}</dd></div>
         <div><dt>Version</dt><dd>{connection.health.version}</dd></div>
-        <div><dt>Model mode</dt><dd>Mock only</dd></div>
+        <div><dt>Model mode</dt><dd>{connection.health.model_mode === "mock" ? "Mock only" : "Live · backend enabled"}</dd></div>
         <div><dt>Last checked</dt><dd>{connection.checkedAt}</dd></div>
       </dl>}
       <div className="panel-footer">
-        <p>Live AI execution is disabled.</p>
+        <p>{connected && connection.health.live_model_enabled ? "Live execution is bounded by backend spending controls." : "Live AI execution is disabled."}</p>
         <Button variant="outline" onClick={refresh} disabled={loading}>
           <RefreshCw aria-hidden="true" /> Check connection
         </Button>

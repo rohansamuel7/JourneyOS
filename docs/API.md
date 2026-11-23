@@ -26,7 +26,7 @@ reasoning in requests stored for audit or responses.
 
 | Method and path | Input/query | Result |
 | --- | --- | --- |
-| GET /health | No parameters | M1 process liveness and enforced mock-only mode |
+| GET /health | No parameters | Process liveness and coherent configured mode; mock by default |
 | GET /properties | Authorized demo scope | Synthetic property choices |
 | GET /apartments | property_id, pagination | Persisted apartment availability, rent, preferences, version |
 | GET /customers | property_id, kind PROSPECT/RESIDENT, pagination | Authorized scenario/customer choices |
@@ -55,6 +55,44 @@ Implemented: health, properties, apartments, customers, journeys, journey detail
 journey timeline, interactions, work-orders, and metrics. All other rows above
 describe later milestones unless listed in the M3 or M4 sections below. These M2 reads
 retain their original semantics.
+
+## M6 backend AI configuration and execution
+
+GET /ai-status returns only backend mode/model, activation policy, shared spending
+ceiling and counters. It never returns a key, environment content or arbitrary
+configuration. GET /health retains its five fields; model_mode and
+live_model_enabled now report the configured runtime coherently. Default mock
+responses are unchanged. There is no browser endpoint to enable live mode.
+
+Existing /events and guarded operator endpoints retain their request contracts.
+Live configuration routes through Responses with strict Pydantic function tools
+and final decision schemas. Python binds customer/journey IDs from accepted input;
+the model cannot select a database, grant permissions, change saved preferences,
+accept an offer, dispatch or resolve maintenance. Explicit offer acceptance and
+operator lifecycle events remain unchanged.
+
+The live allowlist covers scoped customer context, eligible apartment alternatives,
+canonical work-order context, immutable deterministic classification and validated
+offer requests. Every actual attempt shares the existing P5 counters. Model errors
+use safe codes (authentication, rate limit, timeout, invalid/incomplete response,
+budget or usage failures), saved effects and truthful fallback replies. Provider
+exception bodies and hidden reasoning are not exposed.
+
+AgentRun usage_json records mode/model, verified input/output tokens, per-request
+reservation status and estimated USD cost. An unresolved request sets total usage
+and cost to unknown; known settled subtotals remain separate and reservations stay
+held. Estimates are not account-balance measurements or provider billing guarantees.
+
+POST /evaluations adds comparison=AI_OFFLINE with scenario=SUITE and mode=MOCK.
+Its eight cases compare existing mocks with scripted Responses transport in isolated
+stores, persisting sixteen scored results. They cover pricing, bedroom, location,
+no eligible inventory, routine repair, electrical emergency, water leak and duplicate
+maintenance. Saved summaries identify the comparison; no live quality result is
+claimed. Existing A/B/C evaluations and default WORKFLOWS behavior are unchanged.
+
+See [local configuration and first later live command](AI_SETUP.md) and
+[model/pricing verification](MODEL_PRICING.md). Focused live verification was
+subsequently authorized and recorded in M6_VERIFICATION.md; further calls need approval.
 
 ## M5 activity and evaluation contracts
 
@@ -146,7 +184,8 @@ audit. Changed payload under an existing key returns 409 without another effect.
 
 All POSTs require the configured loopback Origin and application/json (403/415
 otherwise). CORS permits only GET/POST from that origin. Public reads cannot select
-an evaluation file, dataset kind, role, or model. The adapter remains mock-only.
+an evaluation file, dataset kind, role, or model. The adapter defaults to mock;
+live configuration is backend-only as described in the M6 section.
 M4 adds the maintenance event schema and three typed maintenance policy operations.
 Both workflows use fixed service-controlled steps, without a general model tool loop.
 

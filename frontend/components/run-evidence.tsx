@@ -30,7 +30,13 @@ export function RunEvidence({ id }: { id: string }) {
         <dl className="service-details"><div><dt>Outcome</dt><dd>{label(current.data.summary.outcome || "Not recorded")}</dd></div>
           <div><dt>Elapsed</dt><dd>{current.data.summary.latency_ms === null ? "Not available" : `${current.data.summary.latency_ms} ms`}</dd></div>
           <div><dt>Error</dt><dd>{current.data.summary.error_code || "None recorded"}</dd></div>
-          <div><dt>Usage</dt><dd>{current.data.run.usage_json.actual_usage == null ? "Not available in mock mode" : JSON.stringify(current.data.run.usage_json.actual_usage)}</dd></div></dl>
+          <div><dt>Usage</dt><dd>{current.data.run.usage_json.actual_usage == null
+            ? current.data.run.usage_json.mode === "LIVE" ? "Unknown · reservation retained" : "Not available in mock mode"
+            : JSON.stringify(current.data.run.usage_json.actual_usage)}</dd></div>
+          <div><dt>Model</dt><dd>{String(current.data.run.usage_json.model || "Mock adapter")}</dd></div>
+          <div><dt>Estimated API cost</dt><dd>{current.data.run.usage_json.estimated_cost_usd == null
+            ? current.data.run.usage_json.mode === "LIVE" ? "Unknown · reservation retained" : "Not available"
+            : `$${String(current.data.run.usage_json.estimated_cost_usd)}`}</dd></div></dl>
         {(current.data.summary.needs_review || current.data.summary.partial_effects) && <p className="leasing-notice">Review required. Inspect committed outcomes before any new action.</p>}
         {current.data.run.reply_text && <p className="evidence-reply">{current.data.run.reply_text}</p>}
         <h3>Audited actions and tool calls</h3><ol className="timeline-list">{current.data.events.items.map((event) => <li key={event.id}>

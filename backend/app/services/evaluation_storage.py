@@ -96,6 +96,7 @@ def detail_from_store(store, scope, identifier, *, clock):
             ended_at=run.ended_at,
             passed=sum(item.passed for item in assertions),
             total=len(assertions),
+            comparison=metadata.get("comparison", "WORKFLOWS"),
             inputs=metadata["inputs"],
             results=[
                 EvaluationAssertion.model_validate(

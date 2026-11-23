@@ -21,6 +21,7 @@ from app.services.evaluation_storage import (
     result_record,
     saved_evaluation,
 )
+from app.services.live_workflow_evaluation import AI_INPUTS, evaluate_ai_case
 
 
 async def execute_evaluation(demo_store, property_ids, body, *, clock):
@@ -35,10 +36,23 @@ async def execute_evaluation(demo_store, property_ids, body, *, clock):
         store.seed(property_ids, clock() - timedelta(minutes=5))
         scope = store.scope(property_ids)
         scenarios = ["A", "B", "C"] if body.scenario == "SUITE" else [body.scenario]
+        inputs = INPUTS
+        if body.comparison == "AI_OFFLINE":
+            scenarios, inputs = list(AI_INPUTS), AI_INPUTS
         with store.session(write=True) as session:
             run = session.get(EvaluationRun, identifier)
             if run:
-                if (run.scenario, run.mode) != (body.scenario, body.mode):
+                metadata = session.scalar(
+                    select(EvaluationResult.actual_json).where(
+                        EvaluationResult.evaluation_run_id == run.id,
+                        EvaluationResult.assertion_id == INPUT_ASSERTION,
+                    )
+                )
+                if (run.scenario, run.mode, metadata.get("comparison", "WORKFLOWS")) != (
+                    body.scenario,
+                    body.mode,
+                    body.comparison,
+                ):
                     raise DomainError(
                         "IDEMPOTENCY_CONFLICT", "Event ID already has different input."
                     )
@@ -60,7 +74,7 @@ async def execute_evaluation(demo_store, property_ids, body, *, clock):
                 metadata = {
                     **body.model_dump(mode="json"),
                     "inputs": [
-                        {"scenario": scenario, "message": INPUTS[scenario]}
+                        {"scenario": scenario, "message": inputs[scenario]}
                         for scenario in scenarios
                     ],
                 }
@@ -77,9 +91,10 @@ async def execute_evaluation(demo_store, property_ids, body, *, clock):
                     at = clock()
                     source.initialize("EVALUATION")
                     source.seed(property_ids, at - timedelta(minutes=5))
-                    checks = await evaluate_scenario(
-                        source, source.scope(property_ids), scenario, at
+                    evaluator = (
+                        evaluate_ai_case if body.comparison == "AI_OFFLINE" else evaluate_scenario
                     )
+                    checks = await evaluator(source, source.scope(property_ids), scenario, at)
                     with store.session(write=True) as session:
                         current = scope.get(session, EvaluationRun, identifier)
                         if current.status != "RUNNING":

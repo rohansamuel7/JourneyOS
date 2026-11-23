@@ -2,8 +2,8 @@
 
 ## Status and harness
 
-M1-M4 checks have executed automated tests. M5 adds the persisted isolated mock
-evaluation runner and unified dashboard verification. Tests
+M1-M5 have executed automated checks. M6 adds offline Responses integration
+comparison and spending/activation verification. Tests
 use Pytest, a frozen UTC clock, seeded Faker data, deterministic mock model
 responses, and the actual SQLAlchemy services/constraints. Each evaluation gets an
 isolated SQLite file, dataset_kind EVALUATION, fixture version, policy version,
@@ -15,6 +15,30 @@ instants, not implementation-time wall clocks. Policies P1-P5 are approved;
 the leasing and maintenance scenarios and persisted mock evaluation runner are
 implemented. No model credentials,
 real people, or real properties are needed.
+
+## M6 offline AI comparison
+
+Select AI integration in Evaluation results or POST /evaluations with
+comparison=AI_OFFLINE, scenario=SUITE, mode=MOCK. Eight fixtures cover pricing,
+bedroom mismatch, location preference, no eligible alternatives, routine repair,
+electrical emergency, water leak and duplicate maintenance. Each runs once through
+the ordinary mock path and once through the actual live integration using an
+in-memory scripted Responses transport, with separate EVALUATION stores.
+
+The sixteen saved results compare deterministic expected intent/category, relevant
+context IDs, allowed actual tools, strict output validity, actual business/safety
+effects, trusted reply facts, available simulated usage and measured offline
+latency. Incorrect extraction or effects fail assertions; no model grades itself.
+Provider outputs are test fixtures, not evidence of real model intelligence.
+These saved comparisons remain simulated even after refresh. Separately authorized
+live maintenance and leasing checks measured actual usage/latency and verified
+account access, function calling and grounded outcomes; see M6_VERIFICATION.md.
+They do not establish broad model quality. Evaluation records stay outside KPIs.
+
+No LIVE evaluation endpoint is activated. Future live comparisons must use the
+same persistent global application spending ledger; they cannot reset its budget.
+See [M6 verification](M6_VERIFICATION.md) for observed offline results and
+[local setup](AI_SETUP.md) for the first later single-call procedure.
 
 ## M5 saved scenario runner
 

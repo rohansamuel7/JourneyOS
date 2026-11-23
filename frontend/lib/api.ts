@@ -2,8 +2,8 @@ export type HealthResponse = {
   status: "ok";
   service: "journeyos-api";
   version: "0.1.0";
-  model_mode: "mock";
-  live_model_enabled: false;
+  model_mode: "mock" | "live";
+  live_model_enabled: boolean;
 };
 
 export class HealthError extends Error {
@@ -32,7 +32,8 @@ function isHealthResponse(value: unknown): value is HealthResponse {
   const data = value as Record<string, unknown>;
   return Object.keys(data).length === 5 && data.status === "ok"
     && data.service === "journeyos-api" && data.version === "0.1.0"
-    && data.model_mode === "mock" && data.live_model_enabled === false;
+    && (data.model_mode === "mock" || data.model_mode === "live")
+    && data.live_model_enabled === (data.model_mode === "live");
 }
 
 export function apiUrl(path: string, query?: URLSearchParams): URL {

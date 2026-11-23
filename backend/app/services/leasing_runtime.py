@@ -26,6 +26,21 @@ async def execute_leasing(
     operation=None,
     expected_version=None,
 ):
+    if getattr(adapter, "is_live", False):
+        from app.services.live_workflow_leasing import execute_live_leasing
+
+        return await execute_live_leasing(
+            store,
+            scope,
+            event_id=event_id,
+            journey_id=journey_id,
+            prospect_id=prospect_id,
+            message=message,
+            adapter=adapter,
+            clock=clock,
+            operation=operation,
+            expected_version=expected_version,
+        )
     budget = LeasingBudget()
     initial, is_new, claimed = claim_run(
         store,

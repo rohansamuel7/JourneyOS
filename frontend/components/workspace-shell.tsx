@@ -31,7 +31,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           aria-current={active?.href === href ? "page" : undefined} onClick={() => setMenuOpen(false)}>
           <Icon size={19} aria-hidden="true" />{title}</Link>)}
       </nav>
-      <div className="sidebar-note"><ShieldCheck size={18} aria-hidden="true" /><div>Local workspace<small>Synthetic data · Mock AI</small></div></div>
+      <div className="sidebar-note"><ShieldCheck size={18} aria-hidden="true" /><div>Local workspace<small>Synthetic data only</small></div></div>
     </aside>
     <div className="main-column"><header className="topbar"><span>Workspace <span className="breadcrumb">/ {active?.title || "Journey detail"}</span></span>
       <span className="environment-label"><ShieldCheck size={16} aria-hidden="true" />Local demo</span></header>

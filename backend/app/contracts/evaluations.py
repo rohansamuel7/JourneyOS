@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.contracts.foundation import StrictContract
 from app.contracts.leasing import EventId
@@ -11,6 +11,13 @@ class EvaluationInput(StrictContract):
     event_id: EventId
     scenario: Literal["A", "B", "C", "SUITE"]
     mode: Literal["MOCK"] = "MOCK"
+    comparison: Literal["WORKFLOWS", "AI_OFFLINE"] = "WORKFLOWS"
+
+    @model_validator(mode="after")
+    def comparison_requires_suite(self):
+        if self.comparison == "AI_OFFLINE" and self.scenario != "SUITE":
+            raise ValueError("Offline AI comparison requires the suite scenario.")
+        return self
 
 
 class EvaluationSummary(StrictContract):
@@ -25,6 +32,7 @@ class EvaluationSummary(StrictContract):
     ended_at: datetime | None
     passed: int
     total: int
+    comparison: Literal["WORKFLOWS", "AI_OFFLINE"] = "WORKFLOWS"
 
 
 class EvaluationAssertion(StrictContract):

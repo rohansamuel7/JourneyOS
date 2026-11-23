@@ -40,6 +40,11 @@ class LiveModelDisabledError(RuntimeError):
 
 
 class OpenAIModelAdapter:
-    def __init__(self) -> None:
-        # A key or environment flag must not accidentally activate paid execution.
-        raise LiveModelDisabledError("Live OpenAI execution is disabled in M1.")
+    def __new__(cls, *, enabled=False, model=None, ledger=None, client=None):
+        if not enabled:
+            raise LiveModelDisabledError(
+                "Live OpenAI execution is disabled without explicit activation."
+            )
+        from app.agent.live_adapter import LiveModelAdapter
+
+        return LiveModelAdapter(model=model, ledger=ledger, client=client)

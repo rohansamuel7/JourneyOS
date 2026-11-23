@@ -3,10 +3,38 @@
 ## Status and scope
 
 Approved MVP design. [DECISIONS.md](DECISIONS.md) records P1-P5 approval and
-refinements. M1-M4 are approved, committed, and pushed. M5 unified dashboard and
-isolated saved evaluations are implemented locally for review. M6+ requires approval.
+refinements. M1-M5 are approved, committed, and pushed. M6 real-adapter preparation
+and offline readiness are complete, with subsequent explicitly authorized live
+maintenance and full leasing verification recorded in M6_VERIFICATION.md.
 One modular monolith serves a
 local synthetic demo; it is not a production property-management deployment.
+
+## M6 model boundary
+
+The existing mock path stays default. Explicit backend live configuration selects
+the official SDK Responses adapter. It sends bounded task context, strict function
+schemas and structured final outputs with store=False, standard tier, no reasoning
+and zero SDK retries. Tools wrap existing scoped Python services; no database,
+shell, browser, hosted paid tool or arbitrary path is exposed to the model.
+
+Natural-language intent and recommendations can request validated offers; Python
+still owns saved preferences, matching, versions, offer creation and explicit
+acceptance. Maintenance safety persistence runs before the first model request;
+the model may refine a response but cannot downgrade safety, dispatch, or complete
+a repair. Saved trace distinguishes actual tool execution, fallbacks and failures.
+
+Shared P5 counters cover full serialized requests (including tool schemas and
+results), all tool attempts and mutations. A separate atomic SQLite ledger at
+backend/data/ai-spending.sqlite3 caps aggregate reserved/settled estimates at USD 1
+and 20 provider requests across datasets and restarts. Unknown usage retains its
+reservation and is displayed as unknown, not zero. Verified pricing expires after
+seven days; unpriced/expired models fail closed. See MODEL_PRICING.md and AI_SETUP.md.
+
+The browser reads configured mode, model and usage; it cannot enable live calls.
+Initial offline implementation did not access credentials. Later authorized live
+checks loaded the ignored local environment without modifying or exposing it.
+Focused model access/function calling is verified; broad quality and production
+readiness remain unproven. Further live calls require separate authorization.
 
 ## M5 operational interface and isolated evaluation
 

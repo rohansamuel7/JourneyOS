@@ -2,10 +2,10 @@
 
 ## Current scope and prerequisites
 
-M1-M4 are approved, committed, and pushed. M5 unified dashboard is
-implemented locally and remains uncommitted for review. M6+, public
-deployment, real data, live model calls, dependency installation, and paid
-infrastructure are not authorized in this milestone.
+M1-M5 are approved, committed, and pushed. M6 AI integration passed offline and
+focused authorized live verification, including the full leasing function round
+trip. Its final commit/push is authorized. Public deployment, real data, additional
+live calls, dependency installation and paid infrastructure require separate approval.
 
 Read [AGENTS.md](../AGENTS.md) and [LOOP_ENGINEERING.md](../LOOP_ENGINEERING.md).
 Use native Windows and PowerShell, without Docker or WSL. Inspected tools:
@@ -247,6 +247,14 @@ See [M5 verification](M5_VERIFICATION.md) for actual check results and limitatio
 
 ## Secret scanning
 
+For M6 backend-only environment setup and the first later live command, follow
+[AI_SETUP.md](AI_SETUP.md). Root .env is ignored and is loaded only with the explicit
+Start-Backend.ps1 -EnvironmentFile .env argument. Never load it during offline
+verification. Keep mock mode for tests. Do not delete the persistent spending
+ledger to replenish the USD 1/20-request aggregate limit. Model/pricing verification
+expires on 2026-11-30 UTC. Authorized live results are recorded in M6_VERIFICATION.md;
+do not run further live checks without explicit authorization.
+
 ~~~powershell
 git diff --check
 .\.venv\Scripts\python.exe scripts\scan_secrets.py
@@ -268,8 +276,8 @@ force-added/already-tracked secrets. Keep examples, fixture data, logs, and erro
 responses free of credentials and real personal data.
 
 [GitHub Actions](../.github/workflows/secret-scan.yml) scans pushed history/files on
-Windows. Remote runs do not validate uncommitted M5 code. No application CI job
-or branch protection is introduced in M5.
+Windows. Remote runs do not validate uncommitted M6 code. No application CI job
+or branch protection is introduced in M6.
 
 ## Review and later work
 

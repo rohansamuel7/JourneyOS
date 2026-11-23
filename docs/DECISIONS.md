@@ -4,9 +4,12 @@
 
 P1-P5 and the MVP architecture were approved on 2026-11-21 in the user's
 architecture-refinement and M1 request. The refinements below are part of that
-approval. M1-M4 are approved, committed, and pushed. The M5 request authorizes the
-unified dashboard and isolated saved mock evaluations; M5 remains uncommitted for
-review. M6+ and live execution remain disabled. No P1-P5 policy is changed by M5.
+approval. M1-M5 are approved, committed, and pushed. The M6 request authorizes
+Responses integration and offline readiness, with a USD 1 initial application
+budget. Initial implementation was offline; subsequent explicit requests authorized
+the focused live checks and final M6 commit/push recorded in M6_VERIFICATION.md.
+The selected supported model/pricing is recorded in MODEL_PRICING.md; explicit
+backend configuration and separate live-test approval remain required.
 
 ## Agreed requirements
 
@@ -120,8 +123,9 @@ resetting them. These choices are covered by the Phase 1 architecture approval.
 ## Deferred decisions and risks
 
 - Dependency versions and installed Node compatibility: implementation M1.
-- Model identifier, authorization to use it, and finite live-evaluation budget:
-  separate approval; no model API call needed for mock MVP acceptance.
+- M6 selects the model and enforces the USD 1 application budget described in
+  MODEL_PRICING.md. Live-test approval, account access and provider billing
+  verification remain separate; no provider request is needed for offline acceptance.
 - Production identity, retention, compliance, real triage policy, emergency routing,
   public hosting, real data, integrations: outside MVP; require separate design.
 - SQLite write contention, audit retention growth, context truncation, model
