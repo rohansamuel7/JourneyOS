@@ -1,0 +1,73 @@
+/* One locally served photograph keeps theme changes instant and avoids remote requests. */
+:root {
+  --city-veil: linear-gradient(180deg, rgb(245 247 253 / 58%), rgb(245 247 253 / 27%) 50%, rgb(243 245 252 / 37%));
+  --city-treatment: saturate(.7) brightness(1.12);
+  --glass-panel: rgb(255 255 255 / 89%);
+  --glass-navigation: rgb(246 247 252 / 89%);
+  --glass-border: rgb(255 255 255 / 65%);
+  --glass-shadow: 0 8px 30px rgb(21 33 62 / 7%);
+  --sidebar-scene-shade: linear-gradient(180deg, rgb(246 247 252 / 98%) 0%, rgb(246 247 252 / 96%) 48%, rgb(246 247 252 / 65%) 68%, rgb(246 247 252 / 16%) 100%);
+}
+:root[data-theme="dark"] {
+  --city-veil: linear-gradient(180deg, rgb(10 13 25 / 64%), rgb(10 13 25 / 37%) 55%, rgb(10 13 25 / 55%));
+  --city-treatment: saturate(.8) brightness(.8);
+  --glass-panel: rgb(24 25 35 / 89%);
+  --glass-navigation: rgb(19 21 32 / 90%);
+  --glass-border: rgb(194 202 236 / 15%);
+  --glass-shadow: 0 8px 30px rgb(0 0 0 / 16%);
+  --sidebar-scene-shade: linear-gradient(180deg, rgb(19 21 32 / 98%) 0%, rgb(19 21 32 / 95%) 48%, rgb(19 21 32 / 58%) 68%, rgb(19 21 32 / 16%) 100%);
+}
+body { isolation:isolate; min-height:100svh; }
+body::before, body::after { content:""; position:fixed; inset:0; pointer-events:none; }
+body::before {
+  z-index:-2;
+  background: #6686a7 url("/images/nyc-skyline.jpg") center 55% / cover no-repeat;
+  filter:var(--city-treatment);
+}
+body::after { z-index:-1; background:var(--city-veil); }
+:root .workspace-shell { background:transparent; }
+:root[data-theme] :is(.sidebar, .topbar) {
+  background:var(--glass-navigation);
+  border-color:var(--glass-border);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+}
+@media(min-width:701px) {
+  :root[data-theme] .sidebar {
+    background:var(--sidebar-scene-shade), url("/images/nyc-skyline.jpg") 58% bottom / auto 76% no-repeat, var(--background);
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+    box-shadow:inset -1px 0 0 var(--glass-border);
+  }
+}
+:root[data-theme] :is(.panel, .records-panel, .pulse-panel, .metric-grid, .leasing-launcher, .maintenance-launcher, .workflow-summary) {
+  background:var(--glass-panel);
+  border-color:var(--glass-border);
+  box-shadow:var(--glass-shadow);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+:root[data-theme] .metric-card { background:transparent; }
+.dashboard-filters {
+  background:var(--glass-panel);
+  border:1px solid var(--glass-border);
+  border-radius:10px;
+  padding:12px 16px;
+  box-shadow:var(--glass-shadow);
+}
+.page-header h1 { text-shadow:0 1px 15px rgb(255 255 255 / 55%); }
+:root[data-theme="dark"] .page-header h1 { text-shadow:0 1px 15px rgb(0 0 0 / 60%); }
+.connection-strip { background:var(--glass-panel); border:1px solid var(--glass-border); padding:12px 16px; border-radius:10px; }
+@media(max-width:700px) {
+  body::before { background-position:57% center; }
+  .dashboard-filters { padding:12px; }
+}
+@media(prefers-reduced-transparency:reduce) {
+  :root, :root[data-theme="dark"] { --glass-panel:var(--surface); --glass-navigation:var(--background); }
+  :root[data-theme] :is(.sidebar, .topbar, .panel, .records-panel, .pulse-panel, .metric-grid, .leasing-launcher, .maintenance-launcher, .workflow-summary) { backdrop-filter:none; -webkit-backdrop-filter:none; }
+  :root[data-theme] .sidebar { background:var(--background); }
+}
+@media print {
+  body::before, body::after { display:none; }
+  :root { --glass-panel:#fff; --glass-navigation:#fff; }
+}

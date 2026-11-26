@@ -53,17 +53,17 @@ export async function getJson(path: string, signal: AbortSignal, query?: URLSear
       signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
       headers: { Accept: "application/json" },
     });
-    if (!response.ok) throw new HealthError("error", `Service returned HTTP ${response.status}.`);
+    if (!response.ok) throw new HealthError("error", `We could not load this information (error ${response.status}). Try again.`);
     return await response.json();
   } catch (error) {
     if (error instanceof HealthError) throw error;
-    if (error instanceof SyntaxError) throw new HealthError("error", "Service response was not valid JSON.");
-    throw new HealthError("disconnected", "The local service could not be reached. Start it and try again.");
+    if (error instanceof SyntaxError) throw new HealthError("error", "The information could not be read. Try again.");
+    throw new HealthError("disconnected", "The application is not connected. Check that it is running, then try again.");
   }
 }
 
 export async function getHealth(signal: AbortSignal): Promise<HealthResponse> {
   const data = await getJson("/api/v1/health", signal);
-  if (!isHealthResponse(data)) throw new HealthError("error", "Service response could not be verified.");
+  if (!isHealthResponse(data)) throw new HealthError("error", "The information could not be checked. Try again.");
   return data;
 }

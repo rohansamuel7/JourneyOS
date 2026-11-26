@@ -3,16 +3,17 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, Compass, GitBranch, Home, ListChecks, Menu, ShieldCheck, Users, Wrench, Building2 } from "lucide-react";
+import { Activity, GitBranch, Home, ListChecks, Menu, Users, Wrench, Building2 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const sections = [
-  { href: "/", title: "Overview", icon: Home },
-  { href: "/journeys", title: "Customer journeys", icon: Users },
-  { href: "/context", title: "Context graph", icon: GitBranch },
-  { href: "/activity", title: "Agent activity", icon: Activity },
+  { href: "/", title: "Dashboard", icon: Home },
+  { href: "/journeys", title: "Customer cases", icon: Users },
   { href: "/leasing", title: "Leasing", icon: Building2 },
   { href: "/maintenance", title: "Maintenance", icon: Wrench },
-  { href: "/evaluations", title: "Evaluation results", icon: ListChecks },
+  { href: "/context", title: "Customer connections", icon: GitBranch },
+  { href: "/activity", title: "AI activity", icon: Activity },
+  { href: "/evaluations", title: "AI performance", icon: ListChecks },
 ];
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
@@ -22,20 +23,20 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   return <div className="workspace-shell">
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <aside className="sidebar" aria-label="Workspace navigation">
-      <div className="brand"><span className="brand-mark"><Compass aria-hidden="true" /></span>
-        <span>Journey<span className="brand-accent">OS</span><small>OPERATIONS WORKSPACE</small></span></div>
+      <div className="brand"><ThemeToggle />
+        <span>Journey<span className="brand-accent">OS</span></span></div>
       <button className="mobile-menu" aria-expanded={menuOpen} aria-controls="workspace-nav"
-        onClick={() => setMenuOpen((value) => !value)}><Menu size={20} aria-hidden="true" /> Navigation</button>
+        onClick={() => setMenuOpen((value) => !value)}><Menu size={20} aria-hidden="true" /> Menu</button>
       <nav id="workspace-nav" aria-label="Main navigation" className={menuOpen ? "menu-open" : ""}>
+        <p className="nav-caption">Workspace</p>
         {sections.map(({ href, title, icon: Icon }) => <Link key={href} href={href}
           aria-current={active?.href === href ? "page" : undefined} onClick={() => setMenuOpen(false)}>
-          <Icon size={19} aria-hidden="true" />{title}</Link>)}
+          <Icon size={17} aria-hidden="true" />{title}</Link>)}
       </nav>
-      <div className="sidebar-note"><ShieldCheck size={18} aria-hidden="true" /><div>Local workspace<small>Synthetic data only</small></div></div>
     </aside>
-    <div className="main-column"><header className="topbar"><span>Workspace <span className="breadcrumb">/ {active?.title || "Journey detail"}</span></span>
-      <span className="environment-label"><ShieldCheck size={16} aria-hidden="true" />Local demo</span></header>
-      <main id="main-content">{children}<footer className="workspace-footer"><span>JourneyOS</span><span>Context. Action. Outcome.</span></footer></main>
+    <div className="main-column"><header className="topbar"><span>Workspace <span className="breadcrumb">/ {active?.title || "Case details"}</span></span>
+      <span className="environment-label">Demo</span></header>
+      <main id="main-content">{children}</main>
     </div>
   </div>;
 }

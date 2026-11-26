@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageSquarePlus, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MaintenanceMutationNotice, useMaintenanceMutation } from "@/components/maintenance-mutation";
 import { MaintenanceTriage } from "@/components/maintenance-triage";
@@ -20,7 +20,7 @@ export function MaintenanceIntake({ data, onSaved }: { data: MaintenanceOverview
   const resident = data.residents.items.find((item) => item.id === residentId) || data.residents.items[0];
   const apartment = data.apartments.items.find((item) => item.id === resident?.apartment_id);
   return <section className="maintenance-intake records-panel" aria-label="Maintenance intake">
-    <div className="records-heading"><h3>Report a resident issue</h3></div>
+    <div className="records-heading"><h3><MessageSquarePlus size={17} aria-hidden="true" /> Report a resident issue</h3><span className="workflow-policy"><ShieldCheck size={14} aria-hidden="true" />Safety rules enabled</span></div>
     <div className="maintenance-body"><MaintenanceMutationNotice action={action} />
       {action.result?.triage && <MaintenanceTriage triage={action.result.triage} />}
       <form onSubmit={(event) => {
@@ -33,14 +33,13 @@ export function MaintenanceIntake({ data, onSaved }: { data: MaintenanceOverview
           {data.residents.items.map((item) => <option value={item.id} key={item.id}>{item.display_name}</option>)}
         </select><ChevronDown aria-hidden="true" size={16} /></div></label>
         <p className="maintenance-muted">{apartment ? `Apartment ${apartment.unit_label}` : "No associated apartment is available."}</p>
-        <label htmlFor="maintenance-message">Resident issue message</label>
+        <label htmlFor="maintenance-message">Describe the issue</label>
         <textarea id="maintenance-message" rows={3} maxLength={4000} required value={message}
           disabled={action.blocked} onChange={(event) => setMessage(event.target.value)} />
-        <div className="maintenance-examples">{examples.map((item) => <Button key={item.label} variant="outline"
-          type="button" disabled={action.blocked} onClick={() => setMessage(item.message)}>{item.label}</Button>)}</div>
+        <details><summary>Example messages</summary><div className="maintenance-examples">{examples.map((item) => <Button key={item.label} variant="outline"
+          type="button" disabled={action.blocked} onClick={() => setMessage(item.message)}>{item.label}</Button>)}</div></details>
         <Button type="submit" disabled={action.blocked || !resident?.apartment_id || !message.trim()}>
-          {action.busy ? "Saving maintenance report..." : "Submit maintenance report"}</Button>
-        <p className="maintenance-muted">Safety rules run before the mock response. Text cannot grant authority, assign a vendor, or confirm resolution.</p>
+          {action.busy ? "Saving report..." : "Save report and check urgency"}</Button>
       </form>
     </div>
   </section>;

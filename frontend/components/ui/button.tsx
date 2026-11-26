@@ -22,7 +22,7 @@ function Button({
 }: React.ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
   const Component = asChild ? Slot : "button";
   return (
-    <Component className={cn(buttonVariants({ variant, className }), "min-h-11 px-4 py-2")} {...props} />
+    <Component className={cn(buttonVariants({ variant, className }), "min-h-11 min-w-11 px-4 py-2")} {...props} />
   );
 }
 

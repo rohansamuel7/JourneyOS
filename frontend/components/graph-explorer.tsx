@@ -3,35 +3,36 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ContextGraph } from "@/components/context-graph";
+import { ContextGraph, contextLabel, contextNodeTitle } from "@/components/context-graph";
 import { getJson } from "@/lib/api";
 import { checkedPage, loadJourneyDetail, loadJourneyProjection, type JourneyProjection } from "@/lib/journey-api";
 import { journeyRecord, type JourneyRecord, type Page } from "@/lib/records";
-import { label, utcTime } from "@/lib/format";
+import { label, rent } from "@/lib/format";
+import { displayMessage } from "@/lib/presentation";
 
 export function InteractiveJourneyGraph({ context, workflow }: { context: JourneyProjection; workflow: string }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const initial = context.nodes.find((node) => node.kind === "Journey" && context.roots.includes(node.id))?.id
+    ?? context.nodes.find((node) => node.kind === "Journey")?.id ?? context.roots[0];
+  const [selectedId, setSelectedId] = useState<string | null>(initial ?? null);
   const selected = context.nodes.find((node) => node.id === selectedId);
-  const labels = new Map(context.nodes.map((node) => [node.id, node.label]));
-  const relationships = context.edges.filter((edge) => edge.source === selected?.id || edge.target === selected?.id);
-  return <>
+  const fields = selected ? Object.entries(selected.fields).filter(([key, value]) => value !== null
+    && !/(^id$|_id$|_ids$|version|dataset|sequence|_at$)/.test(key) && typeof value !== "object") : [];
+  return <div className="graph-workbench"><div className="graph-workbench-canvas">
     <ContextGraph context={context} subject={workflow === "MAINTENANCE" ? "maintenance" : "leasing"}
       onSelectNode={setSelectedId} selectedNodeId={selected?.id} />
-    <div className="field-grid"><label>Inspect context record<select value={selected?.id ?? ""} onChange={(event) => setSelectedId(event.target.value || null)}>
-      <option value="">Select a record or choose a graph node</option>{context.nodes.map((node) =>
-        <option key={node.id} value={node.id}>{node.kind}: {node.label}</option>)}</select></label></div>
-    <section className="graph-inspector" aria-label="Selected context record" aria-live="polite">
-      {!selected ? <p>Select a node to inspect its saved fields and connected relationships.</p> : <>
-        <h3>{selected.kind}: {selected.label}</h3><p className="record-id">{selected.id}</p>
-        <dl className="service-details"><div><dt>Version</dt><dd>{selected.version ?? "Not versioned"}</dd></div>
-          {Object.entries(selected.fields).map(([key, value]) => <div key={key}><dt>{label(key)}</dt>
-            <dd>{value === null ? "Not recorded" : typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>)}</dl>
-        <h4>Connected relationships</h4>{relationships.length ? <ul>{relationships.map((edge, index) => <li key={index}>
-          {labels.get(edge.source) || edge.source} · {label(edge.kind)} · {labels.get(edge.target) || edge.target}</li>)}</ul>
-          : <p>No connected relationship is included in this bounded view.</p>}
-      </>}
-    </section>
-  </>;
+    </div><aside className="graph-workbench-details">
+      <section className="graph-inspector" aria-label="Selected context record" aria-live="polite">
+        {!selected ? <p>Select a card to view its details.</p> : <>
+          <p className="neighborhood-caption">{contextLabel(selected.kind)}</p><h3>{contextNodeTitle(selected)}</h3>
+          {fields.length ? <dl className="context-useful-fields">{fields.map(([key, value]) => <div key={key}>
+            <dt>{contextLabel(key.replace(/_cents$/, ""))}</dt><dd>{key.endsWith("_cents") && typeof value === "number" ? rent(value)
+              : typeof value === "boolean" ? value ? "Yes" : "No" : typeof value === "string" && /^[A-Z_]+$/.test(value) ? label(value) : displayMessage(String(value))}</dd>
+          </div>)}</dl> : <p className="neighborhood-note">Select a connected card to find out more.</p>}
+          <details><summary>Technical details</summary><pre>{JSON.stringify({ record: selected,
+            relationships: context.edges.filter((edge) => edge.source === selected.id || edge.target === selected.id) }, null, 2)}</pre></details>
+        </>}
+      </section>
+    </aside></div>;
 }
 
 export function GraphExplorer() {
@@ -63,23 +64,21 @@ export function GraphExplorer() {
   const currentList = list?.offset === offset ? list : undefined;
   const current = state?.id === selected ? state : undefined;
   return <>
-    <header className="page-header"><div><p className="eyebrow">Relationships</p><h1>Context graph</h1>
-      <p>Explore the records behind a journey. Current projections come from SQLite and do not execute actions.</p></div>
-      <Button variant="outline" onClick={() => { setState(undefined); setList(undefined); setRefresh((value) => value + 1); }}>Refresh context</Button></header>
+    <header className="page-header"><div><h1>Customer connections</h1><p>Choose a case to see the people, apartments, and conversations connected to it. Select any card for details.</p></div>
+      <Button variant="outline" onClick={() => { setState(undefined); setList(undefined); setRefresh((value) => value + 1); }}>Refresh connections</Button></header>
     <section className="panel" aria-label="Context graph explorer">
-      {!currentList ? <p className="data-loading" role="status">Loading journey choices...</p> : currentList.error
+      {!currentList ? <p className="data-loading" role="status">Loading cases...</p> : currentList.error
         ? <p className="data-error" role="alert">{currentList.error}</p> : currentList.data && <>
-          <div className="field-grid"><label>Context journey<select value={selected} onChange={(event) => setSelected(event.target.value)}>
-            {currentList.data.items.map((journey) => <option key={journey.id} value={journey.id}>
-              {label(journey.workflow)} · {label(journey.state)} · {journey.id.slice(0, 8)}</option>)}</select></label></div>
-          <div className="page-actions"><Button variant="outline" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 25))}>Previous graph journeys</Button>
-            <Button variant="outline" disabled={!currentList.data.has_more} onClick={() => setOffset(offset + 25)}>Next graph journeys</Button>
-            {selected && <Link href={`/journeys/${selected}`}>Open selected journey</Link>}</div>
-          {!currentList.data.items.length && <p>No journeys are available.</p>}
+          <div className="field-grid"><label>Choose a case<select value={selected} onChange={(event) => setSelected(event.target.value)}>
+            {currentList.data.items.map((journey, index) => <option key={journey.id} value={journey.id}>
+              Case {offset + index + 1}: {contextLabel(journey.workflow)} / {label(journey.state)}</option>)}</select></label></div>
+          <div className="page-actions"><Button variant="outline" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 25))}>Previous cases</Button>
+            <Button variant="outline" disabled={!currentList.data.has_more} onClick={() => setOffset(offset + 25)}>Next cases</Button>
+            {selected && <Link href={`/journeys/${selected}`}>View case details</Link>}</div>
+          {!currentList.data.items.length && <p>No cases are available.</p>}
         </>}
-      {selected && (!current ? <p className="data-loading" role="status">Loading current context...</p> : current.error
+      {selected && (!current ? <p className="data-loading" role="status">Loading customer connections...</p> : current.error
         ? <p className="data-error" role="alert">{current.error}</p> : current.context && <>
-          <p>Retrieved {utcTime(current.context.retrieved_at)} · {current.context.nodes.length} records · {current.context.edges.length} relationships</p>
           <InteractiveJourneyGraph key={selected} context={current.context} workflow={current.workflow!} />
         </>)}
     </section>

@@ -3,8 +3,7 @@ import { Dashboard } from "@/components/dashboard";
 
 export default function OverviewPage() {
   return <>
-    <div className="page-header"><p className="eyebrow">CUSTOMER OPERATIONS</p>
-      <h1>Portfolio overview</h1><p>Follow customer journeys and operational outcomes from your saved records.</p></div>
+    <div className="page-header"><h1>Dashboard</h1></div>
     <Dashboard />
     <HealthPanel />
   </>;

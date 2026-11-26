@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { label } from "../lib/format";
 
 test("journey history retries a failed page without skipping or duplicating records", async ({ page, request }) => {
   const api = "http://127.0.0.1:8000/api/v1";
@@ -26,20 +27,20 @@ test("journey history retries a failed page without skipping or duplicating reco
   });
   await page.goto(`/journeys/${id}`);
   const history = page.getByRole("region", { name: "Chronological journey timeline" });
-  const more = history.getByRole("button", { name: "Load more journey history", exact: true });
+  const more = history.getByRole("button", { name: "Load more case history", exact: true });
   await expect(history.locator("ol > li")).toHaveCount(50);
-  await expect(history.getByRole("button", { name: /^Inspect saved run / })).toHaveCount(25);
+  await expect(history.getByRole("button", { name: /^View saved AI action / })).toHaveCount(25);
   await more.click();
   await expect(page.locator(".data-error[role=alert]")).toContainText("503");
   await expect(history.locator("ol > li")).toHaveCount(50);
-  await expect(history.getByRole("button", { name: /^Inspect saved run / })).toHaveCount(25);
+  await expect(history.getByRole("button", { name: /^View saved AI action / })).toHaveCount(25);
   await more.click();
   await expect(history.locator("ol > li")).toHaveCount(100);
-  await expect(history.getByRole("button", { name: /^Inspect saved run / })).toHaveCount(50);
+  await expect(history.getByRole("button", { name: /^View saved AI action / })).toHaveCount(50);
   await expect(page.locator(".data-error[role=alert]")).toHaveCount(0);
   await more.click();
   await expect(history.locator("ol > li")).toHaveCount(110);
-  await expect(history.getByRole("button", { name: /^Inspect saved run / })).toHaveCount(55);
+  await expect(history.getByRole("button", { name: /^View saved AI action / })).toHaveCount(55);
   await expect(more).toHaveCount(0);
   // Development Strict Mode can repeat the initial read before any pagination.
   const firstNextPage = offsets.indexOf(25);
@@ -49,6 +50,6 @@ test("journey history retries a failed page without skipping or duplicating reco
   for (let index = 0; index < 55; index++) {
     const suffix = String(index).padStart(3, "0");
     await expect(history.locator("ol > li").filter({ hasText: `History message ${suffix}` })).toHaveCount(1);
-    await expect(history.locator("ol > li").filter({ hasText: `PAGE EVENT ${suffix}` })).toHaveCount(1);
+    await expect(history.locator("ol > li").filter({ hasText: label(`PAGE_EVENT_${suffix}`) })).toHaveCount(1);
   }
 });

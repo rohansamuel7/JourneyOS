@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, LoaderCircle, RefreshCw, Server, Unplug, TriangleAlert } from "lucide-react";
+import { CheckCircle2, LoaderCircle, RefreshCw, Unplug, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getHealth, HealthError, type HealthResponse } from "@/lib/api";
@@ -30,46 +30,23 @@ export function HealthPanel() {
     });
     return () => controller.abort();
   }, [attempt]);
-
   const connected = connection.kind === "connected";
   const loading = connection.kind === "loading";
-  const title = connected ? "Backend connected" : loading ? "Checking connection"
-    : connection.kind === "disconnected" ? "Backend disconnected" : "Connection error";
+  const title = connected ? "Connected" : loading ? "Connecting..."
+    : connection.kind === "disconnected" ? "Not connected" : "Connection problem";
   const Icon = connected ? CheckCircle2 : loading ? LoaderCircle
     : connection.kind === "disconnected" ? Unplug : TriangleAlert;
-
   function refresh() {
     setConnection({ kind: "loading" });
     setAttempt((value) => value + 1);
   }
-
-  return (
-    <section className="health-panel" aria-labelledby="health-heading">
-      <div className="panel-heading">
-        <div className="service-icon"><Server aria-hidden="true" size={22} /></div>
-        <div><p className="eyebrow">WORKSPACE CONNECTION</p><h2 id="health-heading">Service health</h2></div>
-      </div>
-      <div className={`connection-result ${connection.kind}`} role="status" aria-live="polite">
-        <Icon aria-hidden="true" className={loading ? "animate-spin" : ""} size={22} />
-        <div>
-          <h3>{title}</h3>
-          <p>{connected ? "JourneyOS API is responding and its connection is verified."
-            : loading ? "Contacting the local JourneyOS service."
-            : connection.message}</p>
-        </div>
-      </div>
-      {connected && <dl className="service-details">
-        <div><dt>Service</dt><dd>{connection.health.service}</dd></div>
-        <div><dt>Version</dt><dd>{connection.health.version}</dd></div>
-        <div><dt>Model mode</dt><dd>{connection.health.model_mode === "mock" ? "Mock only" : "Live · backend enabled"}</dd></div>
-        <div><dt>Last checked</dt><dd>{connection.checkedAt}</dd></div>
-      </dl>}
-      <div className="panel-footer">
-        <p>{connected && connection.health.live_model_enabled ? "Live execution is bounded by backend spending controls." : "Live AI execution is disabled."}</p>
-        <Button variant="outline" onClick={refresh} disabled={loading}>
-          <RefreshCw aria-hidden="true" /> Check connection
-        </Button>
-      </div>
-    </section>
-  );
+  return <section className="connection-strip" aria-labelledby="health-heading">
+    <h2 id="health-heading" className="sr-only">Service health</h2>
+    <div className={`connection-status ${connection.kind}`} role="status" aria-live="polite">
+      <Icon aria-hidden="true" className={loading ? "animate-spin" : ""} size={16} /><span>{title}</span>
+      {(connection.kind === "error" || connection.kind === "disconnected") && <p>{connection.message}</p>}
+    </div>
+    {connected && <span className="connection-mode">{connection.health.model_mode === "mock" ? "Demo mode" : "Live"}</span>}
+    <Button variant="outline" onClick={refresh} disabled={loading}><RefreshCw aria-hidden="true" /> Check connection</Button>
+  </section>;
 }

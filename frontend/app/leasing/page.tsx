@@ -3,7 +3,6 @@
 import { LeasingWorkspace } from "@/components/leasing-workspace";
 
 export default function LeasingPage() {
-  return <><div className="page-header"><p className="eyebrow">CUSTOMER OPERATIONS</p><h1>Leasing recovery</h1>
-    <p>Review eligible alternatives and record explicit prospect decisions.</p></div>
+  return <><div className="page-header"><h1>Leasing</h1></div>
     <LeasingWorkspace onChange={() => { /* This workspace refreshes its own records. */ }} /></>;
 }

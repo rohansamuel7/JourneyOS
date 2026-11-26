@@ -1,0 +1,102 @@
+/* Workflow surfaces share the shell tokens; urgency colors carry operational meaning. */
+.leasing-workspace, .maintenance-workspace { margin-top: 22px; padding-top: 0; border-top: 0; }
+.leasing-heading h2, .maintenance-heading h2 { font-size: 1.3rem; letter-spacing: -.5px; margin-top: 5px; }
+.leasing-intro, .maintenance-intro { font-size: .875rem; color: #686873; margin-top: 8px; }
+.leasing-notice, .maintenance-notice { background: #f2f1f8; border: 1px solid #e4e1ef; color: #625c77; padding: 10px 13px; margin: 16px 0; font-size: .8rem; }
+.workflow-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
+.workflow-toolbar > span { display: flex; align-items: center; gap: 8px; color: #6c687a; font-size: .875rem; }
+.workflow-search { display: flex; align-items: center; gap: 9px; border: 1px solid var(--border); background: white; border-radius: 7px; padding: 0 11px; min-width: min(300px, 100%); color: #77727f; }
+.workflow-search:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+.workflow-search input { width: 100%; min-width: 0; font: inherit; font-size: .875rem; padding: 9px 0; border: 0; background: none; color: var(--foreground); outline: none; }
+.workflow-severity { display: flex; align-items: center; gap: 10px; color: #686873; font-size: .875rem; }
+.workflow-severity select { border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: white; color: var(--foreground); }
+.leasing-journeys { margin: 7px 0 20px; gap: 12px; }
+.leasing-journey { position: relative; padding: 16px; transition: border-color 150ms, box-shadow 150ms, transform 150ms; }
+.leasing-journey:hover { border-color: #b5aadf; transform: translateY(-2px); box-shadow: 0 4px 14px #27213808; }
+.leasing-journey[aria-pressed=true] { border-color: #8a78df; box-shadow: 0 0 0 2px #ece8fc; background: #fcfbff; }
+.leasing-avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: #ede9fa; color: #6d57af; font-size: .75rem; font-weight: 600; margin-bottom: 12px; }
+.leasing-person { font-size: .9rem; color: #302d39; margin-bottom: 8px; }
+.leasing-latest { color: #74707e; font-size: .8rem; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.leasing-select-prompt { display: grid; justify-items: center; gap: 10px; padding: 38px 20px; border: 1px dashed #d9d4e5; background: #faf9fd; color: #777080; }
+.leasing-select-prompt > svg { color: #8c7dcc; margin-bottom: 5px; }
+.leasing-select-prompt strong { color: #494151; }
+.leasing-select-prompt p { font-size: .875rem; line-height: 1.6; }
+.leasing-detail-body { padding: 22px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.leasing-detail-body > * { min-width: 0; grid-column: 1 / -1; }
+.leasing-detail-body > .leasing-rejection { grid-column: 1; align-self: start; }
+.leasing-detail-body > .leasing-matches { grid-column: 2; margin: 0; padding-top: 0; border: 0; }
+.leasing-profile { padding: 0 0 20px; border-bottom: 1px solid var(--border); gap: 24px; }
+.leasing-profile .eyebrow { display: flex; align-items: center; gap: 6px; }
+.leasing-profile dl { gap: 12px 24px; }
+.leasing-profile h3 { font-size: 1.15rem; }
+.leasing-muted, .maintenance-muted { color: #716d7a; font-size: .8rem; line-height: 1.65; }
+.leasing-rejection { background: #f8f7fc; border-color: #e5e1ef; padding: 17px; }
+.leasing-rejection textarea, .maintenance-workspace textarea { border-color: #dedbe5; border-radius: 7px; font-size: .875rem; line-height: 1.6; }
+.leasing-block { margin-top: 0; padding-top: 20px; border-color: var(--border); }
+.leasing-block > h3 { display: flex; align-items: center; gap: 8px; color: #484150; }
+.leasing-block > h3 svg { color: #827296; }
+.workflow-count { font-size: .75rem; border-radius: 5px; padding: 2px 7px; color: #766486; background: #f1edf7; margin-left: auto; }
+.leasing-alternatives { margin: 12px 0; gap: 10px; }
+.leasing-alternatives article { padding: 14px; background: #fff; border-color: #e6e2ec; }
+.leasing-alternatives article > div { align-items: start; flex-wrap: wrap; gap: 7px; }
+.leasing-alternatives strong { font-size: .875rem; }
+.leasing-alternatives p { font-size: .8rem; color: #746d7e; line-height: 1.6; margin-top: 8px; }
+.leasing-offers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.leasing-offer { padding: 18px; border-color: #e5dfed; }
+.leasing-offer.offer-accepted { border-color: #b6d8c9; background: #fbfefc; }
+.leasing-offer-heading > strong { font-size: 1.25rem; letter-spacing: -.5px; }
+.leasing-offer ul { padding-left: 18px; color: #746d7e; font-size: .8rem; }
+.leasing-offer .leasing-muted { font-size: .75rem; }
+.workflow-completion { display: flex; align-items: center; gap: 12px; color: #2b6b53; background: #f0f8f3; border: 1px solid #d2e7da; border-radius: 8px; padding: 16px; font-size: .875rem; }
+.workflow-completion p { color: #4c765f; margin-top: 4px; font-size: .8rem; }
+.workflow-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: 10px; background: white; margin: 18px 0; }
+.workflow-summary > div { display: flex; align-items: center; gap: 13px; padding: 18px; color: #8c7cab; }
+.workflow-summary > div + div { border-left: 1px solid var(--border); }
+.workflow-summary span { display: grid; gap: 6px; color: #77717f; font-size: .8rem; }
+.workflow-summary strong { color: #302d39; font-size: 1.4rem; font-weight: 600; }
+.maintenance-intake { margin-top: 18px; }
+.maintenance-intake h3 { display: flex; gap: 9px; align-items: center; }
+.workflow-policy { display: flex; align-items: center; gap: 6px; font-size: .75rem; color: #6e647c; }
+.maintenance-body { padding: 20px; }
+.maintenance-intake form { grid-template-columns: minmax(160px, .7fr) minmax(0, 1.3fr); gap: 9px 24px; }
+.maintenance-intake form > * { grid-column: 2; }
+.maintenance-intake form > label:first-child { grid-column: 1; grid-row: 1 / 3; }
+.maintenance-intake form > p:first-of-type { grid-column: 1; grid-row: 3; align-self: start; }
+.maintenance-examples { display: flex; gap: 7px; flex-wrap: wrap; margin: 3px 0; }
+.maintenance-examples button { font-size: .75rem; height: auto; min-height: 32px; padding: 6px 10px; }
+.maintenance-request-list .workflow-toolbar { padding: 12px 18px; border-bottom: 1px solid var(--border); }
+.workflow-selected-row { background: #f6f3fd; }
+.state-label.emergency, .state-label.urgent { background: #fceceb; color: #a03f46; }
+.state-label.high { background: #fbf3df; color: #88641e; }
+.maintenance-detail-heading h4 { font-size: 1.1rem; letter-spacing: -.3px; }
+.maintenance-original { background: #f8f7fb; border-left: 2px solid #b6a6d2; border-radius: 0 7px 7px 0; padding: 15px 18px; margin-bottom: 8px; }
+.maintenance-escalation { position: relative; border: 1px solid #efdad7; border-radius: 8px; background: #fff8f6; color: #8d554d; padding: 15px 18px 15px 44px; font-size: .875rem; }
+.maintenance-escalation svg { position: absolute; left: 16px; top: 16px; }
+.maintenance-escalation p { margin-top: 6px; font-size: .8rem; line-height: 1.6; }
+.maintenance-form { background: #faf9fc; padding: 18px; border: 1px solid #ebe7ef; border-radius: 8px; }
+.maintenance-triage { background: #f8f7fb; border-color: #e4dfea; padding: 15px; }
+.leasing-timeline { margin: 20px 0; }
+.leasing-timeline li { position: relative; border-left: 1px solid #e0dae9; padding: 0 0 22px 22px; margin-left: 5px; }
+.leasing-timeline li::before { content: ""; position: absolute; left: -4px; top: 3px; width: 7px; height: 7px; background: #ad9ac7; border: 2px solid white; box-shadow: 0 0 0 1px #dcd5e7; border-radius: 50%; }
+.leasing-timeline time { font-size: .75rem; color: #918798; }
+.leasing-timeline p { background: #faf9fc; border: 1px solid #eeeaf3; border-radius: 7px; padding: 10px 13px; font-size: .875rem; }
+@media (max-width: 1100px) {
+  .leasing-detail-body { grid-template-columns: 1fr; }
+  .leasing-detail-body > .leasing-rejection, .leasing-detail-body > .leasing-matches { grid-column: 1; }
+  .leasing-profile { flex-direction: column; }
+  .workflow-summary > div { padding: 12px; gap: 8px; }
+}
+@media (max-width: 700px) {
+  .workflow-summary { grid-template-columns: 1fr; }
+  .workflow-summary > div + div { border-left: 0; border-top: 1px solid var(--border); }
+  .workflow-summary span { display: flex; flex: 1; justify-content: space-between; align-items: center; }
+  .workflow-summary strong { font-size: 1.1rem; }
+  .maintenance-intake form { display: flex; flex-direction: column; gap: 12px; }
+  .leasing-detail-body, .maintenance-body { padding: 16px; }
+  .workflow-search { width: 100%; min-width: 0; }
+  .leasing-profile dl { gap: 14px; }
+  .leasing-journeys { grid-template-columns: 1fr; }
+  .leasing-journey { padding-left: 62px; min-height: 100px; }
+  .leasing-avatar { position: absolute; left: 16px; top: 17px; }
+  .leasing-latest { -webkit-line-clamp: 1; }
+}
