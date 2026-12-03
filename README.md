@@ -1,62 +1,106 @@
 # JourneyOS
 
-JourneyOS is an AI-powered customer journey orchestration platform for residential
-property management. One agent combines contextual retrieval, typed tools, and
-deterministic business rules to produce persistent, auditable operational outcomes.
-All people, properties, messages, and operational data must be synthetic.
+JourneyOS is a local application for synthetic residential property operations.
+It connects customer conversations, leasing offers, maintenance work, and audit
+history. AI can request actions through typed tools; Python rules control
+eligibility, safety decisions, and business state.
 
-## Current phase
+## Capabilities
 
-The foundation, private repository, Phase 1 architecture, and P1-P5 are approved.
-M1-M5 are approved, committed, and pushed. M6 adds Responses API integration,
-bounded tools and persistent spending limits, verified offline and through focused
-live maintenance and leasing checks. Mock remains default. Additional live calls
-and public deployment require separate authorization.
+- **Leasing:** record price rejection, validate matching apartments, and save an
+  alternative offer. Recovery requires explicit acceptance of a valid offer.
+- **Maintenance:** classify reports, escalate urgent issues before model work,
+  prevent duplicate work orders, and record resolution and closure.
+- **Operations:** four database-derived KPIs, customer journeys, context graph,
+  and saved agent/tool activity.
+- **Evaluation:** isolated workflow checks and simulated Responses comparisons
+  that do not affect operational KPIs.
+- **AI integration:** OpenAI Responses API function calling, validated tool
+  execution, structured outputs, and persistent spending controls. Mock is default.
 
-## Lean MVP
+## Technology stack
 
-- Leasing recovery: retrieve context, validate alternatives, record an offer, and
-  recover only after explicit acceptance of a valid offer.
-- Maintenance resolution: triage reports, create or reuse orders, escalate urgent
-  issues deterministically, and preserve the existing issue on duplicates.
-- A light dashboard with journeys/replay, context graph, agent activity, work
-  orders, evaluation results, and an interactive runner for three scenarios.
-- Exactly four primary KPIs, calculated from persisted application records.
+Next.js 16, React, and TypeScript; Python/FastAPI and Pydantic; SQLAlchemy with
+SQLite; NetworkX context projections; the official OpenAI Python SDK.
 
-The agreed stack uses a Next.js interface, Python/FastAPI backend,
-SQLAlchemy/SQLite persistence, NetworkX contextual retrieval, and the official
-OpenAI Python SDK. Automated tests use deterministic model mocks. Detailed
-contracts follow the approved architecture. The maintenance workflow uses fixed
-policy operations; isolated A/B/C evaluation runs reuse the same workflow services.
+## Architecture
 
-## Documentation
+```mermaid
+flowchart LR
+    UI[Next.js frontend] --> API[FastAPI]
+    API --> Runner[Bounded agent runner]
+    Runner --> Context[Scoped NetworkX context]
+    Context --> DB[(SQLite)]
+    Runner --> Model[Mock / OpenAI Responses]
+    Model --> Tools[Validated tools]
+    API --> Rules[Python workflow rules]
+    Tools --> Rules
+    Rules --> DB
+    Runner --> Evidence[Saved run and audit evidence]
+    Evidence --> DB
+    Runner --> Ledger[(Live spending ledger)]
+```
 
-| Document | Purpose |
-| --- | --- |
-| [Product requirements](docs/PRODUCT_REQUIREMENTS.md) | Scope, policy, UI acceptance, and KPI definitions |
-| [Architecture](docs/ARCHITECTURE.md) | Services, graph, agent boundary, and sequence |
-| [Data model](docs/DATA_MODEL.md) | Entities, integrity, states, and timestamps |
-| [API](docs/API.md) | HTTP contracts and typed tools |
-| [Technology stack](docs/TECH_STACK.md) | Agreed stack and compatibility gate |
-| [Evaluation](docs/EVALUATION.md) | Mandatory scenarios and failure assertions |
-| [Implementation plan](docs/IMPLEMENTATION_PLAN.md) | Four-to-six-day milestones and gates |
-| [Development](docs/DEVELOPMENT.md) | Verified Windows setup, secrets, and checks |
-| [M1 verification](docs/M1_VERIFICATION.md) | Actual acceptance results, file inventory, and limitations |
-| [M2 verification](docs/M2_VERIFICATION.md) | Persistence, KPI, API, and dashboard verification |
-| [M3 verification](docs/M3_VERIFICATION.md) | Leasing recovery, context, offers, and acceptance evidence |
-| [M4 verification](docs/M4_VERIFICATION.md) | Maintenance safety, duplicate prevention, lifecycle, and acceptance evidence |
-| [M5 verification](docs/M5_VERIFICATION.md) | Unified dashboard, saved activity, isolated evaluations, and acceptance evidence |
-| [M6 verification](docs/M6_VERIFICATION.md) | Responses integration, offline checks, spending controls and readiness limits |
-| [Local AI setup](docs/AI_SETUP.md) | Ignored credential file, activation variables and first later live test |
-| [Decisions](docs/DECISIONS.md) | Approved P1-P5, refinements, and deferred decisions |
+SQLite is authoritative; the graph is a bounded projection of its records.
+Python revalidates requested effects before writing. Mock mode does not open the
+live spending ledger. See [Architecture](docs/ARCHITECTURE.md) for details.
 
-## Working rules
+## Local setup
 
-Read [AGENTS.md](AGENTS.md) and [LOOP_ENGINEERING.md](LOOP_ENGINEERING.md).
-Use native Windows and PowerShell; no WSL or Docker. Existing security controls
-remain: sanitized .env.example, Gitleaks built-in rules, the active local hook,
-and GitHub Actions secret scanning. Future clones must activate the hook.
+Use native Windows PowerShell, Python 3.11, and Node.js >=20.9.0. For a fresh
+checkout, install the existing pinned dependencies:
 
-M6 final verification is recorded in docs/M6_VERIFICATION.md. Start the backend/frontend with
-scripts/Start-Backend.ps1 and scripts/Start-Frontend.ps1 from PowerShell. See the
-development guide for installation, verification, safe defaults, and exact commands.
+```powershell
+Set-Location C:\Projects\JourneyOS
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+npm.cmd --prefix frontend ci --no-fund
+```
+
+Start the backend in one terminal without loading `.env`:
+
+```powershell
+Set-Location C:\Projects\JourneyOS
+$env:JOURNEYOS_MODEL_MODE = 'mock'
+$env:JOURNEYOS_ENABLE_LIVE = '0'
+.\scripts\Start-Backend.ps1
+```
+
+Start the frontend in another terminal:
+
+```powershell
+Set-Location C:\Projects\JourneyOS
+.\scripts\Start-Frontend.ps1
+```
+
+Open **http://127.0.0.1:3000**. Backend health is at
+http://127.0.0.1:8000/api/v1/health; confirm `model_mode: mock` and
+`live_model_enabled: false`. No API key or frontend build is required.
+Both servers bind to loopback. Stop each with Ctrl+C.
+
+First startup seeds synthetic SQLite data; subsequent starts preserve changes.
+KPI values depend on saved records and the reporting period. See
+[Development](docs/DEVELOPMENT.md) for setup details and troubleshooting.
+
+## Configuration and security
+
+- Use synthetic data only. This is a local single-operator application, not a
+  production-ready service or a publicly authenticated application.
+- Keep `.env`, credentials, and local databases out of Git. Never place secrets
+  in `NEXT_PUBLIC_*` variables. Mock mode requires no credential file.
+- Live mode requires explicit backend activation and separate authorization.
+  Recorded pricing verification expired November 30, 2026; refresh it before any
+  further live execution. Follow [AI setup](docs/AI_SETUP.md).
+- Preserve the spending ledger across restarts. Its USD 1 / 20-request limits are
+  application controls, not provider billing guarantees. Do not delete it to
+  replenish allowance.
+- No external resident messages, vendor dispatches, inventory reservations, or
+  leases are executed. Cloud deployment is postponed indefinitely.
+
+[M6 verification](docs/M6_VERIFICATION.md) records focused real function calling
+and offline checks; it does not establish general model quality or performance.
+Mock and simulated results are distinct from real model results.
+
+See [API contracts](docs/API.md), [Data model](docs/DATA_MODEL.md), and
+[Evaluation](docs/EVALUATION.md) for engineering details. Contributors should read
+[AGENTS.md](AGENTS.md) and [LOOP_ENGINEERING.md](LOOP_ENGINEERING.md).
