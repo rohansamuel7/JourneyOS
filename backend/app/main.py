@@ -36,13 +36,17 @@ def create_app(settings: Settings | None = None, *, clock=utcnow) -> FastAPI:
                 application.state.model_adapter = create_model_adapter(settings)
             yield
         finally:
-            if settings.model_mode == "live":
-                adapter = application.state.model_adapter
-                if hasattr(adapter, "client"):
-                    await adapter.client.close()
-                if hasattr(adapter, "ledger"):
-                    adapter.ledger.close()
-            store.close()
+            try:
+                if settings.model_mode == "live":
+                    adapter = application.state.model_adapter
+                    try:
+                        if hasattr(adapter, "client"):
+                            await adapter.client.close()
+                    finally:
+                        if hasattr(adapter, "ledger"):
+                            adapter.ledger.close()
+            finally:
+                store.close()
 
     application = FastAPI(title="JourneyOS API", version="0.1.0", lifespan=lifespan)
     application.state.settings = settings

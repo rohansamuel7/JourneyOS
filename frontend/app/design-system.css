@@ -44,7 +44,7 @@ tbody tr:hover { background: #faf9fd; }
 .state-label, .status-pill { font-size: .875rem; border-radius: 5px; padding: 4px 7px; background: #f1eff6; color: #6d6284; white-space: nowrap; }
 .state-label.active, .state-label.in_progress, .state-label.alternative_offered { color: #6650b2; background: #eeeafa; }
 .state-label.recovered, .state-label.resolved, .state-label.closed, .status-pill.passed, .state-label.succeeded { color: #34725b; background: #eaf4ee; }
-.state-label.at_risk, .state-label.escalated { color: #956a2d; background: #fbf1de; }
+.state-label.at_risk, .state-label.escalated { color: var(--warning-text); background: var(--warning-surface); }
 .records-footer { padding: 10px 16px; font-size: .75rem; }
 .data-loading { min-height: 180px; color: #81778e; background: linear-gradient(100deg,#fff 25%,#f5f3fa 50%,#fff 75%); background-size: 200% 100%; animation: loading-sweep 2s linear infinite; }
 @keyframes loading-sweep { to { background-position: -200% 0; } }

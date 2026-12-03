@@ -9,7 +9,7 @@ class PageQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
     property_id: UUID | None = None
     limit: int = Field(default=25, ge=1, le=100)
-    offset: int = Field(default=0, ge=0)
+    offset: int = Field(default=0, ge=0, le=2**63 - 1)
 
 
 class CustomerQuery(PageQuery):

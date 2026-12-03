@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -61,8 +62,11 @@ def claim_run(
                     "INELIGIBLE_APARTMENT", "Apartment does not meet saved requirements."
                 )
         # Plain-text interest/acceptance is never authority to accept an offer.
-        confirmation = operation is None and any(
-            term in message.casefold() for term in ("accept", "take it", "yes", "i'm interested")
+        confirmation = operation is None and bool(
+            re.search(
+                r"\b(?:accept(?:ed|ing|ance|s)?|take\s+it|yes|i'm\s+interested)\b",
+                message.casefold(),
+            )
         )
         rejection = operation is not None or any(
             term in (message or "").casefold()

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from app.models import Journey, MaintenanceRequest
@@ -116,9 +116,27 @@ def test_invalid_windows_are_rejected(m2_store, start, end):
         metrics(m2_store, start, end)
 
 
-def test_offset_timestamps_normalize_to_utc(m2_store):
-    from datetime import timezone
+@pytest.mark.parametrize(
+    "end",
+    [
+        datetime.min.replace(tzinfo=UTC),
+        datetime.min.replace(tzinfo=timezone(timedelta(hours=5))),
+        datetime.max.replace(tzinfo=timezone(timedelta(hours=-5))),
+    ],
+)
+def test_reporting_timestamp_overflow_is_rejected(m2_store, end):
+    with m2_store.session() as session, pytest.raises(DomainError) as failure:
+        calculate_metrics(
+            session,
+            m2_store.scope(PROPERTY_IDS),
+            start=None,
+            end=end,
+            now=ANCHOR,
+        )
+    assert failure.value.code == "INVALID_WINDOW" and failure.value.status_code == 422
 
+
+def test_offset_timestamps_normalize_to_utc(m2_store):
     end = ANCHOR.astimezone(timezone(timedelta(hours=-5)))
     assert metrics(m2_store, end=end).end == ANCHOR
 

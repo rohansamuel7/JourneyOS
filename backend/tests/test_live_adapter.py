@@ -218,3 +218,76 @@ def test_parallel_calls_and_exhausted_mutation_budget_never_invoke_tools():
     with pytest.raises(LiveAdapterError) as failure:
         execute(Client([response(calls=[call()])]), Ledger(), tools=[tool], budget=budget)
     assert failure.value.code == "TOOL_LIMIT" and not seen
+
+
+def test_late_response_preserves_known_usage_without_executing_tools():
+    budget, ledger, seen = LeasingBudget(), Ledger(), []
+
+    class LateClient(Client):
+        async def create(self, **payload):
+            result = await super().create(**payload)
+            budget.started -= 61
+            return result
+
+    tool = LiveTool("find_available_apartments", "Scoped read", Arguments, seen.append)
+    with pytest.raises(LiveAdapterError) as failure:
+        execute(LateClient([response(calls=[call()])]), ledger, tools=[tool], budget=budget)
+    assert failure.value.code == "RUN_TIMEOUT" and not seen
+    assert ledger.settlements == [("1", 100, 20)]
+    assert failure.value.usage["actual_usage"] == {"input_tokens": 100, "output_tokens": 20}
+    assert failure.value.usage["requests"][0]["status"] == "SETTLED"
+
+
+def test_usage_exceeding_reservation_stays_known_while_further_calls_are_blocked(tmp_path):
+    from datetime import UTC, datetime
+
+    from app.agent.spending import MODEL, SpendingLedger
+    from app.services.errors import DomainError
+
+    ledger = SpendingLedger(
+        tmp_path / "spending.sqlite3", clock=lambda: datetime(2026, 11, 23, tzinfo=UTC)
+    )
+    overrun = response()
+    overrun.usage.input_tokens = 100_000
+    try:
+        with pytest.raises(LiveAdapterError) as failure:
+            execute(Client([overrun]), ledger)
+        assert failure.value.code == "USAGE_EXCEEDED_RESERVATION"
+        assert ledger.snapshot()["blocked"]
+        assert ledger.snapshot()["unresolved_reserved_nano_usd"] == 0
+        assert failure.value.usage["actual_usage"] == {
+            "input_tokens": 100_000,
+            "output_tokens": 20,
+        }
+        assert failure.value.usage["usage_complete"]
+        assert failure.value.usage["estimated_cost_usd"] == "0.1001"
+        with pytest.raises(DomainError, match="request limit"):
+            ledger.reserve("blocked", MODEL, 100, 100)
+    finally:
+        ledger.close()
+
+
+@pytest.mark.parametrize("kind", ["unknown", "parallel", "limit", "arguments"])
+def test_rejected_tool_attempts_are_audited_without_unvalidated_arguments(kind):
+    budget, seen = LeasingBudget(), []
+    tool = LiveTool("find_available_apartments", "Scoped read", Arguments, seen.append)
+    calls = [call()]
+    code = "TOOL_LIMIT"
+    if kind == "unknown":
+        calls, code = (
+            [call(name="arbitrary_sql", arguments='{"private":"untrusted"}')],
+            "TOOL_DENIED",
+        )
+    elif kind == "parallel":
+        calls, code = [call(), call()], "PARALLEL_TOOLS_DENIED"
+    elif kind == "arguments":
+        calls, code = [call(arguments='{"apartment_id":3}')], "INVALID_TOOL_ARGUMENTS"
+    else:
+        budget.tool_calls = 8
+    with pytest.raises(LiveAdapterError) as failure:
+        execute(Client([response(calls=calls)]), Ledger(), tools=[tool], budget=budget)
+    assert failure.value.code == code and not seen
+    assert len(failure.value.tool_events) == len(calls)
+    for event in failure.value.tool_events:
+        assert event["arguments"] == {}
+        assert event["result"] == {"status": "REJECTED", "error": code}

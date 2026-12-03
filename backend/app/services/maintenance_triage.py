@@ -77,13 +77,11 @@ def classify_maintenance(message: str) -> dict:
             "Reported uncontrolled water or flooding.",
         ),
     )
-    detector_only = matches(r"smoke (detector|alarm)") and not matches(
-        r"(see|seeing|visible|filled with|there is) smoke|smoke (is |coming|from)|\bfire\b"
-    )
+    # Equipment names alone are not smoke evidence; separate smoke reports still are.
+    fire_smoke_text = re.sub(r"\bsmoke (detector|alarm)\b", "", safety_text)
     for pattern, identifier, reason in emergency_patterns:
-        if re.search(pattern, safety_text) and not (
-            identifier == "IMMEDIATE_FIRE_SMOKE" and detector_only
-        ):
+        evidence = fire_smoke_text if identifier == "IMMEDIATE_FIRE_SMOKE" else safety_text
+        if re.search(pattern, evidence):
             rules.append(identifier)
             reasons.append(reason)
     severity = "EMERGENCY" if rules else "NORMAL"

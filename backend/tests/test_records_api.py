@@ -128,3 +128,12 @@ def test_evaluation_database_never_changes_demo_metrics(api, tmp_path):
                 pass
     finally:
         evaluation.close()
+
+
+def test_pagination_rejects_offsets_outside_sqlite_integer_range(api):
+    response = api.get("/api/v1/journeys", params={"offset": str(2**63)})
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Invalid request."}
+    maximum = api.get("/api/v1/journeys", params={"offset": str(2**63 - 1)})
+    assert maximum.status_code == 200
+    assert maximum.json()["items"] == []

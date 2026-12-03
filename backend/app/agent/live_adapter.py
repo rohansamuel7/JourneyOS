@@ -119,14 +119,21 @@ class LiveModelAdapter:
                     ),
                     timeout=min(timeout, budget.remaining()),
                 )
-                budget.remaining()
                 tokens = getattr(response, "usage", None)
                 if tokens is None or any(
                     type(getattr(tokens, field, None)) is not int or getattr(tokens, field) < 0
                     for field in ("input_tokens", "output_tokens")
                 ):
                     raise DomainError("USAGE_UNAVAILABLE", "Provider usage was unavailable.")
-                settled = self.ledger.settle(reservation, tokens.input_tokens, tokens.output_tokens)
+                usage_failure = None
+                try:
+                    settled = self.ledger.settle(
+                        reservation, tokens.input_tokens, tokens.output_tokens
+                    )
+                except DomainError as failure:
+                    if failure.code != "USAGE_EXCEEDED_RESERVATION":
+                        raise
+                    settled, usage_failure = failure.settlement, failure
                 usage["input_tokens"] += tokens.input_tokens
                 usage["output_tokens"] += tokens.output_tokens
                 usage["actual_usage"] = {
@@ -147,6 +154,10 @@ class LiveModelAdapter:
                         Decimal("0"),
                     )
                 )
+                if usage_failure:
+                    raise usage_failure
+                # Returned usage remains known even when no more work may execute.
+                budget.remaining()
                 if response.status != "completed":
                     raise DomainError("MODEL_INCOMPLETE", "Provider response was incomplete.")
                 calls = [item for item in response.output if item.type == "function_call"]
@@ -154,23 +165,41 @@ class LiveModelAdapter:
                     parsed = result_schema.model_validate_json(response.output_text)
                     return LiveResult(parsed, usage, events)
                 if len(calls) != 1:
+                    rejected = [
+                        {
+                            "name": call.name[:64],
+                            "arguments": {},
+                            "result": {"status": "REJECTED", "error": "PARALLEL_TOOLS_DENIED"},
+                        }
+                        for call in calls
+                    ]
+                    events.extend(rejected)
                     for call in calls:
-                        budget.tool(
-                            mutating=registry.get(call.name).mutating
-                            if call.name in registry
-                            else False
-                        )
+                        try:
+                            budget.tool(
+                                mutating=registry.get(call.name).mutating
+                                if call.name in registry
+                                else False
+                            )
+                        except DomainError as failure:
+                            for event in rejected:
+                                event["result"]["error"] = failure.code
+                            raise
                     raise DomainError("PARALLEL_TOOLS_DENIED", "Tool calls must execute serially.")
                 call = calls[0]
                 tool = registry.get(call.name)
-                budget.tool(mutating=tool.mutating if tool else False)
-                if tool is None:
-                    raise DomainError("TOOL_DENIED", "Model requested an unavailable tool.")
-                event = {"name": call.name, "arguments": {}, "result": {"status": "ATTEMPTED"}}
+                event = {"name": call.name[:64], "arguments": {}, "result": {"status": "ATTEMPTED"}}
                 events.append(event)
-                result = await asyncio.wait_for(
-                    tool.invoke(call.arguments), timeout=budget.remaining()
-                )
+                try:
+                    budget.tool(mutating=tool.mutating if tool else False)
+                    if tool is None:
+                        raise DomainError("TOOL_DENIED", "Model requested an unavailable tool.")
+                    result = await asyncio.wait_for(
+                        tool.invoke(call.arguments), timeout=budget.remaining()
+                    )
+                except DomainError as failure:
+                    event["result"] = {"status": "REJECTED", "error": failure.code}
+                    raise
                 if isinstance(result, BaseModel):
                     result = result.model_dump(mode="json")
                 serialized = json.dumps(result, ensure_ascii=False, separators=(",", ":"))

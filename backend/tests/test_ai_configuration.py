@@ -44,3 +44,24 @@ def test_ai_status_exposes_configuration_without_credentials(maintenance_api):
     assert status["spending"] is None
     assert "key" not in str(status).lower()
     assert client.get("/api/v1/health").json()["live_model_enabled"] is False
+
+
+def test_failed_live_client_initialization_closes_spending_ledger(monkeypatch):
+    class Ledger:
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    ledger = Ledger()
+
+    def fail_client(**kwargs):
+        raise ValueError("Client could not initialize.")
+
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-test-credential")
+    monkeypatch.setattr("app.agent.spending.check_pricing", lambda *_: None)
+    monkeypatch.setattr("app.agent.spending.SpendingLedger", lambda _path: ledger)
+    monkeypatch.setattr("openai.AsyncOpenAI", fail_client)
+    with pytest.raises(ValueError, match="Client could not initialize"):
+        create_model_adapter(Settings(model_mode="live", enable_live=True))
+    assert ledger.closed

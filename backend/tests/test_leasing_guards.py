@@ -190,3 +190,42 @@ def test_model_and_tool_budgets_fail_closed():
     budget.started -= 61
     with pytest.raises(DomainError, match="deadline"):
         budget.remaining()
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "The rent quoted yesterday is over my budget.",
+        "The price is unacceptable for my saved budget.",
+    ],
+)
+def test_confirmation_words_inside_objections_do_not_block_offers(leasing_api, message):
+    client, store, _ = leasing_api
+    response = rejection(client, message=message)
+    assert response.status_code == 201
+    assert response.json()["outcome"] == "OFFER_CREATED"
+    with store.session() as session:
+        journey = session.get(Journey, fixture_id("leasing:3"))
+        assert journey.state == "ALTERNATIVE_OFFERED" and journey.recovered_at is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Yes, please.",
+        "I accept this offer.",
+        "I accepted this price.",
+        "I am accepting the rent.",
+        "I'll take it.",
+        "I'm interested.",
+    ],
+)
+def test_explicit_confirmation_still_requires_operator_controls(leasing_api, message):
+    client, store, _ = leasing_api
+    response = rejection(client, message=message)
+    assert response.status_code == 201
+    assert response.json()["outcome"] == "CONFIRMATION_REQUIRED"
+    assert response.json()["offer_id"] is None
+    with store.session() as session:
+        journey = session.get(Journey, fixture_id("leasing:3"))
+        assert journey.state == "ACTIVE" and journey.recovered_at is None

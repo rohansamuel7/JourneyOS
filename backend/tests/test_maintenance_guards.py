@@ -194,3 +194,27 @@ def test_unknown_tool_attempt_is_counted(maintenance_api):
             at=None,
         )
     assert budget.tool_calls == 1 and budget.mutating_calls == 0
+
+
+@pytest.mark.parametrize(
+    "message,severity",
+    [
+        ("The kitchen smoke detector is beeping and I smell smoke.", "EMERGENCY"),
+        ("Smoke in the kitchen has set off the smoke alarm.", "EMERGENCY"),
+        ("The kitchen smoke detector has a dead battery, no smoke.", "HIGH"),
+        ("The kitchen smoke detector is beeping.", "NORMAL"),
+    ],
+)
+def test_smoke_equipment_mentions_do_not_hide_actual_smoke(message, severity):
+    assert classify_maintenance(message)["severity"] == severity
+
+
+def test_smoke_report_with_detector_mention_persists_urgent_escalation(maintenance_api):
+    client, store, _ = maintenance_api
+    result = report(client, "The kitchen smoke detector is beeping and I smell smoke.").json()
+    assert result["triage"]["severity"] == "EMERGENCY"
+    assert result["work_order_id"] is not None
+    with store.session() as session:
+        order = session.get(WorkOrder, result["work_order_id"])
+        assert order.priority == "URGENT" and order.escalated_at is not None
+        assert session.get(Journey, result["journey_id"]).state == "ESCALATED"

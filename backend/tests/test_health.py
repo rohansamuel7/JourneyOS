@@ -70,3 +70,43 @@ def test_fastapi_validates_response_contract():
 
     with TestClient(application) as client, pytest.raises(ResponseValidationError):
         client.get("/broken")
+
+
+@pytest.mark.parametrize("failing_resource", ["client", "ledger"])
+def test_shutdown_closes_store_even_if_adapter_cleanup_fails(monkeypatch, failing_resource):
+    from types import SimpleNamespace
+
+    import app.main as main
+
+    closed = []
+
+    async def close_client():
+        closed.append("client")
+        if failing_resource == "client":
+            raise RuntimeError("Synthetic client cleanup failure")
+
+    def close_ledger():
+        closed.append("ledger")
+        if failing_resource == "ledger":
+            raise RuntimeError("Synthetic ledger cleanup failure")
+
+    adapter = SimpleNamespace(
+        client=SimpleNamespace(close=close_client), ledger=SimpleNamespace(close=close_ledger)
+    )
+    monkeypatch.setattr(main, "create_model_adapter", lambda settings: adapter)
+    application = create_app(
+        Settings(
+            database_url="sqlite:///:memory:", seed_demo=False, model_mode="live", enable_live=True
+        )
+    )
+    original_close = application.state.store.close
+
+    def close_store():
+        closed.append("store")
+        original_close()
+
+    monkeypatch.setattr(application.state.store, "close", close_store)
+    with pytest.raises(RuntimeError, match="Synthetic .* cleanup failure"):
+        with TestClient(application, base_url="http://127.0.0.1"):
+            pass
+    assert closed == ["client", "ledger", "store"]

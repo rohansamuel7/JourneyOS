@@ -34,7 +34,7 @@ body { line-height:1.6; }
 .case-type-track { grid-column:1/-1; height:8px; overflow:hidden; background:var(--border); border-radius:8px; }
 .case-type-track > span { display:block; height:100%; background:var(--primary); border-radius:8px; }
 :root body .workspace-shell :is(.pulse-empty,.pulse-footnote,.attention-item small,.decision-feed small,.customer-feed p,.customer-feed time,.leasing-muted,.maintenance-muted,.leasing-latest,.record-id,.reporting-note,.connection-label,.neighborhood-caption,.neighborhood-note,.context-node small) { color:var(--muted-text); }
-:root body .workspace-shell .data-table td, :root body .workspace-shell td { white-space:normal; overflow-wrap:anywhere; }
+:root body .workspace-shell .data-table td, :root body .workspace-shell td { white-space:normal; overflow-wrap:break-word; }
 :root body .workspace-shell .state-label, :root body .workspace-shell .status-pill { white-space:normal; display:inline-block; }
 :root body .workspace-shell .table-link, :root body .workspace-shell .page-actions > a { display:inline-flex; align-items:center; min-height:44px; padding:6px 2px; text-decoration:underline; text-underline-offset:3px; }
 :root body .workspace-shell :is(button,a,input,select,textarea,summary):focus-visible { outline:3px solid var(--ring); outline-offset:3px; }

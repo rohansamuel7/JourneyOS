@@ -155,9 +155,11 @@ class SpendingLedger:
                 + output_tokens * OUTPUT_NANO_USD,
             }
         if exceeded:
-            raise DomainError(
+            failure = DomainError(
                 "USAGE_EXCEEDED_RESERVATION", "Usage exceeded its reservation; live calls blocked."
             )
+            failure.settlement = result
+            raise failure
         return result
 
     @staticmethod

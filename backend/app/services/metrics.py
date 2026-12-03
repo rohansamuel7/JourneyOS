@@ -18,9 +18,14 @@ def reporting_window(start: datetime | None, end: datetime | None, now: datetime
             )
         return value.astimezone(UTC)
 
-    now = utc(now)
-    end = utc(end) if end else now
-    start = utc(start) if start else end - timedelta(days=1)
+    try:
+        now = utc(now)
+        end = utc(end) if end else now
+        start = utc(start) if start else end - timedelta(days=1)
+    except OverflowError:
+        raise DomainError(
+            "INVALID_WINDOW", "Reporting window exceeds the supported timestamp range.", 422
+        ) from None
     if start >= end or end > now:
         raise DomainError("INVALID_WINDOW", "Use start < end and a nonfuture end.", 422)
     return start, end, now

@@ -24,7 +24,11 @@ def create_model_adapter(settings):
         raise ValueError("Backend OPENAI_API_KEY is required for explicit live mode.")
     ledger_path = Path(__file__).resolve().parents[2] / "data" / "ai-spending.sqlite3"
     ledger = SpendingLedger(ledger_path)
-    client = AsyncOpenAI(
-        api_key=key, base_url="https://api.openai.com/v1", max_retries=0, timeout=20
-    )
+    try:
+        client = AsyncOpenAI(
+            api_key=key, base_url="https://api.openai.com/v1", max_retries=0, timeout=20
+        )
+    except Exception:
+        ledger.close()
+        raise
     return LiveModelAdapter(model=settings.model_name, ledger=ledger, client=client)
