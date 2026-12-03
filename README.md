@@ -5,6 +5,30 @@ It connects customer conversations, leasing offers, maintenance work, and audit
 history. AI can request actions through typed tools; Python rules control
 eligibility, safety decisions, and business state.
 
+## Application Screenshots
+
+All screenshots use synthetic demonstration data. AI activity shown in the screenshots was executed in mock mode.
+
+**Dashboard** — Populated operational KPIs and cases needing attention.
+
+![Dashboard with 66.7% leasing recovery, 1.7-hour resolution time, and three duplicates avoided](docs/screenshots/dashboard.png)
+
+**Leasing** — A $1,750 customer budget, matching $1,700 apartment, and recorded offer.
+
+![Combined leasing views showing the selected prospect, matching apartment, and offer awaiting a decision](docs/screenshots/leasing.png)
+
+**Maintenance** — Emergency electrical triage, internal escalation, and work-order details.
+
+![Urgent electrical maintenance case with emergency guidance and an open work order](docs/screenshots/maintenance.png)
+
+**Customer cases** — Customer records, workflow statuses, and recent updates.
+
+![Customer cases with maintenance and leasing statuses and recent activity](docs/screenshots/customer-cases.png)
+
+**AI activity** — Mock execution details, recorded response, and selected audit records.
+
+![Combined AI action and audit views preserving the Mock adapter designation](docs/screenshots/ai-activity.png)
+
 ## Capabilities
 
 - **Leasing:** record price rejection, validate matching apartments, and save an
