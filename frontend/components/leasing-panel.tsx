@@ -5,7 +5,7 @@ import { LeasingHome } from "@/components/leasing-home";
 import { ActionButton } from "@/components/ui/action-button";
 import { When } from "@/components/ui/when";
 import { rent } from "@/lib/format";
-import { canOffer, homesIn, homeToShow, leadView, openOffer, type LeadView, type ShownHome } from "@/lib/leads";
+import { canOffer, homesIn, homeToShow, leadView, openOffer, propertyIn, type LeadView, type ShownHome } from "@/lib/leads";
 import type { LeasingBundle, LeasingOffer } from "@/lib/leasing-types";
 import "./leasing.css";
 
@@ -21,9 +21,9 @@ function Finished({ customer, offers, view, outcome }: { customer: string; offer
     {yes && <Key />}</section>;
 }
 
-/** What to tell about an offer that nobody has answered yet. The home is named here, because this version has no card for it. */
+/** What to tell about an offer that nobody has answered yet. The home and its property are named here, because this version has no card for them. */
 function waiting(last: LeasingOffer, home: (id: string) => string, shown?: ShownHome): ReactNode {
-  if (last.effective_status === "OFFERED") return "Their offer is ready and waiting. What did they decide?";
+  if (last.effective_status === "OFFERED") return `Their offer for ${home(last.apartment_id)} is ready and waiting. What did they decide?`;
   const now = !shown?.fits ? "No available home fits everything they saved now."
     : shown.home.id === last.apartment_id ? "The home still fits everything they saved." : `Now ${home(shown.home.id)} fits everything they saved.`;
   return <>Their offer for {home(last.apartment_id)} ran out on <When at={last.expires_at} />. {now}</>;
@@ -39,7 +39,7 @@ export function LeasingPanel({ customer, data, blocked, saving, outcome, onDecid
 }) {
   const { detail: { journey: { state }, subject }, offers: { items: offers }, words } = data, view = leadView(state, { offers, words });
   if (view === "ACCEPTED" || view === "ENDED") return <Finished customer={customer} offers={offers} view={view} outcome={outcome} />;
-  const homes = homesIn(data.context), shown = homeToShow(data), open = openOffer(offers), ready = canOffer(state, offers);
+  const homes = homesIn(data.context), property = propertyIn(data.context), shown = homeToShow(data), open = openOffer(offers), ready = canOffer(state, offers);
   const name = (id: string) => { const home = homes.get(id); return home ? `apartment ${home.unit_label}` : "a home"; };
   const action = open ? <LeasingAnswer key={open.id} customer={customer} offer={`${name(open.apartment_id)} at ${rent(open.quoted_rent_cents)} a month`}
     blocked={blocked} saving={saving} onDecide={(decision) => onDecide(open, decision)} />
@@ -48,9 +48,9 @@ export function LeasingPanel({ customer, data, blocked, saving, outcome, onDecid
       : <ActionButton onPress={onConcern}>Write down their concern</ActionButton>;
   if (view === "OFFER") return <section className="lead-panel rise" data-view={view} aria-label="Offer">
     {words && <blockquote className="lead-quote"><p>{words.text}</p></blockquote>}
-    <p>{waiting(offers[0], name, shown)}</p>{outcome}{action}</section>;
+    <p>{waiting(offers[0], (id) => `${name(id)} at ${property}`, shown)}</p>{outcome}{action}</section>;
   return <>
-    <LeasingBudget key={shown?.home.id} customer={subject} words={words?.text} home={shown?.home} homes={[...homes.values()]} />
+    <LeasingBudget key={shown?.home.id} customer={subject} words={words?.text} property={property} home={shown?.home} homes={[...homes.values()]} />
     <LeasingHome shown={shown} ready={ready}>{outcome}{action}</LeasingHome>
   </>;
 }

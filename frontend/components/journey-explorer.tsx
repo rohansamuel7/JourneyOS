@@ -46,8 +46,9 @@ export function JourneyExplorer({ revision, onRefresh }: { revision: number; onR
     <h2>All cases {data && <span className="count">{data.journeys.total}</span>}</h2>
     <div className="toolbar">
       <SearchField label="Search cases on this page" placeholder="Search this page by customer or status" value={search} onChange={setSearch} />
-      <ViewFilter label="Property" value={filters.property} onChange={(event) => change({ property: event.target.value, offset: 0 })}>
-        <option value="">All</option>{properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}</ViewFilter>
+      {properties.length === 1 && <p>{properties[0].name}</p>}
+      {properties.length > 1 && <ViewFilter label="Property" value={filters.property} onChange={(event) => change({ property: event.target.value, offset: 0 })}>
+        <option value="">All</option>{properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}</ViewFilter>}
       <ViewFilter label="Case type" value={filters.workflow} onChange={(event) => change({ workflow: event.target.value, state: "", offset: 0 })}>
         <option value="">All</option><option value="LEASING">Leasing</option><option value="MAINTENANCE">Maintenance</option></ViewFilter>
       <ViewFilter label="Status" value={filters.state} onChange={(event) => change({ state: event.target.value, offset: 0 })}>

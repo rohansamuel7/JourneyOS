@@ -61,6 +61,8 @@
   .records-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: var(--field); margin-bottom: -16px; padding-inline: var(--edge); }
   .records-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding-inline: var(--edge); }
   .records-foot > .pager { flex: auto; padding-inline: 0; }
+  /* On a phone "Issue or need" is 95px long and would touch its value. The longest status still has its 168px. */
+  @container (min-width: 301px) { .records-body [data-layout="list"] td { grid-template-columns: 104px minmax(0, 1fr); } }
 
   .recent-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 0 var(--edge) 10px; }
   .recent-head h3, .connection h3 { color: var(--foreground); font-size: 1.125rem; }

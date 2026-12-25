@@ -34,6 +34,7 @@
   .color-block .fact-grid:not(.block-card *) dt { color: inherit; }
   .color-block .fact-grid:not(.block-card *) dd { font-weight: 600; }
   .color-block > .toolbar > .search { max-width: none; }
+  .color-block > .toolbar > p { padding-inline: 8px; color: inherit; font-weight: 600; }
   .color-block > details > summary::before { border-color: currentColor; }
   .color-block > textarea { border-color: var(--block-text); color: var(--foreground); }
   /* A button straight on a color is black or white in both themes. */

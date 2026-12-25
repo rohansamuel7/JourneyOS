@@ -3,7 +3,7 @@ import { dangerIn, emergencyNotice, type SafetyNotice } from "./emergency";
 import { bedrooms, label, placeName, rent } from "./format";
 import type { JourneyDetailData } from "./journey-api";
 import type { MaintenanceRequest } from "./maintenance-types";
-import type { ApartmentRecord, DashboardData, JourneyRecord, Page, PropertyRecord } from "./records";
+import type { ApartmentRecord, CustomerRecord, DashboardData, JourneyRecord, Page } from "./records";
 
 export type Kind = "MAINTENANCE" | "LEASING";
 export type TodayData = DashboardData & {
@@ -35,6 +35,16 @@ const words = ["Nothing", "One", "Two", "Three", "Four", "Five", "Six", "Seven",
 /** Words up to ten, and figures above. */
 export const counted = (count: number): string => words[count] ?? count.toLocaleString("en-US");
 const listed = (parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(", ");
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The name of each property, but only when the page shows homes of more than one. Two of them can both have an apartment 201. */
+export function sharedNames({ apartments, properties }: Pick<DashboardData, "apartments" | "properties">): Map<string, string> {
+  const shown = new Set(apartments.items.map((home) => home.property_id));
+  return new Map(shown.size > 1 ? properties.items.map(({ id, name }) => [id, name]) : []);
+}
+/** "Apartment 201", or "Apartment 201, Juniper Court" with `names`. */
+export const homeName = ({ unit_label: number, property_id: property }: ApartmentRecord, names: Map<string, string>): string =>
+  listed([`Apartment ${number}`, names.get(property)]);
 
 const issues: Record<string, string> = { WATER_LEAK: "Water leak", OTHER: "Repair needed" };
 /** "Electrical issue, kitchen", or "Gas leak, kitchen" for an emergency, which is named after its `danger`. A place that nobody saved is left out. */
@@ -47,6 +57,10 @@ export function issueTitle(category: string, location: string, danger?: string):
 export function savedNeeds({ budget_cents: budget, required_bedrooms: rooms, pets_required: pets }: JourneyDetailData["subject"]): string {
   return listed([budget !== null && `Budget up to ${rent(budget)}`, typeof rooms === "number" && bedrooms(rooms), pets && "pets"]);
 }
+
+/** The same for a table, where there is less room: "1 bedroom, up to $1,750". */
+export const shortNeeds = ({ budget_cents: budget, required_bedrooms: rooms }: CustomerRecord): string =>
+  capital(listed([typeof rooms === "number" && bedrooms(rooms), budget !== null && `up to ${rent(budget)}`]));
 
 const latestOffer = ({ offers }: JourneyDetailData) => offers[offers.length - 1];
 
@@ -66,7 +80,7 @@ function repair({ journeyId: id, status }: AttentionItem, data: TodayData, peopl
   const known = about && (about.category !== "OTHER" || about.location !== "UNKNOWN");
   const title = known ? issueTitle(about.category, about.location) : status === "TRIAGED" ? "Report ready for a work order" : "Urgent repair";
   const name = listed([people.get(saved?.resident_id ?? reports[0]?.resident_id ?? ""), home && `apartment ${home.unit_label}`]) || "maintenance case";
-  return { id, kind: "MAINTENANCE", title, about: title, apartmentId, meta: name.charAt(0).toUpperCase() + name.slice(1),
+  return { id, kind: "MAINTENANCE", title, about: title, apartmentId, meta: capital(name),
     urgency: status === "TRIAGED" ? undefined : "URGENT", ...asEmergency(reports) };
 }
 
@@ -80,8 +94,10 @@ function lead({ journeyId: id, status, name, reason }: AttentionItem, data: Toda
 
 /** Every case that needs someone. Emergencies come first, then the most pressing. `now` is when the records were read. */
 export function tasks(data: TodayData, now: number): Task[] {
-  const people = new Map(data.residents.items.map((person) => [person.id, person.display_name]));
-  const found = attentionItems({ ...data, journeys: data.cases }).map((item) => item.workflow === "LEASING" ? lead(item, data, now) : repair(item, data, people));
+  const people = new Map(data.residents.items.map((person) => [person.id, person.display_name])), names = sharedNames(data);
+  const property = (id: string) => names.get(data.cases.items.find((item) => item.id === id)?.property_id ?? "");
+  const found = attentionItems({ ...data, journeys: data.cases }).map((item) => item.workflow === "LEASING" ? lead(item, data, now) : repair(item, data, people))
+    .map((task) => ({ ...task, meta: listed([task.meta, property(task.id)]) }));
   return found.sort((a, b) => Number(b.urgency === "EMERGENCY") - Number(a.urgency === "EMERGENCY"));
 }
 
@@ -101,21 +117,41 @@ export function subline(found: Task[], lit: number, open: number | null, place?:
   return `${counted(urgent)} ${urgent === 1 ? "is" : "are"} urgent. ${lit ? "Start with the lit windows, or work down the list." : "Work down the list."}`;
 }
 
-const floors = 3, across = 4;
-/** One window of the building. Without a number it is only decoration. `label` says in words what a lit one means. */
+const floors = 3;
+/** One window of a building. Without a number it is only decoration. `label` says in words what a lit one means. */
 export type Place = { number?: string; label: string; tasks: Task[] };
 
-/** Twelve windows, from the top left. Numbers start on the ground floor. With more homes than windows, those with work come first. */
-export function windows(homes: ApartmentRecord[], found: Task[], properties: PropertyRecord[] = []): Place[] {
+/**
+ * Three floors of windows, from the top left. Apartment 201 is on the second floor. Where the numbers do not say that, or
+ * a floor has too many of them, the homes fill the building from the ground, and those with work come first. `property`
+ * is only needed beside another building.
+ */
+export function windows(homes: ApartmentRecord[], found: Task[], across = 4, property?: string): Place[] {
   const work = (home: ApartmentRecord) => found.filter((task) => task.apartmentId === home.id);
   const byNumber = (a: ApartmentRecord, b: ApartmentRecord) => a.unit_label.localeCompare(b.unit_label, "en", { numeric: true });
   const chosen = [...homes].sort(byNumber).sort((a, b) => Number(work(b).length > 0) - Number(work(a).length > 0)).slice(0, floors * across).sort(byNumber);
+  const levels = Array.from({ length: floors }, (_, level) => chosen.filter(({ unit_label: number }) => /^\d{3}$/.test(number) && Number(number[0]) === level + 1));
+  const numbered = levels.flat().length === homes.length && levels.every((level) => level.length <= across);
   return Array.from({ length: floors * across }, (_, index) => {
-    const home = chosen[(floors - 1 - Math.floor(index / across)) * across + index % across];
+    const level = floors - 1 - Math.floor(index / across), side = index % across, home = numbered ? levels[level][side] : chosen[level * across + side];
     if (!home) return { label: "", tasks: [] };
-    // Two properties can both have an apartment 201.
-    const property = properties.length > 1 && properties.find((item) => item.id === home.property_id)?.name, inside = work(home);
+    const inside = work(home);
     return { number: home.unit_label, tasks: inside,
       label: listed([`Apartment ${home.unit_label}`, property, `${inside.length} ${inside.length === 1 ? "case needs" : "cases need"} you`]) };
   });
+}
+
+const colors = ["coral", "blue"] as const;
+/** One building. It has a `name` only beside another one. */
+export type Building = { name?: string; color: typeof colors[number]; places: Place[] };
+
+/**
+ * One property on the page has the large building. Two share its place, each with its name, and keep their colors. More
+ * would be too small to press, and one building for all of them would mix up equal numbers, so its windows stay empty.
+ */
+export function buildingsIn({ apartments, properties }: Pick<DashboardData, "apartments" | "properties">, found: Task[]): Building[] {
+  const shown = properties.items.map(({ id, name }, index) => ({ name, color: colors[index % 2], homes: apartments.items.filter((home) => home.property_id === id) }))
+    .filter(({ homes }) => homes.length);
+  if (shown.length === 2) return shown.map(({ name, color, homes }) => ({ name, color, places: windows(homes, found, 2, name) }));
+  return [{ color: shown.length === 1 ? shown[0].color : "coral", places: windows(shown.length > 2 ? [] : apartments.items, found) }];
 }

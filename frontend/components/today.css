@@ -13,6 +13,9 @@
   .sky-top > p { margin-right: 8px; }
   .sky-top > :not(p) { margin-block: -13px; }
   .sky-filters { display: flex; gap: 6px; min-width: 0; }
+  .sky-filters > p { align-self: center; min-width: 0; padding-right: 12px; font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+  /* The space before a plain name is on the button, so the name starts at the edge when it has a line of its own. */
+  .sky-top > button:has(+ .sky-filters > p) { margin-right: 8px; }
   /* A long property name gives way, and the period stays whole. */
   .sky-filters > :last-child { flex: none; }
   .sky-top :is(button, .select) { position: relative; isolation: isolate; }
@@ -21,14 +24,19 @@
   .sky-top select { field-sizing: content; padding: 2px 30px 0 12px; border: 0; border-radius: 16px; background: none; font-size: 0.875rem; font-weight: 600; }
   .sky-top .select > svg { right: 10px; color: inherit; }
 
-  /* The building. Twelve windows, of which the ones with work are lit. */
+  /* The building. Twelve windows, of which the ones with work are lit. Two properties share its place and its windows. */
   .sky-scene { position: relative; flex: 0 1 372px; height: 268px; margin-left: auto; }
   .sky-scene > * { position: absolute; }
   .sky-orb { right: 0; top: 0; width: 64px; height: 64px; border-radius: 50%; background: var(--orb); }
   .sky-ground { left: -60px; right: -80px; bottom: -70px; height: 120px; border-radius: 50%; background: var(--grass); }
   .sky-tree { right: 0; bottom: 14px; width: 70px; height: 104px; }
-  .building { left: 44px; bottom: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 50px; gap: 8px; width: 252px; height: 228px; padding: 16px 16px 0; border-radius: 14px 14px 0 0; background: var(--coral-strong); }
-  .building-door { position: absolute; left: 108px; bottom: 0; width: 36px; height: 34px; border-radius: 18px 18px 0 0; background: var(--block-text); }
+  .buildings { left: 44px; bottom: 14px; display: flex; align-items: flex-end; gap: 8px; width: 252px; }
+  .building { position: relative; display: grid; flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 50px; gap: 8px; min-width: 0; height: 228px; padding: 16px 16px 0; border-radius: 14px 14px 0 0; background: var(--coral-strong); }
+  .building[data-color="blue"] { background: var(--blue); }
+  .building[data-color="blue"] > span.window { background: var(--blue-shade); }
+  .building:not(:only-child) { grid-template: 20px / repeat(2, minmax(0, 1fr)); height: 250px; padding: 10px 12px 0; }
+  .building-name { grid-column: 1 / -1; margin-inline: -9px; color: var(--block-text); font-size: min(0.875rem, 14px); font-weight: 700; line-height: 20px; text-align: center; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+  .building-door { position: absolute; left: calc(50% - 18px); bottom: 0; width: 36px; height: 34px; border-radius: 18px 18px 0 0; background: var(--block-text); }
   .window { position: relative; display: grid; place-items: center; min-width: 0; border-radius: 8px; background: var(--coral-shade); color: var(--block-surface); font-size: 0.875rem; font-weight: 700; line-height: normal; text-align: center; }
   /* The grid keeps a number whole and in the middle, also when it is too long, and a name with a space still takes two rows. Larger letters grow only as far as a window has room. */
   .window > span { display: grid; justify-content: center; max-width: calc(100% + 4px); margin-inline: -2px; font-size: min(1em, 22px); overflow: hidden; }
@@ -45,6 +53,8 @@
     .window { font-size: 1rem; }
     button.window:focus-visible { outline-width: calc(3px * 6 / 5); }
     button.window::after { content: ""; position: absolute; inset: -5px; }
+    .building-name { font-size: min(0.975rem, 15.6px); letter-spacing: -0.01em; }
+    .building:not(:only-child) > button.window::after { inset-inline: -7px; }
   }
 
   /* The figures. A card that is turned over keeps its size, so nothing moves around it. */
@@ -176,8 +186,11 @@
     .sky :is(h1, .sky-top, .sky-line) { margin-right: -48px; }
     .sky h1 { font-size: 2.375rem; }
   }
-  /* On a phone the building is wider than the space for the drawing, so the tree stands on its other side and no window is covered. */
-  @container page (max-width: 476px) { .sky-tree { right: auto; left: -32px; } }
+  /* On a phone the building is wider than the space for the drawing, so the tree stands on its other side and no window is covered. The sun is behind the roof there, and as two buildings are higher, it rises as much. */
+  @container page (max-width: 476px) {
+    .sky-tree { right: auto; left: -32px; }
+    .sky-scene:has(.building-name) > .sky-orb { top: -22px; }
+  }
   @media (max-width: 700px) {
     .figures { gap: 10px; }
     .figure-art { display: none; }
@@ -188,12 +201,12 @@
     .sky-words { margin-inline: -12px; }
     .sky-top { margin-right: -20px; }
     .sky-tree { width: 52px; height: 77px; }
-    .building { left: 28px; }
+    .buildings { left: 28px; }
   }
   @container page (max-width: 350px) {
     .sky h1 { font-size: 2rem; }
     .sky-tree { display: none; }
-    .building { left: -18px; }
+    .buildings { left: -18px; }
     .metric-value { font-size: 1.875rem; }
     .metric-long, .metric-none { font-size: 1.375rem; }
     .task-head .segments button { padding-inline: 12px; }

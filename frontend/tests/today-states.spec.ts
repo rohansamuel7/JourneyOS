@@ -193,7 +193,7 @@ test("what is chosen, lit and focused can be seen in Windows high contrast", asy
   expect([await border(rows.first()), await border(rows.nth(1)), await border(cards.first())]).toEqual(["1px", "0px", "1px"]);
   const fill = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(await fill("button.window")).not.toBe(await fill("span.window"));
-  const filter = page.getByLabel("Property", { exact: true });
+  const filter = page.getByLabel("Reporting period", { exact: true });
   await filter.focus();
   await expect(filter).toHaveCSS("outline-style", "solid");
 });

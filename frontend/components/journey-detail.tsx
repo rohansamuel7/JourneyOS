@@ -17,7 +17,7 @@ import { announceRecords, getJson, HealthError } from "@/lib/api";
 import { caseIssue, caseStatus } from "@/lib/case-list";
 import { nextAction, progressSteps, safetyNotice } from "@/lib/case-status";
 import { savedRecord } from "@/lib/connections";
-import { easternTime, label } from "@/lib/format";
+import { easternTime, label, propertyName } from "@/lib/format";
 import { loadJourneyDetail, loadJourneyHistory, loadJourneyProjection, type JourneyDetailData,
   type JourneyHistoryData, type JourneyProjection } from "@/lib/journey-api";
 import { object } from "@/lib/records";
@@ -73,7 +73,7 @@ export function JourneyDetail({ id }: { id: string }) {
   /** More of the history was asked for, and not the whole case again. */
   const forMore = !!current && requestedOffset > current.offset;
   const detail = current?.detail, history = current?.history, now = current?.loadedAt ?? 0, context = current?.context, missing = current?.missing;
-  const names = (recordId: string) => context?.nodes.find((node) => node.id === recordId)?.label;
+  const names = (recordId: string) => propertyName(context?.nodes.find((node) => node.id === recordId)?.label ?? "") || undefined;
   const events = history?.events.items ?? [], safety = detail && safetyNotice(detail, events, current?.order), issue = detail && caseIssue(detail, events, current?.order);
   const status = detail && caseStatus(detail.journey.state, detail.offers_truncated ? undefined : detail.offers, now);
   // The step it is at now says the same as the label, also after an offer has run out. A repair can be marked urgent without ever having that status.

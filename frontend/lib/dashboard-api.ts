@@ -1,9 +1,9 @@
 import { getJson, HealthError } from "@/lib/api";
 import { menuCounts, type MenuCounts } from "@/lib/attention";
-import { everyRecord } from "@/lib/maintenance-api";
+import { everyRecord, loadProperties } from "@/lib/maintenance-api";
 import { type AuditRecord, type DashboardData, type InteractionRecord, type JourneyRecord, type MetricsResponse,
   type Page, apartmentRecord, auditRecord, customerRecord, journeyRecord,
-  metricNames, object, propertyRecord, workOrderRecord, interactionRecord } from "@/lib/records";
+  metricNames, object, workOrderRecord, interactionRecord } from "@/lib/records";
 import { moments, type Moment } from "@/lib/trend";
 
 export type Filters = { property: string; workflow: string; hours: number; offset: number; revision: number };
@@ -45,7 +45,7 @@ export async function loadDashboard(filters: Filters, signal: AbortSignal): Prom
   const prospects = new URLSearchParams(list); prospects.set("kind", "PROSPECT");
   const residents = new URLSearchParams(list); residents.set("kind", "RESIDENT");
   const [properties, apartments, prospectRows, residentRows, journeyRows, cases, workOrders, totals] = await Promise.all([
-    page("/api/v1/properties", new URLSearchParams(), propertyRecord, signal),
+    loadProperties(signal),
     page("/api/v1/apartments", list, apartmentRecord, signal),
     page("/api/v1/customers", prospects, customerRecord, signal),
     page("/api/v1/customers", residents, customerRecord, signal),

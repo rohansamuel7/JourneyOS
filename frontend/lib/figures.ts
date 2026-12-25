@@ -27,6 +27,8 @@ export function figures({ metrics }: MetricsResponse, hours: number): Figure[] {
   const { active_journeys: open, leasing_recovery_rate: leasing, average_maintenance_resolution_time: time,
     duplicate_maintenance_work_orders_prevented: repeats } = metrics;
   const cases = leasing.denominator ?? 0, repairs = time.denominator ?? 0, average = repairs ? time.numerator / repairs : 0;
+  // Under an hour an hour is the better measure. A longer time would always fill that one.
+  const dial = average < 3600 ? { name: "hour", seconds: 3600 } : { name: "day", seconds: 24 * 3600 };
   const count = ({ value }: Metric, share = 1) => value === null ? { value: "Not available", none: true } : { value: value.toLocaleString("en-US"), share };
   return [
     { key: "active_journeys", name: "Open cases", ...count(open), back: `Cases still open at the end of ${period}.` },
@@ -34,8 +36,8 @@ export function figures({ metrics }: MetricsResponse, hours: number): Figure[] {
       ...(cases ? { value: `${leasing.numerator} of ${cases}`, back: `${wonBack(leasing.numerator, cases)} in ${period}.` }
         : { value: "No cases", none: true, back: "No leasing cases first needed an alternative in this period." }),
       more: "A case counts when it first needed an alternative in this period. It came back once the customer accepted an offer." },
-    { key: "average_maintenance_resolution_time", name: "Time to resolve", share: Math.min(1, average / 3600),
-      ...(repairs ? { value: duration(average), back: `Average across ${counted(repairs).toLowerCase()} resolved ${repairs === 1 ? "case" : "cases"}. The dial is one full hour.` }
+    { key: "average_maintenance_resolution_time", name: "Time to resolve", share: Math.min(1, average / dial.seconds),
+      ...(repairs ? { value: duration(average), back: `Average across ${counted(repairs).toLowerCase()} resolved ${repairs === 1 ? "case" : "cases"}. The dial is one full ${dial.name}.` }
         : { value: "No cases", none: true, back: "No maintenance cases were resolved in this period." }),
       more: "The time runs from the report to the finished repair, for cases resolved in this period." },
     { key: "duplicate_maintenance_work_orders_prevented", name: "Duplicates avoided", ...count(repeats, Math.min(1, (repeats.value ?? 0) / 3)),

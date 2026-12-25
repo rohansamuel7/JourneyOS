@@ -18,13 +18,13 @@ import { savedRecord } from "@/lib/connections";
 import { partOfReports } from "@/lib/emergency";
 import { easternTime, label } from "@/lib/format";
 import { loadJourneyDetail, loadJourneyProjection, type JourneyProjection } from "@/lib/journey-api";
+import { propertyIn } from "@/lib/leads";
 
 type Loaded<T> = { key: string; data?: T; failed?: boolean };
 
 function ThisCase({ item, context, onRefresh }: { item: CaseItem; context: JourneyProjection; onRefresh: () => void }) {
-  const property = context.nodes.find(({ kind }) => kind === "Property")?.label;
   const facts: [string, React.ReactNode][] = [["Customer", item.who], ["Case", item.issue ?? label(item.kind)], ["Status", <StatusLabel key="status" value={item.status.value}>{item.status.text}</StatusLabel>],
-    ["Urgency", item.urgency && label(item.urgency)], ["Property", property], ["Opened", easternTime(item.openedAt)]];
+    ["Urgency", item.urgency && label(item.urgency)], ["Property", propertyIn(context)], ["Opened", easternTime(item.openedAt)]];
   return <section className="color-block" data-color="pink" aria-label="This case">
     <div className="card-head"><h2>This case</h2><RefreshButton records="connections" onClick={onRefresh} /></div>
     <div className="block-card line-facts"><FactGrid facts={facts.filter(([, value]) => value)} />

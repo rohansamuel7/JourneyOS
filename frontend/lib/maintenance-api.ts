@@ -1,6 +1,8 @@
 import { getJson, HealthError, postJson } from "@/lib/api";
-import { apartmentRecord, auditRecord, customerRecord, interactionRecord, journeyRecord, object,
-  workOrderRecord, type Page } from "@/lib/records";
+import { propertyName } from "@/lib/format";
+import { apartmentRecord, auditRecord, customerRecord, interactionRecord, journeyRecord, object, propertyRecord,
+  workOrderRecord, type Page, type PropertyRecord } from "@/lib/records";
+import { sharedNames } from "@/lib/today";
 import type { MaintenanceBundle, MaintenanceContext, MaintenanceJourney, MaintenanceOperation,
   MaintenanceOrder, MaintenanceOrderDetail, MaintenanceOverview, MaintenanceRequest, MaintenanceResult, Triage } from "@/lib/maintenance-types";
 
@@ -80,16 +82,25 @@ export async function everyRecord<T extends { id: string }>(path: string, valid:
   return list;
 }
 
+/** Every property in the order of the names, as the pages call them. */
+export async function loadProperties(signal: AbortSignal): Promise<Page<PropertyRecord>> {
+  const list = await everyRecord("/api/v1/properties", propertyRecord, signal);
+  return { ...list, items: list.items.map((item) => ({ ...item, name: propertyName(item.name) })).sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true })) };
+}
+
 /** Reports of one property, or of every property. */
 export const loadReports = (property: string, signal: AbortSignal): Promise<Page<MaintenanceRequest>> =>
   everyRecord("/api/v1/maintenance-requests", request, signal, property ? { property_id: property } : {});
 
 export async function loadMaintenanceOverview(signal: AbortSignal): Promise<MaintenanceOverview> {
-  const [residents, apartments, requests, orders] = await Promise.all([
+  const [properties, residents, apartments, requests, orders] = await Promise.all([loadProperties(signal),
     everyRecord("/api/v1/customers", customerRecord, signal, { kind: "RESIDENT" }), everyRecord("/api/v1/apartments", apartmentRecord, signal),
     loadReports("", signal), everyRecord("/api/v1/work-orders", workOrderRecord, signal),
   ]);
-  return { residents, apartments, requests, orders };
+  // With homes of more than one property, every number is followed by the name of its property.
+  const names = sharedNames({ apartments, properties });
+  const homes = apartments.items.map((home) => ({ ...home, unit_label: [home.unit_label, names.get(home.property_id)].filter(Boolean).join(", ") }));
+  return { residents, apartments: { ...apartments, items: homes }, requests, orders };
 }
 
 /** These steps are about every report of a repair, and not only about its work. */

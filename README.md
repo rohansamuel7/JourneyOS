@@ -11,7 +11,7 @@ All screenshots use synthetic demonstration data. AI activity shown in the scree
 
 **Today** — The cases that need a person, emergencies first, below four KPIs for the last seven days.
 
-![Today page with three cases that need a person, four open cases, two of three leasing cases won back, and a kitchen gas leak with its safety guidance](docs/screenshots/today.png)
+![Today page with a building for each of two properties, seven cases that need a person, ten open cases, one of four leasing cases won back, and a kitchen gas leak with its safety guidance](docs/screenshots/today.png)
 
 **Leasing** — A customer's $1,750 budget and an available $1,700 apartment that fits it.
 

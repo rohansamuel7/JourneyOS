@@ -18,13 +18,16 @@ import type { Filters } from "@/lib/dashboard-api";
 import { figures, periods } from "@/lib/figures";
 import { easternDay } from "@/lib/format";
 import type { PropertyRecord } from "@/lib/records";
-import { headline, subline, tasks, windows, type Kind, type Task } from "@/lib/today";
+import { buildingsIn, headline, subline, tasks, windows, type Building, type Kind, type Task } from "@/lib/today";
 import { loadToday, oldRecords, type Loaded } from "@/lib/today-api";
 
 /** `loaded` stays while newer records are read, so the page does not collapse and jump, and also with an `error`, so that nothing that is open is lost. */
 type State = { busy: boolean; loaded?: Loaded; error?: string };
 /** Whether these records are about the property and the period that are chosen now. */
 const belongTo = ({ filters: { property, hours } }: Loaded, chosen: Filters) => property === chosen.property && hours === chosen.hours;
+
+/** What stands in the sky before the first records are here. */
+const empty: Building[] = [{ color: "coral", places: windows([], []) }];
 
 /** The time to the minute, for as long as there are no records that say when they were read. The page is built in advance, so only the browser knows it. */
 const useNow = () => useSyncExternalStore(() => () => {}, () => Math.floor(Date.now() / 60000) * 60000, () => undefined);
@@ -73,12 +76,14 @@ export function Dashboard() {
 
   const data = loaded?.data, items = data && figures(data.metrics, loaded.filters.hours);
   const found = useMemo(() => loaded ? tasks(loaded.data, loaded.at) : [], [loaded]);
-  const places = windows(data?.apartments.items ?? [], found, data?.properties.items), lit = places.filter((place) => place.tasks.length).length;
+  const buildings = data ? buildingsIn(data, found) : empty, lit = buildings.flatMap(({ places }) => places).filter((place) => place.tasks.length).length;
   const shown = kind ? found.filter((task) => task.kind === kind) : found, current = shown.find((task) => task.id === picked) ?? (held?.id === picked ? held : undefined) ?? shown[0];
   // An open case stays open when a more pressing one comes in. While the list is being read, a case that was just asked for may still be on its way.
   if (!busy && current && current.id !== picked) setPicked(current.id);
   const quiet = loaded?.filters.hours === 24 && items?.[1].none && items[2].none;
   const place = data && data.properties.total > 1 ? data.properties.items.find(({ id }) => id === loaded.filters.property)?.name : undefined;
+  // Only the first records say whether there is a property to choose. Until then the filters keep their place, and nobody sees them.
+  const waiting = !properties.length && !loaded && !error;
 
   /**
    * The button that saved a step goes away with it. Without this the keyboard would start again at the top of the page.
@@ -93,14 +98,15 @@ export function Dashboard() {
   useEffect(() => keepPlace(true), [current?.id, keepPlace]);
 
   return <>
-    <TodaySky day={at ? easternDay(at) : undefined} busy={busy} places={places} onChoose={(task) => { setKind(undefined); choose(task); }}
+    <TodaySky day={at ? easternDay(at) : undefined} busy={busy} buildings={buildings} onChoose={(task) => { setKind(undefined); choose(task); }}
       title={error ? "We could not check what needs you." : data ? headline(found.length, data.cases.has_more, place) : "Checking what needs you…"}
       line={data && !error ? subline(found, lit, data.metrics.metrics.active_journeys.value, place) : undefined}>
       <RefreshButton records="data" compact className="border-0 bg-transparent p-0 hover:bg-transparent" onClick={() => reload()} />
-      <div className="sky-filters">
-        <Select aria-label="Property" value={filters.property} onChange={(event) => reload({ property: event.target.value, offset: 0 })}>
+      <div className={waiting ? "sky-filters invisible" : "sky-filters"}>
+        {properties.length === 1 && <p>{properties[0].name}</p>}
+        {(waiting || properties.length > 1) && <Select aria-label="Property" value={filters.property} onChange={(event) => reload({ property: event.target.value, offset: 0 })}>
           <option value="">All properties</option>
-          {properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}</Select>
+          {properties.map((property) => <option key={property.id} value={property.id}>{property.name}</option>)}</Select>}
         <Select aria-label="Reporting period" value={filters.hours} onChange={(event) => reload({ hours: Number(event.target.value), offset: 0 })}>
           {periods.map(({ hours, name }) => <option key={hours} value={hours}>{name}</option>)}</Select></div>
     </TodaySky>

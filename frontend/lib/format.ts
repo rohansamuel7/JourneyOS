@@ -25,6 +25,9 @@ export function rent(cents: number): string {
     minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(cents / 100);
 }
 
+/** "Juniper Court". The saved name ends in "(synthetic)", which only the raw records show. */
+export const propertyName = (saved: string): string => saved.replace(/ \(synthetic\)$/, "");
+
 /** "1 bedroom", "2 bedrooms" or "studio". */
 export const bedrooms = (count: number): string => count ? `${count} ${count === 1 ? "bedroom" : "bedrooms"}` : "studio";
 

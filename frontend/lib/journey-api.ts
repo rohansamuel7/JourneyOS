@@ -1,11 +1,12 @@
 import { getJson, HealthError } from "@/lib/api";
-import { auditRecord, customerRecord, interactionRecord, journeyRecord, object, propertyRecord,
+import { auditRecord, customerRecord, interactionRecord, journeyRecord, object,
   workOrderRecord, type AuditRecord, type CustomerRecord, type InteractionRecord, type JourneyRecord,
   type Page, type PropertyRecord, type WorkOrderRecord } from "@/lib/records";
 import { label } from "@/lib/format";
 import { checksOf } from "@/lib/case-status";
 import { dangerIn } from "@/lib/emergency";
 import type { LeasingContext } from "@/lib/leasing-types";
+import { loadProperties } from "@/lib/maintenance-api";
 import { actionName, displayMessage, lastWords, type Words } from "@/lib/presentation";
 
 export type JourneyProjection = Pick<LeasingContext, "nodes" | "edges" | "roots" | "retrieved_at" | "truncated" | "omitted_counts">;
@@ -102,13 +103,12 @@ export async function loadJourneyExplorer(filters: JourneyFilters, signal: Abort
   if (filters.property) query.set("property_id", filters.property);
   if (filters.workflow) query.set("workflow", filters.workflow);
   if (filters.state) query.set("state", filters.state);
-  const [properties, data] = await Promise.all([getJson("/api/v1/properties", signal, new URLSearchParams({ limit: "100" })),
-    getJson("/api/v1/journeys", signal, query)]);
+  const [properties, data] = await Promise.all([loadProperties(signal), getJson("/api/v1/journeys", signal, query)]);
   const journeys = checkedPage(data, journeyRecord);
   const rows: JourneyExplorerRow[] = [];
   // Keep per-row detail retrieval small instead of firing every request at once.
   for (let index = 0; index < journeys.items.length; index += 5) {
     rows.push(...await Promise.all(journeys.items.slice(index, index + 5).map((item) => explorerRow(item.id, signal))));
   }
-  return { properties: checkedPage(properties, propertyRecord), journeys, rows };
+  return { properties, journeys, rows };
 }

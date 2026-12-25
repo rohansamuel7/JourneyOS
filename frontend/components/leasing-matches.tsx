@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ActionButton } from "@/components/ui/action-button";
 import { FactGrid } from "@/components/ui/facts";
 import { label, rent } from "@/lib/format";
-import { canOffer, ended, openOffer } from "@/lib/leads";
+import { canOffer, ended, openOffer, propertyIn } from "@/lib/leads";
 import type { LeasingBundle } from "@/lib/leasing-types";
 import { readableRationale } from "@/lib/presentation";
 import "./leasing.css";
@@ -15,7 +15,7 @@ export function LeasingMatches({ data, blocked, outcome, onOffer }: { data: Leas
   return <section className="color-block lead-slim" data-color="mint" aria-label="Matching apartments" tabIndex={-1}>
     <h2>Matching apartments <span className="count">{items.length}</span></h2>
     <FactGrid facts={[["Monthly budget", `Up to ${rent(subject.budget_cents)}`], ["Bedrooms needed", subject.required_bedrooms],
-      ["Pet-friendly home", subject.pets_required ? "Needed" : "Not needed"], ["Location", "Current property only"]]} />
+      ["Pet-friendly home", subject.pets_required ? "Needed" : "Not needed"], ["Property", propertyIn(data.context)]]} />
     {outcome}
     {items.length ? <ul className="block-cards">{items.map(({ apartment, rationale }) => <li key={apartment.id} className="block-card">
       <div className="card-head"><h3>Apartment {apartment.unit_label}</h3><strong>{rent(apartment.monthly_rent_cents)} a month</strong></div>

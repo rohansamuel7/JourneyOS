@@ -46,7 +46,7 @@ function Records({ loaded, old, listed, filters, busy, tab, onTab, onReload }: S
     <div><RecordTables data={loaded.data} at={loaded.at} journeys={listed} tab={tab} busy={busy} selected={journey} onJourney={openHistory} onPage={(offset) => onReload({ offset })} /></div>
     {journey && <div ref={historyRef} tabIndex={-1} className="scroll-mt-4" role="group" aria-label="Selected case history">
       <JourneyHistory key={journey} id={journey} onClose={closeHistory} /></div>}
-    <div className="columns"><RecentDecisions data={loaded.data} property={filters.property} /><CustomerActivity loaded={loaded} /></div>
+    <div className="columns"><RecentDecisions loaded={loaded} /><CustomerActivity loaded={loaded} /></div>
     <HealthPanel />
   </>;
 }

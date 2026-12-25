@@ -29,9 +29,10 @@ function page<T>(x: unknown, valid: (x: unknown) => x is T): Page<T> {
     || typeof x.has_more !== "boolean") throw invalid();
   return x as Page<T>;
 }
-export async function loadActivity(signal: AbortSignal, status: string, offset: number, limit = 25): Promise<Page<RunSummary>> {
+export async function loadActivity(signal: AbortSignal, status: string, offset: number, limit = 25, property = ""): Promise<Page<RunSummary>> {
   const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (status) query.set("status", status);
+  if (property) query.set("property_id", property);
   return page(await getJson("/api/v1/agent-runs", signal, query), runRecord);
 }
 export async function loadRunActivity(id: string, signal: AbortSignal, offset = 0): Promise<RunActivity> {

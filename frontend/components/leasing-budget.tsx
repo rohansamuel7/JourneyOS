@@ -8,7 +8,7 @@ import type { ApartmentRecord } from "@/lib/records";
 import "./leasing.css";
 
 /** What the customer said and can pay. Moving the slider only shows what another budget would mean. It never saves one. */
-export function LeasingBudget({ customer, words, home, homes }: { customer: Prospect; words?: string; home?: ApartmentRecord; homes: ApartmentRecord[] }) {
+export function LeasingBudget({ customer, words, property, home, homes }: { customer: Prospect; words?: string; property: string; home?: ApartmentRecord; homes: ApartmentRecord[] }) {
   const saved = customer.budget_cents, id = useId();
   // In dollars, like the slider. Until it is moved the saved budget is shown, also one between two steps.
   const [moved, setMoved] = useState<number>();
@@ -21,6 +21,6 @@ export function LeasingBudget({ customer, words, home, homes }: { customer: Pros
       <span aria-hidden="true">{home.unit_label} rents at {rent(home.monthly_rent_cents)}</span>
       <input id={id} type="range" {...range} step={25} value={budget / 100} aria-valuetext={`${rent(budget)}. ${fit}`} onChange={(event) => setMoved(Number(event.target.value))} /></div>}
     <p>{home ? "Drag to see what happens if their budget moves. " : ""}The saved budget is {rent(saved)}.</p>
-    <ul className="lead-needs" aria-label="What they need">{needs(customer).map((need) => <li key={need}>{need}</li>)}</ul>
+    <ul className="lead-needs" aria-label="What they need">{needs(customer, property).map((need) => <li key={need}>{need}</li>)}</ul>
   </section>;
 }

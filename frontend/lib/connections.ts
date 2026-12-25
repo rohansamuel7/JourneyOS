@@ -1,6 +1,6 @@
 import { caseStatus } from "./case-list";
 import { dangerIn } from "./emergency";
-import { easternTime, inSentence, label, rent } from "./format";
+import { easternTime, inSentence, label, propertyName, rent } from "./format";
 import type { JourneyProjection } from "./journey-api";
 import { homeLine } from "./leads";
 import { actionName, customerWords, displayMessage, sourceName, teamActions } from "./presentation";
@@ -30,6 +30,7 @@ export const contextNodeKind = ({ kind, fields }: ContextNode): string =>
 
 export function contextNodeTitle(node: ContextNode): string {
   if (node.kind === "Journey") return `${contextLabel(String(node.fields.workflow ?? "Customer"))} case`;
+  if (node.kind === "Property") return propertyName(node.label);
   if (node.kind === "AuditEvent" && node.fields.to_state) return label(String(node.fields.to_state));
   const said = node.fields.message_excerpt;
   if (typeof said === "string") return displayMessage(said.length < excerptLimit ? said : `${said}…`, node.label);
@@ -147,6 +148,7 @@ const timeNames: Record<string, string> = { created_at: "Opened", received_at: "
 function factText(key: string, value: unknown): string {
   if (key.endsWith("_cents") && typeof value === "number") return rent(value);
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (key === "name") return propertyName(String(value));
   return typeof value === "string" && /^[A-Z_]+$/.test(value) ? label(value) : displayMessage(String(value));
 }
 /** What is saved about a record, and how it is connected to the one whose line it is on. Ids and versions mean nothing here, and a message is already the heading, so those stay under the technical details. */

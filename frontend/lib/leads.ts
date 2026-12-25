@@ -1,4 +1,4 @@
-import { bedrooms, label, rent } from "./format";
+import { bedrooms, label, propertyName, rent } from "./format";
 import type { Lead, LeasingBundle, LeasingContext, LeasingOffer, LeasingOverview, Prospect } from "./leasing-types";
 import { activityLine } from "./presentation";
 import { apartmentRecord, type ApartmentRecord } from "./records";
@@ -66,6 +66,9 @@ export const canOffer = (state: string, offers: LeasingOffer[]): boolean => stat
 export const homesIn = ({ nodes }: LeasingContext): Map<string, ApartmentRecord> =>
   new Map(nodes.flatMap(({ id, fields }) => apartmentRecord(fields) ? [[id, fields] as const] : []));
 
+/** The property a case belongs to. */
+export const propertyIn = ({ nodes }: Pick<LeasingContext, "nodes">): string => propertyName(nodes.find(({ kind }) => kind === "Property")?.label ?? "");
+
 /** The home the page is about. `offer` is the last offer, when that was for this home, or an older one that was declined. Without `fits` the home only comes closest. */
 export type ShownHome = { home: ApartmentRecord; offer?: LeasingOffer; fits: boolean };
 
@@ -99,9 +102,9 @@ export function budgetFit(budget: number, home: ApartmentRecord): string {
   return spare > 0 ? `Fits, with ${rent(spare)} to spare` : spare ? `${rent(-spare)} short for apartment ${home.unit_label}` : "Fits exactly";
 }
 
-/** What a customer needs besides the rent, in a few words each. */
-export const needs = ({ required_bedrooms: rooms, pets_required: pets }: Prospect): string[] =>
-  [rooms ? bedrooms(rooms) : "Studio", ...(pets ? ["Pet friendly"] : []), "Current property only"];
+/** What a customer needs besides the rent, in a few words each. No home in another property is ever offered. */
+export const needs = ({ required_bedrooms: rooms, pets_required: pets }: Prospect, property: string): string[] =>
+  [rooms ? bedrooms(rooms) : "Studio", ...(pets ? ["Pet friendly"] : []), `${property} only`];
 
 /**
  * Both ends of the budget slider, in dollars. The rent of the shown home stands in the middle, under its label, and every

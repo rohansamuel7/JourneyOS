@@ -11,7 +11,10 @@ test("the headline, the list, the lit windows and the menu agree, under today's 
   await expect(sky.getByRole("heading", { level: 1 })).toHaveText(`${counted(count)} things need you today.`);
   await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Today", exact: true })).toHaveAccessibleDescription(`${count} cases need you`);
   await expect(sky.getByText(easternDay(Date.now()), { exact: true })).toBeVisible();
-  for (const name of ["Property", "Reporting period"]) await expect(sky.getByRole("combobox", { name, exact: true })).toBeVisible();
+  // There is only one property, so its name is plain text and only the period can be chosen.
+  await expect(sky.getByText("Juniper Court", { exact: true })).toBeVisible();
+  await expect(sky.getByRole("combobox")).toHaveCount(1);
+  await expect(sky.getByRole("combobox", { name: "Reporting period", exact: true })).toBeVisible();
   await expect(sky.getByRole("button", { name: "Refresh data", exact: true })).toBeVisible();
   // Five real homes have numbers, and the other windows are only drawn. The one resident lives in 201.
   await expect(sky.locator(".window")).toHaveCount(12);

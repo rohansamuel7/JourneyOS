@@ -30,7 +30,7 @@ const Houses: Drawing = ({ share }) => <Art width={86}>{[0, 1, 2].map((index) =>
     <path d={`M${x} 40V19l10-9 10 9v21z`} fill="none" stroke={ink} strokeWidth="3.5" strokeLinejoin="round" /></g>;
 })}</Art>;
 
-/** The whole dial is one hour. */
+/** The whole dial is one hour, or one day for a longer time. */
 const Dial: Drawing = ({ share }) => <Art width={70}><g fill="none" strokeWidth="9" strokeLinecap="round"><path d="M7 39a28 28 0 0 1 56 0" stroke="var(--yellow-shade)" />
   {share > 0 && <path d="M7 39a28 28 0 0 1 56 0" stroke={ink} pathLength={1} strokeDasharray={`${share} 1`} />}</g></Art>;
 

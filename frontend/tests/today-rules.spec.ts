@@ -4,11 +4,11 @@ import type { JourneyDetailData } from "../lib/journey-api";
 import type { MaintenanceOrder, MaintenanceRequest, Triage } from "../lib/maintenance-types";
 import { workOrderRecord, type ApartmentRecord, type JourneyRecord, type Metric, type MetricsResponse, type Page, type WorkOrderRecord } from "../lib/records";
 import { progress, stepRequest, type LeadDetails, type RepairDetails } from "../lib/task-details";
-import { headline, issueTitle, savedNeeds, subline, tasks, windows, type Task, type TodayData } from "../lib/today";
+import { buildingsIn, headline, homeName, issueTitle, savedNeeds, sharedNames, shortNeeds, subline, tasks, windows, type Task, type TodayData } from "../lib/today";
 
 const now = Date.parse("2026-12-23T15:00:00Z"), before = "2026-12-23T14:00:00Z", after = "2026-12-23T15:10:00Z";
 const page = <T,>(items: T[]): Page<T> => ({ items, total: items.length, limit: 100, offset: 0, has_more: false });
-const home = (label: string, property = "juniper"): ApartmentRecord => ({ id: `home-${label}`, property_id: property, unit_label: label, monthly_rent_cents: 170000,
+const home = (label: string, property = "juniper"): ApartmentRecord => ({ id: `${property === "juniper" ? "home" : property}-${label}`, property_id: property, unit_label: label, monthly_rent_cents: 170000,
   bedrooms: 1, pets_allowed: true, availability: "AVAILABLE" });
 const triage = (severity: Triage["severity"], reason: string, ...matched_rule_ids: string[]): Triage => ({ severity, reason, matched_rule_ids, priority: "URGENT", category: "OTHER", location: "UNKNOWN", asset: "general",
   safety_guidance: "Leave the building.", confident: true, same_issue: false, separate_incident: false, policy_version: "test" });
@@ -85,10 +85,14 @@ test("issues and saved needs read as plain words, and leave out what nobody save
   const needs = (budget_cents: number | null, required_bedrooms?: number | null, pets_required?: boolean) => savedNeeds({ ...lead("any", "ACTIVE").subject, budget_cents, required_bedrooms, pets_required });
   expect([needs(175000, 1, true), needs(200000, 2, false), needs(null, 0, true), needs(null, null, undefined)]).toEqual(["Budget up to $1,750, 1 bedroom, pets",
     "Budget up to $2,000, 2 bedrooms", "studio, pets", ""]);
+  // A table has less room.
+  const short = (budget_cents: number | null, required_bedrooms?: number | null) => shortNeeds({ ...lead("any", "ACTIVE").subject, budget_cents, required_bedrooms });
+  expect([short(175000, 1), short(90000, 0), short(175000), short(null, 2), short(null)]).toEqual(["1 bedroom, up to $1,750", "Studio, up to $900", "Up to $1,750", "2 bedrooms", ""]);
 });
 
+const work = (apartmentId?: string) => ({ apartmentId }) as Task, numbers = (places: ReturnType<typeof windows>) => places.map(({ number }) => number ?? "");
+
 test("the building always has twelve windows, numbered from the ground up, and only homes with work are lit", () => {
-  const work = (apartmentId?: string) => ({ apartmentId }) as Task, numbers = (places: ReturnType<typeof windows>) => places.map(({ number }) => number ?? "");
   const five = windows(["201", "104", "101", "103", "102"].map((label) => home(label)), [work("home-201"), work("home-102"), work("home-102"), work(undefined), work("elsewhere")]);
   expect(numbers(five)).toEqual(["", "", "", "", "201", "", "", "", "101", "102", "103", "104"]);
   expect(five.filter((place) => place.tasks.length).map(({ label }) => label)).toEqual(["Apartment 201, 1 case needs you", "Apartment 102, 2 cases need you"]);
@@ -96,9 +100,33 @@ test("the building always has twelve windows, numbered from the ground up, and o
   const twenty = Array.from({ length: 20 }, (_, index) => home(`${1 + Math.floor(index / 4)}0${1 + index % 4}`));
   expect(numbers(windows(twenty, [work("home-502"), work("home-504")]))).toEqual(["301", "302", "502", "504", "201", "202", "203", "204", "101", "102", "103", "104"]);
   expect(numbers(windows([], []))).toEqual(Array(12).fill(""));
-  // Two properties can both have an apartment 201.
-  expect(windows([home("201", "oak")], [work("home-201")], [{ id: "juniper", name: "Juniper Court" }, { id: "oak", name: "Oak House" }])[8].label)
-    .toBe("Apartment 201, Oak House, 1 case needs you");
+  // Apartment 201 is on the second floor, also with room below it. Names that say nothing about a floor fill the building from the ground.
+  expect(numbers(windows(["101", "201", "302"].map((label) => home(label)), []))).toEqual(["302", "", "", "", "201", "", "", "", "101", "", "", ""]);
+  expect(numbers(windows(["101", "201", "Loft", "1204B"].map((label) => home(label)), []))).toEqual([...Array(8).fill(""), "101", "201", "1204B", "Loft"]);
+});
+
+test("two properties have a building each, with its own name and color, and equal numbers are never mixed up", () => {
+  const juniper = [home("101"), home("201")], oak = [home("201", "oak"), home("302", "oak")], waiting = [work("home-101"), work("oak-201")];
+  const shown = (homes: ApartmentRecord[], ...known: string[]) => ({ apartments: page(homes), properties: page(known.map((name) => ({ id: name.split(" ")[0].toLowerCase(), name }))) });
+  const read = (records: ReturnType<typeof shown>) => buildingsIn(records, waiting).map(({ name, color, places }) => [name, color, numbers(places), places.filter((place) => place.tasks.length).map(({ label }) => label)]);
+  const both = shown([...juniper, ...oak], "Juniper Court", "Oak House");
+  expect(read(both)).toEqual([["Juniper Court", "coral", ["", "", "201", "", "101", ""], ["Apartment 101, Juniper Court, 1 case needs you"]],
+    ["Oak House", "blue", ["302", "", "201", "", "", ""], ["Apartment 201, Oak House, 1 case needs you"]]]);
+  expect(both.apartments.items.map((item) => homeName(item, sharedNames(both)))).toEqual(["Apartment 101, Juniper Court", "Apartment 201, Juniper Court", "Apartment 201, Oak House", "Apartment 302, Oak House"]);
+  // Alone, a property has the large building and keeps its color, and its numbers need no name.
+  const one = shown(oak, "Juniper Court", "Oak House");
+  expect(read(one)).toEqual([[undefined, "blue", ["302", "", "", "", "201", "", "", "", "", "", "", ""], ["Apartment 201, 1 case needs you"]]]);
+  expect(homeName(oak[0], sharedNames(one))).toBe("Apartment 201");
+  // One building for three of them would have an apartment 201 twice, so it has no numbers.
+  expect(read(shown([...juniper, ...oak, home("201", "elm")], "Elm Yard", "Juniper Court", "Oak House"))).toEqual([[undefined, "coral", Array(12).fill(""), []]]);
+});
+
+test("with two properties every row also names its own", () => {
+  const cases = records([["heater", "MAINTENANCE", "ESCALATED"], ["declined", "LEASING", "AT_RISK"]], { workOrders: page([order("heater", "HVAC", "BEDROOM")]),
+    leasing: new Map([["declined", lead("declined", "AT_RISK")]]), properties: page([{ id: "juniper", name: "Juniper Court" }, { id: "oak", name: "Oak House" }]) });
+  const rows = (homes: ApartmentRecord[]) => tasks({ ...cases, apartments: page(homes) }, now).map(({ meta }) => meta);
+  expect(rows([home("201"), home("201", "oak")])).toEqual(["Demo resident, apartment 201, Juniper Court", "Budget up to $1,750, 1 bedroom, pets, Juniper Court"]);
+  expect(rows([home("201")])).toEqual(["Demo resident, apartment 201", "Budget up to $1,750, 1 bedroom, pets"]);
 });
 
 test("a time is in minutes under an hour, from the saved seconds and not from the rounded hours", () => {
@@ -118,6 +146,10 @@ test("the four figures use the saved counts, and say so when there is nothing to
   expect(quiet.map(({ value, none, share }) => [value, !!none, share])).toEqual([["Not available", true, undefined], ["No cases", true, 0], ["No cases", true, 0], ["0", false, 0]]);
   expect(read(metric(1), metric(0, 0, 12), metric(0, 0, 1), metric(1), 24).slice(1, 3).map(({ value, back }) => [value, back])).toEqual([
     ["0 of 12", "None of 12 leasing cases came back in the last 24 hours."], ["0 min", "Average across one resolved case. The dial is one full hour."]]);
+  // A dial of one hour would be full for every longer time, so from there on it is a whole day.
+  const dial = (hours: number) => { const { value, share, back } = read(metric(1), metric(0, 0, 1), metric(hours, hours * 3600, 1), metric(0), 168)[2]; return [value, Number(share!.toFixed(2)), back.split(". ")[1]]; };
+  expect([0.75, 1, 18, 60].map(dial)).toEqual([["45 min", 0.75, "The dial is one full hour."], ["1 hr", 0.04, "The dial is one full day."],
+    ["18 hr", 0.75, "The dial is one full day."], ["60 hr", 1, "The dial is one full day."]]);
 });
 
 const unit = () => "Apartment 102";

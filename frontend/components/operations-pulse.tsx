@@ -9,8 +9,8 @@ import { loadActivity, type RunSummary } from "@/lib/activity-api";
 import { caseMix } from "@/lib/attention";
 import { label } from "@/lib/format";
 import { mostRecords } from "@/lib/maintenance-api";
-import type { DashboardData } from "@/lib/records";
 import type { TodayData } from "@/lib/today";
+import type { Loaded } from "@/lib/today-api";
 import "./dashboard.css";
 
 const parts = [["attention", "Needs attention"], ["underWay", "Under way"], ["finished", "Finished"]] as const;
@@ -29,27 +29,26 @@ export function CasesByType({ data: { cases, workOrders }, shown, onShow }: { da
   </section>;
 }
 
-/** Loads again whenever the dashboard has. `data` is here only for that. */
-export function RecentDecisions({ data, property }: { data: DashboardData; property: string }) {
+/** The newest AI actions for the property on the page. They are read again whenever its records are. */
+export function RecentDecisions({ loaded }: { loaded: Loaded }) {
   const [state, setState] = useState<{ items: RunSummary[]; error?: string }>();
   useEffect(() => {
     const controller = new AbortController();
-    loadActivity(controller.signal, "", 0).then((runs) => {
+    loadActivity(controller.signal, "", 0, 25, loaded.filters.property).then((runs) => {
       if (!controller.signal.aborted) setState({ items: runs.items });
     }).catch(() => {
       if (!controller.signal.aborted) setState({ items: [], error: "Recent executions could not be loaded." });
     });
     return () => controller.abort();
-  }, [data]);
+  }, [loaded]);
   return <section aria-label="Recent AI actions">
     <div className="recent-head"><h3>Recent AI actions</h3><Link className="text-link" href="/activity">View activity</Link></div>
-    {property ? <p className="recent-empty">AI activity covers all properties. Open AI activity to review actions.</p>
-      : !state ? <p className="recent-empty" aria-live="polite">Loading AI actions…</p>
-        : state.error ? <p className="recent-empty" role="alert">{state.error}</p>
-          : !state.items.length ? <p className="recent-empty">No AI actions yet.</p>
-            : <ul className="rows">{state.items.slice(0, 4).map((run) => <li key={run.id}>
-              <Link className="row" href={`/activity?run=${run.id}`}><TypeIcon workflow={run.workflow} />
-                <div><strong>{label(run.outcome || run.status)}</strong><p>{label(run.workflow)}, {label(run.status).toLowerCase()}</p></div>
-                <When at={run.started_at} /></Link></li>)}</ul>}
+    {!state ? <p className="recent-empty" aria-live="polite">Loading AI actions…</p>
+      : state.error ? <p className="recent-empty" role="alert">{state.error}</p>
+        : !state.items.length ? <p className="recent-empty">No AI actions yet.</p>
+          : <ul className="rows">{state.items.slice(0, 4).map((run) => <li key={run.id}>
+            <Link className="row" href={`/activity?run=${run.id}`}><TypeIcon workflow={run.workflow} />
+              <div><strong>{label(run.outcome || run.status)}</strong><p>{label(run.workflow)}, {label(run.status).toLowerCase()}</p></div>
+              <When at={run.started_at} /></Link></li>)}</ul>}
   </section>;
 }
