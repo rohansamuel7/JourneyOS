@@ -1,0 +1,205 @@
+/* Today: the sky, the four figures with the line about them, and what needs someone beside the case that was chosen. The sizes are those of the approved design. */
+@layer components {
+  /* The sky. Its height comes from the drawing, and the words stand on the bottom. */
+  .sky { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; padding: 32px 40px 0; border-radius: var(--radius-block); background: var(--hero); color: var(--hero-text); overflow: hidden; }
+  .sky, .sky * { transition: background-color 400ms; }
+  .sky-words { position: relative; z-index: 1; flex: 1 1 340px; min-width: 0; padding-bottom: 36px; }
+  .sky h1 { max-width: 500px; font-size: clamp(2.375rem, 4.4vw, 3.25rem); line-height: 1.02; }
+  .sky-line { max-width: 420px; margin-top: 16px; font-size: 1.0625rem; line-height: 1.45; }
+
+  /* The date, and the controls beside it. They are 44px high to press and look smaller, and a line stays as high as the date alone. The filters may reach into the space before the drawing.
+     Their shapes hang 7px below that line and the letters of the headline start a little under its edge, so these 24px look like 20. */
+  .sky-top { --field: var(--control); display: flex; flex-wrap: wrap; align-items: center; gap: 26px 6px; margin: 0 -32px 24px 0; font-size: 0.9375rem; font-weight: 600; line-height: normal; }
+  .sky-top > p { margin-right: 8px; }
+  .sky-top > :not(p) { margin-block: -13px; }
+  .sky-filters { display: flex; gap: 6px; min-width: 0; }
+  /* A long property name gives way, and the period stays whole. */
+  .sky-filters > :last-child { flex: none; }
+  .sky-top :is(button, .select) { position: relative; isolation: isolate; }
+  .sky-top :is(button, .select)::before { content: ""; position: absolute; z-index: -1; inset: 6px 0; border-radius: 16px; background: color-mix(in srgb, currentColor 10%, transparent); transition: background-color 160ms ease-out; }
+  .sky-top :is(button, .select):hover::before { background: color-mix(in srgb, currentColor 18%, transparent); }
+  .sky-top select { field-sizing: content; padding: 2px 30px 0 12px; border: 0; border-radius: 16px; background: none; font-size: 0.875rem; font-weight: 600; }
+  .sky-top .select > svg { right: 10px; color: inherit; }
+
+  /* The building. Twelve windows, of which the ones with work are lit. */
+  .sky-scene { position: relative; flex: 0 1 372px; height: 268px; margin-left: auto; }
+  .sky-scene > * { position: absolute; }
+  .sky-orb { right: 0; top: 0; width: 64px; height: 64px; border-radius: 50%; background: var(--orb); }
+  .sky-ground { left: -60px; right: -80px; bottom: -70px; height: 120px; border-radius: 50%; background: var(--grass); }
+  .sky-tree { right: 0; bottom: 14px; width: 70px; height: 104px; }
+  .building { left: 44px; bottom: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 50px; gap: 8px; width: 252px; height: 228px; padding: 16px 16px 0; border-radius: 14px 14px 0 0; background: var(--coral-strong); }
+  .building-door { position: absolute; left: 108px; bottom: 0; width: 36px; height: 34px; border-radius: 18px 18px 0 0; background: var(--block-text); }
+  .window { position: relative; display: grid; place-items: center; min-width: 0; border-radius: 8px; background: var(--coral-shade); color: var(--block-surface); font-size: 0.875rem; font-weight: 700; line-height: normal; text-align: center; }
+  /* The grid keeps a number whole and in the middle, also when it is too long, and a name with a space still takes two rows. Larger letters grow only as far as a window has room. */
+  .window > span { display: grid; justify-content: center; max-width: calc(100% + 4px); margin-inline: -2px; font-size: min(1em, 22px); overflow: hidden; }
+  button.window { border: 3px solid var(--block-text); background: var(--yellow); color: var(--block-text); transition: scale 160ms ease-out; }
+
+  /* On a screen more than 1600 pixels wide the sky is a sixth smaller all round, so more of the list below it shows. The words stay large enough to read, and a lit window is still 44px to press.
+     The second half is for a screen that Windows enlarges. One with 1920 pixels at 125% tells the page that it has 1536. */
+  @media (width > 1600px), (width > 1280px) and (min-resolution: 1.25dppx) {
+    .sky { padding-top: 27px; }
+    .sky-words { padding-bottom: 30px; }
+    .sky h1 { max-width: 424px; font-size: var(--text-page); }
+    .sky-line { max-width: 400px; margin-top: 13px; font-size: 1rem; }
+    .sky-scene { zoom: calc(5 / 6); }
+    .window { font-size: 1rem; }
+    button.window:focus-visible { outline-width: calc(3px * 6 / 5); }
+    button.window::after { content: ""; position: absolute; inset: -5px; }
+  }
+
+  /* The figures. A card that is turned over keeps its size, so nothing moves around it. */
+  .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .figures > :nth-child(1) { background: var(--sky); }
+  .figures > :nth-child(2) { background: var(--mint); }
+  .figures > :nth-child(3) { background: var(--yellow); }
+  .figures > :nth-child(4) { background: var(--pink); }
+  .metric-card, .metric-blank { position: relative; display: grid; min-height: 124px; padding: 16px 18px; border-radius: 22px; color: var(--block-text); line-height: normal; text-align: left; }
+  .metric-card { transition: 180ms ease-out; transition-property: translate, rotate; }
+  .metric-face { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+  .metric-name { font-size: 0.9375rem; font-weight: 600; }
+  .metric-value { font-family: var(--font-heading); font-size: 2.625rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+  /* Longer than the design has room for beside a drawing. All four still stand on one line. */
+  .metric-long { font-size: 1.75rem; }
+  .metric-none { font-size: 1.5rem; letter-spacing: -0.015em; }
+  .figure-art { position: absolute; right: 18px; bottom: 18px; }
+  .metric-back { display: grid; align-items: center; margin-block: -8px; font-size: 1rem; font-weight: 600; line-height: 1.35; }
+
+  /* One slim line about the figures, straight on the page. It stands closer to what is around it than a panel would. The rules open below it, each under its card. */
+  .figure-notes { display: grid; grid-template-columns: minmax(0, 1fr); margin-block: -8px; }
+  .figure-notes > :is(:first-child, details) { grid-area: 1 / 1; }
+  .figure-notes > p { z-index: 1; place-self: start; color: var(--muted-text); }
+  .figure-notes time { white-space: nowrap; }
+  /* Room for the control at the end of the line. With larger letters the words wrap before they reach it. */
+  .figure-notes > :first-child { margin-right: 13rem; }
+  .figure-notes .text-link { color: var(--foreground); }
+  /* What can be pressed is 44px high. It reaches over the cards above it and the rules below it, and stays on top of both. Its ring goes closely around the words, so it touches neither. */
+  .figure-notes summary { position: relative; width: fit-content; margin: -10px -12px -10px auto; padding: 10px 12px; outline-offset: -10px; }
+  .figure-notes .fact-grid { gap: 16px; padding-block: 16px 8px; }
+
+  /* What needs someone, and beside it the chosen case. */
+  .today { display: flex; flex-wrap: wrap; align-items: stretch; gap: 20px; min-height: 488px; }
+  .task-list, .task-panel { min-width: 0; border-radius: var(--radius); background: var(--surface); }
+  .task-list { flex: 3 1 420px; padding: 16px; }
+  .task-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px 10px 14px; }
+  .task-head h2 { letter-spacing: 0; line-height: normal; }
+  .task-head .segments { display: flex; width: auto; }
+  .task-head .segments button { min-width: var(--control); font-size: 0.875rem; }
+  .task { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px; border-radius: 16px; line-height: normal; text-align: left; }
+  .task:hover { background: var(--background); }
+  .task[aria-pressed="true"] { background: var(--accent-soft); }
+  .task-icon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--coral-strong); color: var(--block-text); }
+  .task-icon[data-kind="LEASING"] { background: var(--blue); }
+  .task-icon > svg { width: 22px; height: 22px; }
+  .task-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  .task-words > span { color: var(--muted-text); font-size: 0.875rem; }
+  .task-chip { flex: none; padding: 6px 12px; border-radius: 14px; background: var(--danger-surface); color: var(--danger-text); font-size: 0.8125rem; font-weight: 700; }
+  /* The same two colors the other way round. It stands out from the urgent ones, and the word says it as well. */
+  .task-chip[data-urgency="EMERGENCY"] { background: var(--danger-text); color: var(--danger-surface); }
+  .task-note { display: flex; gap: 8px; padding: 0 14px 10px; color: var(--muted-text); font-size: 0.875rem; }
+  .task-note > svg { flex: none; color: var(--warning-text); }
+  ul + .task-note, .task-more + .task-note { padding: 10px 14px 0; }
+  .task-more { min-height: var(--control); padding: 0 14px; border-radius: 16px; color: var(--muted-text); font-size: 0.875rem; font-weight: 600; }
+  .task-more:hover { background: var(--background); }
+  .task-empty { padding: 56px 24px; line-height: normal; text-align: center; }
+  .task-empty strong { font-family: var(--font-heading); font-size: 1.625rem; }
+  .task-empty p { margin-top: 8px; color: var(--muted-text); }
+
+  .task-panel { display: flex; flex: 2 1 340px; flex-direction: column; overflow: hidden; }
+  /* Beside a list much longer than itself the panel stays in view instead of growing with it. */
+  @container page (min-width: 820px) {
+    .task-list:has(li:nth-child(9)) + .task-panel { position: sticky; top: 20px; align-self: flex-start; min-height: 488px; max-height: calc(100dvh - 40px); overflow-y: auto; }
+  }
+  .task-safety { display: flex; gap: 12px; padding: 16px 28px; background: var(--danger-surface); font-size: 0.9375rem; line-height: 1.4; }
+  .task-safety > svg { flex: none; color: var(--danger-text); }
+  .task-safety strong { display: block; color: var(--danger-text); }
+  .task-top { padding: 24px 28px; background: var(--coral); color: var(--block-text); line-height: normal; }
+  .task-top[data-kind="LEASING"] { background: var(--blue); }
+  .task-top > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; font-size: 0.875rem; font-weight: 700; }
+  .task-top a { display: inline-flex; align-items: center; min-height: var(--control); margin-block: -13.5px; border-radius: 6px; font-weight: 600; text-decoration: underline 1px; text-underline-offset: 3px; }
+  .task-top a:hover { text-decoration-thickness: 2px; }
+  .task-top h2 { margin-top: 6px; font-size: 1.75rem; letter-spacing: -0.015em; line-height: 1.1; }
+  .task-top p { margin-top: 8px; font-size: 0.9375rem; }
+  .task-body { display: flex; flex: 1; flex-direction: column; gap: 18px; padding: 22px 28px 26px; }
+  /* Nothing is said while a case opens at once. The words come only when it takes longer. */
+  .task-loading { color: var(--muted-text); animation: wait 400ms; }
+  .task-body blockquote { align-self: flex-start; padding: 12px 16px; border-radius: 18px 18px 18px 4px; background: var(--background); }
+  .task-body blockquote > p { display: -webkit-box; line-height: 1.4; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
+  .task-steps { display: grid; gap: 12px; margin: 0; padding: 0; font-size: 0.9375rem; line-height: normal; list-style: none; }
+  .task-steps > li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: center; }
+  .task-steps svg { width: 20px; height: 20px; }
+  .task-next { font-weight: 700; }
+  .task-form { display: grid; gap: 12px; margin-top: auto; font-size: 0.9375rem; }
+  .task-form :is(legend, .field > label) { font-weight: 600; }
+  .task-form textarea { font-size: 1rem; line-height: 1.4; }
+  .task-form fieldset { display: flex; flex-wrap: wrap; gap: 0 24px; max-height: 208px; overflow-y: auto; }
+  .task-hint { color: var(--muted-text); font-size: 0.875rem; line-height: 1.4; }
+  .task-missing { color: var(--danger-text); font-weight: 600; }
+  .task-go { width: 100%; font-size: 0.9375rem; line-height: normal; }
+  .task-body > .task-go { margin-top: auto; }
+  .task-go[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+  .task-none { display: grid; flex: 1; place-content: center; min-height: 320px; padding: 32px; background: var(--mint); color: var(--block-text); line-height: normal; text-align: center; }
+  .task-none strong { font-family: var(--font-heading); font-size: 2rem; }
+  .task-none span { margin-top: 8px; }
+
+  /* On a color the blue ring alone is hard to see, so here it runs between a white and a black one. */
+  :is(.sky, .task-top) :focus-visible { box-shadow: 0 0 0 2px var(--block-surface), 0 0 0 7px var(--block-text); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .metric-card:hover { translate: 0 -6px; rotate: -1deg; }
+    button.window:hover { scale: 1.1; }
+    .task:hover { translate: 3px; }
+  }
+  /* The smallest window that holds four cards in a row. "40 min" would touch the dial there. */
+  @container page (max-width: 1070px) { .figure-art { scale: 0.8; transform-origin: 100% 100%; } }
+  /* Too narrow for four figures with their drawings beside them, and for the date and its controls on one line. */
+  @container page (max-width: 1020px) {
+    .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .figure-art { scale: none; }
+  }
+  /* The same width, counted in letters. With larger ones the line about the cards needs a second row sooner. Its control then follows the last word like another one, which keeps it as slim as it can be. */
+  @container page (max-width: 63.75rem) {
+    .figure-notes { display: block; }
+    .figure-notes > :is(:first-child, details) { display: inline; margin: 0; }
+    .figure-notes > :first-child { margin-right: 10px; }
+    .figure-notes > p:last-child { margin-top: 10px; }
+    .figure-notes summary { display: inline-block; margin-left: -12px; }
+    .figure-notes summary::before { display: inline-block; margin: 0 13px 2px 3px; }
+    .figure-notes .fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  /* A date stays on one row, unless the letters are so large that the row is too short for it. */
+  @container page (max-width: 16rem) { .figure-notes time { white-space: normal; } }
+  @container page (max-width: 560px) { .figure-notes .fact-grid { grid-template-columns: minmax(0, 1fr); } }
+  /* The words give way first, so the building stays beside them down to the width of a small tablet. The headline takes its
+     smallest size there. It and the controls reach into the space before the building, which keeps them whole. */
+  @container page (max-width: 864px) { .sky-words { flex-basis: 226px; } }
+  @container page (min-width: 700px) and (max-width: 900px) {
+    .sky :is(h1, .sky-top, .sky-line) { margin-right: -48px; }
+    .sky h1 { font-size: 2.375rem; }
+  }
+  /* On a phone the building is wider than the space for the drawing, so the tree stands on its other side and no window is covered. */
+  @container page (max-width: 476px) { .sky-tree { right: auto; left: -32px; } }
+  @media (max-width: 700px) {
+    .figures { gap: 10px; }
+    .figure-art { display: none; }
+    .metric-value { font-size: 2.25rem; }
+  }
+  /* The small phones. The words get a little more room, and the tree and the building move so that neither touches the edge. */
+  @container page (max-width: 380px) {
+    .sky-words { margin-inline: -12px; }
+    .sky-top { margin-right: -20px; }
+    .sky-tree { width: 52px; height: 77px; }
+    .building { left: 28px; }
+  }
+  @container page (max-width: 350px) {
+    .sky h1 { font-size: 2rem; }
+    .sky-tree { display: none; }
+    .building { left: -18px; }
+    .metric-value { font-size: 1.875rem; }
+    .metric-long, .metric-none { font-size: 1.375rem; }
+    .task-head .segments button { padding-inline: 12px; }
+    /* Beside a label "Electrical" would break in two, so the label goes under the words. */
+    .task { flex-wrap: wrap; row-gap: 8px; }
+    .task-words { flex-basis: calc(100% - 58px); }
+    .task-chip { margin-left: 58px; }
+  }
+}

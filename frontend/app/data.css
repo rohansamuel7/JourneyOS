@@ -1,0 +1,197 @@
+/* How records are shown. Columns share grid tracks, so words line up however long they are. */
+@layer components {
+  /* The border is there for Windows high contrast, which draws it. Clipping keeps table fills inside the round corners. */
+  .panel { min-width: 0; border: 1px solid transparent; border-radius: var(--radius); background: var(--surface) padding-box; overflow: clip; }
+  .panel-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 72px; padding: 12px var(--pad); border-bottom: 1px solid var(--border); }
+  .panel-header > p { color: var(--muted-text); }
+  .panel-header > .toolbar { flex: 1 1 auto; justify-content: flex-end; }
+  /* Where the toolbar is the whole header, its first control fills the line, so both ends stand on the panel's edges. */
+  .panel-header > .toolbar:only-child { justify-content: flex-start; }
+  .panel-header > .toolbar:only-child > :first-child { flex-grow: 1; max-width: none; }
+  .panel-body { container-type: inline-size; display: grid; gap: 16px; padding: var(--pad); }
+  .panel-body > * { min-width: 0; }
+  /* A part of a record. A line above it keeps long details easy to scan. */
+  .part { padding-top: 20px; border-top: 1px solid var(--border); }
+  .part:not(details) { display: grid; gap: 12px; }
+  details.part { padding-top: 8px; }
+  .empty-row { padding: 24px var(--pad); color: var(--muted-text); }
+  .empty-row:empty { padding: 0; }
+  .count { margin-left: 2px; color: var(--muted-text); }
+  .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); }
+  .columns > * { container-type: inline-size; }
+  .stack { display: grid; gap: var(--gap); }
+
+  /* A solid block, like those on Today, with cards on it. The cards follow the theme and the block does not, so what stands straight on a block is dark in both. */
+  .color-block { container-type: inline-size; display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 22px 24px 24px; border-radius: var(--radius-block); color: var(--block-text); }
+  .color-block[data-color="sky"] { background: var(--sky); }
+  .color-block[data-color="yellow"] { background: var(--yellow); }
+  .color-block[data-color="mint"] { background: var(--mint); }
+  .color-block[data-color="pink"] { background: var(--pink); }
+  .color-block[data-color="blue"] { background: var(--blue); }
+  .color-block > :is(button, .pager) { align-self: flex-start; }
+  .color-block > h2:has(> .count) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .color-block > h2 > .count { display: grid; flex: none; place-items: center; min-width: 32px; height: 32px; margin: 0; padding: 0 8px; border-radius: 16px; background: var(--block-text); color: var(--block-surface); font-family: var(--font-body); font-size: 0.9375rem; letter-spacing: 0; line-height: 1; }
+  .color-block .fact-grid:not(.block-card *) dt { color: inherit; }
+  .color-block .fact-grid:not(.block-card *) dd { font-weight: 600; }
+  .color-block > .toolbar > .search { max-width: none; }
+  .color-block > details > summary::before { border-color: currentColor; }
+  .color-block > textarea { border-color: var(--block-text); color: var(--foreground); }
+  /* A button straight on a color is black or white in both themes. */
+  :is(.color-block, .color-block > .card-head, .lead-panel, .lead-panel > .lead-actions, .lead-panel > .lead-question > .lead-actions) > button { --primary: var(--block-text); --primary-foreground: var(--block-surface); --surface: var(--block-surface); --foreground: var(--block-text); --background: var(--block-surface); --border: transparent; }
+  /* On a color the blue ring alone is hard to see, so there it runs between a white and a black one. */
+  :is(.color-block > *, .color-block > :is(details, .toolbar, .card-head) > *, .leasing-journey, .budget-fit *, .lead-panel *):is(:focus-visible, .search:has(:focus-visible)):not([tabindex="-1"]) { box-shadow: 0 0 0 2px var(--block-surface), 0 0 0 7px var(--block-text); }
+  .block-cards { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .block-card { container-type: inline-size; display: grid; gap: 10px; min-width: 0; padding: 14px 16px; border-radius: 18px; background: var(--surface); color: var(--foreground); overflow-wrap: anywhere; }
+  .block-card > button { justify-self: start; }
+  .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+  .card-head > h3 { font-size: 1.125rem; }
+
+  /* A list of records: an icon, what it is, and one fact at the end. The end column starts at one place for every row. */
+  .rows { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; margin: 0; padding: 0; list-style: none; }
+  .rows > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 14px; align-items: center; padding: 14px; border-radius: 16px; }
+  .row:hover { background: var(--background); }
+  /* A panel cuts its content to round corners. The last thing people can press in one is round too, or its focus ring loses two corners. */
+  .row > div { min-width: 0; }
+  .row :is(strong, p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row strong { display: block; }
+  .row :is(p, time) { color: var(--muted-text); }
+  .row > :last-child { justify-self: start; white-space: nowrap; }
+  /* In a narrow column the words get the full width, and the label or the time goes under them. A long message ends after three lines, because the row leads to all of it. */
+  @container (max-width: 530px) {
+    .rows { grid-template-columns: max-content minmax(0, 1fr); }
+    .row { row-gap: 6px; align-items: start; }
+    .row > :last-child { grid-column: 2; white-space: normal; }
+    .row strong { white-space: normal; }
+    .row p { display: -webkit-box; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  }
+
+  .type-icon { display: grid; flex-shrink: 0; place-items: center; width: 28px; height: 28px; margin-block: -2px; border-radius: 11px; background: var(--muted); color: var(--muted-text); }
+  .type-icon > svg { width: 18px; height: 18px; stroke-width: 2.4; }
+  .type-icon[data-workflow="LEASING"] { background: var(--chart-1); color: var(--block-text); }
+  .type-icon[data-workflow="MAINTENANCE"] { background: var(--chart-2); color: var(--block-text); }
+  .row .type-icon { width: 44px; height: 44px; margin: 0; border-radius: 14px; }
+  .row .type-icon > svg { width: 22px; height: 22px; }
+  /* Inline, not flex: a flex box would sit on its icon, and its words would miss the baseline of the row. */
+  .case-type { white-space: nowrap; }
+  .case-type > .type-icon { display: inline-grid; margin-right: 10px; vertical-align: middle; }
+
+  .state-label { display: inline-block; height: 28px; margin-block: -2px; padding: 0 12px 0 8px; border-radius: 14px; background: var(--muted); color: var(--foreground); font-size: 0.875rem; font-weight: 700; line-height: 28px; white-space: nowrap; }
+  .state-label > svg { display: inline-block; margin-right: 6px; vertical-align: -3px; }
+  .state-label[data-tone="info"] { background: var(--info-surface); color: var(--info-text); }
+  .state-label[data-tone="success"] { background: var(--success-surface); color: var(--success-text); }
+  .state-label[data-tone="warning"] { background: var(--warning-surface); color: var(--warning-text); }
+  .state-label[data-tone="danger"] { background: var(--danger-surface); color: var(--danger-text); }
+
+  /* The first and last columns line up with the words in the panel around the table. */
+  .panel { --edge: var(--pad); }
+  :is(.panel-header, .panel-body) { --edge: 0px; }
+  .table-scroll { container-type: inline-size; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 0 var(--pad) 0 0; text-align: left; white-space: nowrap; }
+  /* On a laptop the columns move closer together before any of them has to go. */
+  @container (max-width: 1120px) { th, td { padding-right: 16px; } }
+  :is(th, td):first-child { padding-left: var(--edge); }
+  :is(th, td):last-child { padding-right: var(--edge); }
+  th { height: 44px; border-block: 1px solid var(--border); background: var(--surface-muted); color: var(--muted-text); font-weight: 600; }
+  .panel-header + .table-scroll th, .panel-header + * > .table-scroll:first-child th { border-top: 0; }
+  /* One baseline for the row, so words line up whether a cell holds text, a link or a label. */
+  td { padding-block: 16px; vertical-align: baseline; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: var(--surface-muted); }
+  tr.selected-run { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--ring); }
+  /* The one column that may be long. 184px holds the longest issue name, so a table gives up a column before it cuts one. The quarter lets every column spread out on a wide screen. */
+  td.wide { width: 25%; min-width: 184px; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .table-scroll:last-child tbody tr:last-child td { border-bottom: 0; }
+  /* DataTable picks the layout. A spare column repeats what the record's own details say, so it is the first to go. */
+  [data-layout="fewer"] .spare { display: none; }
+  /* Without room for columns, each record is a short list: its name, then each value beside its column's name. */
+  [data-layout="list"] thead { display: none; }
+  [data-layout="list"] :is(table, tbody, tr) { display: block; }
+  [data-layout="list"] tbody > tr { padding: 10px var(--edge); border-bottom: 1px solid var(--border); }
+  .table-scroll[data-layout="list"]:last-child tbody > tr:last-child { border-bottom: 0; }
+  [data-layout="list"] td { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: baseline; justify-items: start; width: auto; min-width: 0; max-width: none; padding: 5px 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  [data-layout="list"] td::before { content: attr(data-name); color: var(--muted-text); }
+  [data-layout="list"] td:first-child { display: block; font-weight: 600; }
+  [data-layout="list"] td:first-child::before { content: none; }
+  /* On the narrowest screens, or far zoomed in, each value goes under its column's name. */
+  @container (max-width: 300px) { [data-layout="list"] td { grid-template-columns: minmax(0, 1fr); } }
+  /* Two of them fit side by side once each half can hold the longest status. */
+  @container (min-width: 660px) {
+    [data-layout="list"] tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+    [data-layout="list"] td:first-child { grid-column: 1 / -1; }
+  }
+
+  /* Lighter than a table elsewhere: space instead of lines, and a chosen row or the one under the mouse has round ends, like a case that needs you. The cells of a row cannot share round ends, so the fill is one shape behind them all. It belongs to the first cell, because in the row itself it would count as a cell. */
+  .light-table :is(th, td), .light-table [data-layout="list"] tbody > tr { border: 0; }
+  .light-table th { background: none; }
+  .light-table .table-scroll:not([data-layout="list"]) td { padding-block: 20px; }
+  .light-table .empty-row { padding-inline: var(--edge); }
+  .light-table tbody > tr { position: relative; z-index: 0; background: none; box-shadow: none; }
+  .light-table td:first-child::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 16px; }
+  .light-table tr:hover > td:first-child::before { background: var(--background); }
+  .light-table .selected-run > td:first-child::before { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--ring); }
+  /* There the chosen row has a frame instead, and the shape would cover it. */
+  @media (forced-colors: active) { .light-table td:first-child::before { display: none; } }
+  @container (min-width: 301px) { .light-table [data-layout="list"] td { grid-template-columns: 100px minmax(0, 1fr); } }
+
+  .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; padding: 8px var(--edge, 0); }
+  .pager > p { margin-right: auto; color: var(--muted-text); }
+  .toolbar > .pager { min-height: 0; padding-block: 0; }
+
+  /* Names in one column and values in the next. The names have a least width, so the values in two panels start at one place. */
+  .facts { display: grid; grid-template-columns: minmax(88px, max-content) minmax(0, 1fr); margin: 0; }
+  .facts > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 24px; padding: 10px 0; }
+  .facts > div + div { border-top: 1px solid var(--border); }
+  .facts > div:first-child { padding-top: 0; }
+  .facts > div:last-child { padding-bottom: 0; }
+  :is(.facts, .fact-grid) dt { color: var(--muted-text); }
+  :is(.facts, .fact-grid) dd { margin: 0; overflow-wrap: anywhere; }
+  /* Four columns, or two in a narrow panel, so no fact is left alone on a line. Facts in threes get three columns, or one. */
+  .fact-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px; margin: 0; }
+  .fact-grid[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @container (max-width: 640px) { .fact-grid:not([data-columns]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 560px) { .fact-grid[data-columns="3"] { grid-template-columns: repeat(3, auto); } }
+  @container (max-width: 480px) { .fact-grid[data-columns="3"] { grid-template-columns: minmax(0, 1fr); } }
+  .fact-grid > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 2px; }
+
+  /* A dated history: when, what, and the detail. Without room for three columns the detail goes under what. */
+  .log { display: grid; grid-template-columns: max-content minmax(0, 220px) minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+  .log > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 24px; padding: 10px 0; }
+  .log > li + li { border-top: 1px solid var(--border); }
+  .log time { color: var(--muted-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .log strong { font-weight: 600; }
+  .log > li > div { display: grid; grid-column: 2 / -1; grid-template-columns: subgrid; min-width: 0; }
+  .log strong { overflow-wrap: anywhere; }
+  .log strong:only-child { grid-column: 1 / -1; }
+  @container (max-width: 640px) {
+    .log { grid-template-columns: max-content minmax(0, 1fr); }
+    .log > li > div { grid-column: 2; grid-template-columns: minmax(0, 1fr); }
+  }
+  @container (max-width: 400px) { .log { grid-template-columns: minmax(0, 1fr); } .log > li > div { grid-column: 1; } }
+  .log-text { color: var(--muted-text); overflow-wrap: anywhere; }
+  /* A control is taller than its words. This puts the words on the line of the entry. */
+  .log-text summary { margin-top: -10px; }
+  .log-text details:not([open]) > summary { margin-bottom: -10px; }
+
+  /* Checks and their results. The results start in one column, and a long name wraps before it pushes them off the page. */
+  .checks { display: grid; grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr); margin: 0; padding: 0; list-style: none; }
+  .checks > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 24px; align-items: baseline; padding: 12px 0 4px; border-top: 1px solid var(--border); }
+  .checks strong { font-weight: 600; overflow-wrap: anywhere; }
+  .checks > li > :nth-child(2) { justify-self: start; }
+  /* The saved evidence is long, so it takes the width it is given and has no say in the columns. */
+  .checks details { grid-column: 1 / -1; contain: inline-size; }
+
+  /* One share out of a whole, beside the words that say it. */
+  .meter { display: inline-block; width: 72px; height: 6px; margin-left: 12px; border-radius: 3px; background: var(--muted); overflow: hidden; vertical-align: 2px; }
+  .meter > span { display: block; height: 100%; border-radius: 3px; background: var(--border-strong); }
+  /* In a table the bar comes first. After the words, each one would start in a different place. */
+  td .meter { margin: 0 12px 0 0; }
+
+  @media (max-width: 1100px) {
+    .columns { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* On a phone each tile is one line: name and detail on the left, figure on the right. */
+  @media (max-width: 600px) {
+    .panel-header > .toolbar { flex-basis: 100%; }
+  }
+}

@@ -1,0 +1,66 @@
+/* AI performance: what the AI finished, what still needs someone, and the quality checks. The sizes of these are those of the approved design. */
+@layer components {
+  .page-header:has(+ .performance) { padding-inline: 12px; }
+  .performance { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+
+  .numbers { display: flex; flex-wrap: wrap; gap: var(--gap); }
+  /* The words and buttons here are black or white in both themes, because the blocks are the same in both. */
+  .number-block { --primary: var(--block-text); --primary-foreground: var(--block-surface); --surface: var(--block-surface); --foreground: var(--block-text); --background: var(--block-surface); --border: transparent; display: flex; min-width: 0; padding: 32px 36px; border-radius: var(--radius-block); color: var(--block-text); font-size: 1.0625rem; line-height: 1.45; }
+  .number-block[data-color="yellow"] { flex: 3 1 420px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; background: var(--yellow); }
+  .number-block[data-color="pink"] { flex: 2 1 300px; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 18px; background: var(--pink); }
+  .number-words { flex: 1 1 230px; min-width: 0; }
+  .number-block > svg { flex: none; }
+  .number-block h2 { font-family: var(--font-body); font-size: 1rem; letter-spacing: 0; line-height: normal; }
+  .number { margin-top: 8px; font-family: var(--font-heading); font-size: 5.25rem; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  .number[data-long] { font-size: 3.5rem; }
+  .number ~ :where(p, [role="alert"]) { margin-top: 14px; text-wrap: balance; }
+  .number ~ p + p { margin-top: 4px; }
+  .number-block [role="alert"] > button { margin-top: 12px; }
+  .number-block :is(a, button) { font-size: 0.9375rem; line-height: normal; }
+  .number-block :is(a, button):focus-visible { box-shadow: 0 0 0 2px var(--block-surface), 0 0 0 7px var(--block-text); }
+
+  .quality { min-width: 0; padding: 24px 26px; border-radius: var(--radius-block); background: var(--surface); }
+  .quality > h2 { font-size: 1.5rem; line-height: normal; }
+  .quality-mode { max-width: 92ch; margin-top: 6px; }
+  .quality > .data-error { margin-top: 16px; }
+  .quality > .data-loading { min-height: 320px; margin-top: 16px; }
+  .quality-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 16px 0 0; padding: 0; list-style: none; }
+  .quality-card { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 18px; border-radius: 20px; background: var(--background); line-height: normal; }
+  .quality-tile { width: 36px; height: 36px; border-radius: 12px; background: var(--yellow); }
+  .quality-tile[data-color="blue"] { background: var(--blue); }
+  .quality-tile[data-color="mint"] { background: var(--mint); }
+  .quality-tile[data-color="coral"] { background: var(--coral); }
+  .quality-card > h3 { font-family: var(--font-body); font-size: 1rem; line-height: normal; }
+  .quality-card > p { color: var(--muted-text); }
+  .quality-card > p[data-failed] { color: var(--danger-text); font-weight: 700; }
+  .quality-card > ul { display: grid; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+  .quality-card li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; text-wrap: pretty; }
+  /* The mark stands on the first line of its words. */
+  .quality-card li > svg { margin-top: -1px; color: var(--muted-text); }
+  .quality-card li[data-passed="true"] > svg { color: var(--success-text); }
+  .quality-card li[data-passed="false"] :is(svg, strong) { color: var(--danger-text); }
+  .quality-from { margin-top: 18px; color: var(--muted-text); font-size: 0.9375rem; }
+
+  /* Below: solid blocks with cards on them. */
+  .check-card { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px 20px; }
+  .check-table { --edge: 14px; padding: 8px 2px; }
+  @container (min-width: 301px) { .check-table [data-layout="list"] td { grid-template-columns: 116px minmax(0, 1fr); } }
+  .check-chosen, .check-chosen > section { scroll-margin-top: 20px; }
+
+  /* Three cards in a row, or one below the other, so none stands alone. */
+  @container page (max-width: 719px) { .quality-cards { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 600px) {
+    .number-block { padding: 24px 20px; }
+    .number { font-size: 4.25rem; }
+    .number[data-long] { font-size: 2.5rem; }
+    .quality { padding: 20px 16px; }
+    .color-block:has(> .check-table) { padding-inline: 14px; }
+    .check-table { --edge: 12px; }
+  }
+}
+/* Windows high contrast removes fills. The blocks get an outline there, the colors that name a sample case stay, and the drawing goes. */
+@media (forced-colors: active) {
+  .number-block, .quality, .quality-card { border: 1px solid; }
+  .quality-tile { forced-color-adjust: none; }
+  .number-block > svg { display: none; }
+}

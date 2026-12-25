@@ -1,0 +1,18 @@
+/* An address without a page or a case: the sky of Today, above the houses from the menu. */
+@layer components {
+  .lost { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 32px; min-height: 440px; padding: 40px 40px 0; border-radius: var(--radius-block); background: var(--hero); color: var(--hero-text); overflow: hidden; }
+  .lost-words { flex: 1 1 320px; align-self: center; max-width: 460px; padding-bottom: 40px; }
+  .lost-words > p { margin: 14px 0 24px; font-size: 1.0625rem; line-height: 1.45; }
+  .lost-orb { position: absolute; z-index: -1; right: 40px; top: 32px; width: 64px; height: 64px; border-radius: 50%; background: var(--orb); }
+  /* The hill is wider than the drawing, so it runs on under the words. */
+  .lost > svg { z-index: -1; flex: 1 1 380px; max-width: 640px; height: 320px; margin-right: -40px; overflow: visible; }
+  .lost :focus-visible { box-shadow: 0 0 0 2px var(--block-surface), 0 0 0 7px var(--block-text); }
+  @media (max-width: 600px) {
+    .lost { padding: 96px 20px 0; }
+    .lost-words { padding-bottom: 0; }
+    .lost-orb { right: 20px; top: 20px; }
+    /* As high as the whole drawing, so the roofs never reach the words above them. */
+    .lost > svg { flex-basis: 100%; height: auto; aspect-ratio: 220 / 120; margin-inline: -20px; }
+  }
+}
+@media (forced-colors: active) { .lost { border: 1px solid; } .lost > :is(svg, .lost-orb) { forced-color-adjust: none; } }

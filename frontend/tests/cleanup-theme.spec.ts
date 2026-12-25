@@ -1,5 +1,6 @@
 ﻿import { expect, test } from "@playwright/test";
 import { displayMessage } from "../lib/presentation";
+import { allRead, openRecords } from "./today-page";
 
 test("internal fixture markers become factual labels and customer messages stay intact", () => {
   expect(displayMessage("Synthetic fixture: offer:2")).toBe("Offer recorded");
@@ -13,16 +14,16 @@ test("internal fixture markers become factual labels and customer messages stay 
 test("brand icon toggles both themes with keyboard and remembers the choice", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/");
-  const toggle = page.getByRole("button", { name: "Switch to dark theme" });
+  const toggle = page.getByRole("button", { name: "Switch to night" });
   await toggle.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("button", { name: "Switch to light theme" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Switch to day" })).toHaveAttribute("aria-pressed", "true");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Customer cases", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await page.getByRole("button", { name: "Switch to day" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -35,9 +36,9 @@ test("theme follows system preference and still toggles when storage is unavaila
   });
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await page.getByRole("button", { name: "Switch to day" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await page.getByRole("button", { name: "Switch to night" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
@@ -46,10 +47,14 @@ test("main views omit seed identifiers and provenance clutter in both themes", a
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   for (const theme of ["light", "dark"] as const) {
     await page.goto("/");
-    if (theme === "dark") await page.getByRole("button", { name: "Switch to dark theme" }).click();
+    if (theme === "dark") await page.getByRole("button", { name: "Switch to night" }).click();
     for (const route of ["/", "/journeys", "/context", "/leasing", "/maintenance", "/activity", "/evaluations"]) {
       await page.goto(route, { waitUntil: "networkidle" });
       await expect(page.locator(".data-loading")).toHaveCount(0);
+      if (route === "/") {
+        await openRecords(page, "Customer cases");
+        await allRead(page);
+      }
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       const visible = await page.locator("main").innerText();
       expect(visible).not.toMatch(/Synthetic fixture:|Derived from saved records|Latest within the first timeline|From loaded journeys/);
@@ -80,6 +85,7 @@ test("recent customer activity includes the final timeline page", async ({ page,
       total: 40, limit: 25, offset, has_more: offset + 25 < 40 } } });
   });
   await page.goto("/");
+  await openRecords(page);
   const feed = page.getByRole("region", { name: "Recent customer activity" });
   await expect(feed).toContainText("Customer message 39");
   await expect(feed).not.toContainText("Customer message 0");

@@ -1,9 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { duration } from "../lib/figures";
 import { metricNames } from "../lib/records";
 import { displayMessage } from "../lib/presentation";
 
 const api = "http://127.0.0.1:8000/api/v1";
+
+/** Saves a resident's report through the API and returns what it answers. */
+async function report(request: APIRequestContext, message: string) {
+  const residents = await (await request.get(`${api}/customers?kind=RESIDENT`)).json();
+  const response = await request.post(`${api}/events`, { headers: { Origin: "http://127.0.0.1:3000" }, data: {
+    event_id: `m5:${randomUUID()}`, workflow: "MAINTENANCE", customer: { kind: "RESIDENT", id: residents.items[0].id }, message } });
+  expect(response.ok()).toBeTruthy();
+  return response.json();
+}
 
 test("unified navigation, journey replay and interactive graphs are read-only and responsive", async ({ page, request }) => {
   const mutations: string[] = [];
@@ -12,7 +22,7 @@ test("unified navigation, journey replay and interactive graphs are read-only an
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(nav.getByRole("link")).toHaveCount(7);
   await nav.getByRole("link", { name: "Customer cases", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Customer cases", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Everyone, and where they stand.", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /^View case for/ }).first()).toBeVisible();
   await page.getByLabel("Case type").selectOption("MAINTENANCE");
   await expect(page.getByRole("cell", { name: "Maintenance", exact: true }).first()).toBeVisible();
@@ -27,11 +37,14 @@ test("unified navigation, journey replay and interactive graphs are read-only an
   const timeline = await (await request.get(`${api}${href}/timeline?limit=25`)).json();
   for (const item of timeline.interactions.items) if (item.message) await expect(history).toContainText(displayMessage(item.message, item.event_type));
   await expect(page.getByRole("region", { name: "Journey offers and work orders" })).toBeVisible();
-  await nav.getByRole("link", { name: "Customer connections", exact: true }).click();
-  const node = page.locator(".context-node").first();
-  await expect(node).toBeVisible();
-  await node.focus(); await page.keyboard.press("Enter");
-  await expect(page.getByRole("region", { name: "Selected context record" }).getByRole("heading", { level: 3 })).toBeVisible();
+  await nav.getByRole("link", { name: "Connections", exact: true }).click();
+  // The full case has such a line as well, and stays on screen until the next page is ready.
+  await expect(page.getByRole("heading", { name: "Every case is a line. Follow it.", exact: true })).toBeVisible();
+  const stop = page.locator(".line-stop").nth(1);
+  await expect(stop).toBeVisible();
+  await stop.focus(); await page.keyboard.press("Enter");
+  await expect(stop).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: "Selected record" }).getByRole("heading", { level: 3 })).toHaveText((await stop.locator("strong").textContent())!);
   await nav.getByRole("link", { name: "Leasing", exact: true }).click();
   await expect(page.getByRole("region", { name: "Leasing workspace" })).toBeVisible();
   await nav.getByRole("link", { name: "Maintenance", exact: true }).click();
@@ -40,20 +53,15 @@ test("unified navigation, journey replay and interactive graphs are read-only an
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(nav.getByRole("link", { name: "AI activity", exact: true })).toBeVisible();
   await nav.getByRole("link", { name: "AI activity", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "AI activity", exact: true })).toBeVisible();
+  const { total } = await (await request.get(`${api}/agent-runs?limit=1`)).json();
+  await expect(page.getByRole("heading", { level: 1, name: total ? /^The AI (did|finished|started) / : "The AI has not done anything yet." })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(mutations).toEqual([]);
   await page.screenshot({ path: "test-results/m5-mobile.png", fullPage: true });
 });
 
 test("activity shows actual execution and audited tools with unavailable mock usage", async ({ page, request }) => {
-  const residents = await (await request.get(`${api}/customers?kind=RESIDENT`)).json();
-  const response = await request.post(`${api}/events`, { headers: { Origin: "http://127.0.0.1:3000" }, data: {
-    event_id: `m5:${randomUUID()}`, workflow: "MAINTENANCE", customer: { kind: "RESIDENT", id: residents.items[0].id },
-    message: "A separate kitchen sink is dripping slowly.",
-  } });
-  expect(response.ok()).toBeTruthy();
-  const result = await response.json();
+  const result = await report(request, "A separate kitchen sink is dripping slowly.");
   await page.goto(`/activity?run=${result.run_id}`);
   const evidence = page.getByRole("region", { name: "Saved AI action" });
   await evidence.getByText("Technical details", { exact: true }).first().click();
@@ -62,6 +70,38 @@ test("activity shows actual execution and audited tools with unavailable mock us
   await expect(evidence).toContainText("create_work_order");
   await expect(evidence).toContainText("Not available in mock mode");
   await expect(evidence).toContainText("Work order created");
+  await expect(evidence.locator(".log-text").first()).toHaveText(/^Recorded by (rules|AI|your team)/);
+});
+
+function inSameMinute(time: string): string {
+  const moment = new Date(time);
+  moment.setUTCSeconds((moment.getUTCSeconds() + 7) % 60);
+  return moment.toISOString();
+}
+
+test("connections tell two similar cases apart and say where each message came from", async ({ page, request }) => {
+  const message = "The bedroom blind will not close.", { journey_id: id } = await report(request, message), twin = randomUUID();
+  // The same resident can have two cases about the same thing in the same status, opened in the same minute. Only these two are
+  // listed, because other tests save cases less than a second apart, and no time can tell those from each other.
+  type Saved = { id: string; journey_id?: string; created_at: string };
+  await page.route(/\/api\/v1\/(journeys|maintenance-requests|work-orders)\?/, async (route) => {
+    const response = await route.fetch(), list = await response.json(), own = (list.items as Saved[]).filter((item) => (item.journey_id ?? item.id) === id);
+    const items = [...own, ...own.map((item) => item.journey_id ? { ...item, id: randomUUID(), journey_id: twin } : { ...item, id: twin, created_at: inSameMinute(item.created_at) })];
+    await route.fulfill({ response, json: { ...list, items, total: items.length, has_more: false } });
+  });
+  await page.goto("/context");
+  const cases = page.getByLabel("Choose a case", { exact: true });
+  await expect(cases).toBeVisible();
+  const names = await cases.locator("option").allTextContents();
+  expect(names).toHaveLength(2);
+  expect(names[0]).not.toBe(names[1]);
+  // They are about the same, so only the seconds are left to tell them apart.
+  expect(new Set(names.map((name) => name.replace(/:\d\d(?= [AP]M)/, ""))).size).toBe(1);
+  await cases.selectOption(id);
+  await page.getByRole("button", { name: `Customer message ${message}`, exact: true }).click();
+  const details = page.getByRole("region", { name: "Selected record" });
+  await expect(details).toContainText(/^Customer message/);
+  await expect(details.getByRole("heading", { level: 3 })).toHaveText(message);
 });
 
 test("saved evaluations persist real assertions and never alter operational metrics", async ({ page, request }) => {
@@ -84,11 +124,11 @@ test("saved evaluations persist real assertions and never alter operational metr
   await expect(detail).toContainText(result.id);
   expect((await (await request.get(`${api}/metrics`)).json()).metrics).toEqual(before);
   expect((await (await request.get(`${api}/work-orders`)).json()).total).toBe(orders);
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Today", exact: true }).click();
   for (const name of metricNames) {
-    const value = before[name].value;
-    const display = value === null ? "Not available" : name === "leasing_recovery_rate" ? `${Number(value.toFixed(1))}%`
-      : name === "average_maintenance_resolution_time" ? `${Number(value.toFixed(1))} ${value === 1 ? "hour" : "hours"}` : value.toLocaleString();
+    const { value, numerator, denominator } = before[name];
+    const display = name === "leasing_recovery_rate" ? `${numerator} of ${denominator}`
+      : name === "average_maintenance_resolution_time" ? duration(numerator / denominator) : value.toLocaleString();
     await expect(page.getByTestId(`metric-${name}`).locator(".metric-value")).toHaveText(display);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -111,6 +151,7 @@ test("evaluation uncertain delivery retries the same event without creating anot
   await expect(page.getByRole("button", { name: "Run checks", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Check same request again", exact: true }).click();
   await expect(page.getByRole("region", { name: "Check details" })).toContainText("Completed");
+  await expect(page.getByRole("group", { name: "Selected check details", exact: true })).toBeFocused();
   expect(payloads).toHaveLength(2); expect(payloads[0]).toBe(payloads[1]);
   expect((await (await request.get(`${api}/evaluations`)).json()).total).toBe(before + 1);
 });

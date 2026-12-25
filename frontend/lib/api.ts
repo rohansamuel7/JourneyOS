@@ -7,7 +7,8 @@ export type HealthResponse = {
 };
 
 export class HealthError extends Error {
-  constructor(public readonly kind: "disconnected" | "error", message: string) {
+  /** `status` is the code the API answered with, if it answered at all. */
+  constructor(public readonly kind: "disconnected" | "error", message: string, public readonly status?: number) {
     super(message);
     this.name = "HealthError";
   }
@@ -36,7 +37,7 @@ function isHealthResponse(value: unknown): value is HealthResponse {
     && data.live_model_enabled === (data.model_mode === "live");
 }
 
-export function apiUrl(path: string, query?: URLSearchParams): URL {
+function apiUrl(path: string, query?: URLSearchParams): URL {
     const base = new URL(healthUrl());
     const url = new URL(path, base);
     if (url.origin !== base.origin || !url.pathname.startsWith("/api/v1/")) {
@@ -46,20 +47,68 @@ export function apiUrl(path: string, query?: URLSearchParams): URL {
     return url;
 }
 
-export async function getJson(path: string, signal: AbortSignal, query?: URLSearchParams): Promise<unknown> {
+async function readJson(path: string, signal: AbortSignal, query?: URLSearchParams): Promise<unknown> {
   try {
     const response = await fetch(apiUrl(path, query), {
       cache: "no-store",
       signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
       headers: { Accept: "application/json" },
     });
-    if (!response.ok) throw new HealthError("error", `We could not load this information (error ${response.status}). Try again.`);
+    if (!response.ok) throw new HealthError("error", `We could not load this information (error ${response.status}). Try again.`, response.status);
     return await response.json();
   } catch (error) {
     if (error instanceof HealthError) throw error;
     if (error instanceof SyntaxError) throw new HealthError("error", "The information could not be read. Try again.");
     throw new HealthError("disconnected", "The application is not connected. Check that it is running, then try again.");
   }
+}
+
+/** Sent on the window after every save and refresh, so that numbers outside the page are read again too. */
+export const recordsChanged = "journeyos-records-changed";
+export const announceRecords = () => { window.dispatchEvent(new Event(recordsChanged)); };
+
+const reads = new Set<Promise<unknown>>();
+/** How many saves are waiting for those reads. */
+let waiting = 0;
+/** Settles once the last save asked for has been answered. */
+let saving: Promise<unknown> = Promise.resolve();
+/** The browser asks before it closes the page or loads it again. Without the page nobody would hear what became of a save. */
+const askFirst = (event: BeforeUnloadEvent) => event.preventDefault();
+
+/** Loads records, after any save asked for earlier. `postJson` says why. */
+export async function getJson(path: string, signal: AbortSignal, query?: URLSearchParams): Promise<unknown> {
+  await saving;
+  const stop = new AbortController();
+  if (signal.aborted) stop.abort();
+  // Cancelling a read does not stop the API, which stays busy with it. So while a save waits, reads run to their end.
+  signal.addEventListener("abort", () => { if (!waiting) stop.abort(); });
+  const read: Promise<unknown> = readJson(path, stop.signal, query).finally(() => reads.delete(read));
+  reads.add(read);
+  return read;
+}
+
+/**
+ * Sends an action to be saved, after the reads already under way and before any later ones. The local API freezes for
+ * five seconds and then refuses the save when the two overlap. Nothing cancels a save, so closing the form it came
+ * from cannot lose it. What an unclear answer means is left to the caller.
+ */
+export function postJson(path: string, body: unknown): Promise<Response> {
+  waiting += 1;
+  window.addEventListener("beforeunload", askFirst);
+  const sent = saving.then(() => Promise.allSettled(reads)).then(() => {
+    waiting -= 1;
+    return fetch(apiUrl(path), { method: "POST", cache: "no-store", signal: AbortSignal.timeout(65000),
+      headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  });
+  const answered = sent.catch(() => undefined);
+  saving = answered;
+  void answered.then(() => {
+    // The last one of them lets the page go.
+    if (saving === answered) window.removeEventListener("beforeunload", askFirst);
+    // Also after a failure, because a save that got no answer may still have been kept.
+    announceRecords();
+  });
+  return sent;
 }
 
 export async function getHealth(signal: AbortSignal): Promise<HealthResponse> {

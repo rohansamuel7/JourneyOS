@@ -2,7 +2,11 @@ import { getJson, HealthError } from "@/lib/api";
 import { auditRecord, customerRecord, interactionRecord, journeyRecord, object, propertyRecord,
   workOrderRecord, type AuditRecord, type CustomerRecord, type InteractionRecord, type JourneyRecord,
   type Page, type PropertyRecord, type WorkOrderRecord } from "@/lib/records";
+import { label } from "@/lib/format";
+import { checksOf } from "@/lib/case-status";
+import { dangerIn } from "@/lib/emergency";
 import type { LeasingContext } from "@/lib/leasing-types";
+import { actionName, displayMessage, lastWords, type Words } from "@/lib/presentation";
 
 export type JourneyProjection = Pick<LeasingContext, "nodes" | "edges" | "roots" | "retrieved_at" | "truncated" | "omitted_counts">;
 export type JourneyAudit = AuditRecord & { result_json: Record<string, unknown> };
@@ -12,7 +16,9 @@ export type JourneyDetailData = { journey: JourneyRecord; subject: CustomerRecor
   offers_truncated: boolean; work_order: WorkOrderRecord | null };
 export type JourneyHistoryData = { interactions: Page<InteractionRecord>; events: Page<JourneyAudit> };
 export type JourneyFilters = { property: string; workflow: string; state: string; offset: number };
-export type JourneyExplorerRow = { detail: JourneyDetailData; latest: { at: string; title: string } | null };
+export type LatestUpdate = { at: string; title: string };
+/** `danger` is what makes an open case an emergency. */
+export type JourneyExplorerRow = { detail: JourneyDetailData; latest: LatestUpdate | null; danger?: string };
 
 const invalid = () => new HealthError("error", "Journey response could not be verified.");
 const text = (value: unknown): value is string => typeof value === "string";
@@ -43,6 +49,14 @@ export async function loadJourneyHistory(id: string, signal: AbortSignal, offset
     events: checkedPage(value.events, (item): item is JourneyAudit => object(item) && object(item.result_json) && auditRecord(item)) };
 }
 
+/** What the customer of a case last wrote, however long its history is. */
+export async function loadLastWords(id: string, signal: AbortSignal): Promise<Words | undefined> {
+  const size = 100, first = await loadJourneyHistory(id, signal, 0, size);
+  // The oldest come first, so with more than one page the newest are on the last.
+  const { interactions } = first.interactions.has_more ? await loadJourneyHistory(id, signal, first.interactions.total - size, size) : first;
+  return lastWords(interactions.items);
+}
+
 export async function loadJourneyProjection(detail: JourneyDetailData, signal: AbortSignal): Promise<JourneyProjection> {
   const journey = detail.journey;
   const path = journey.workflow === "LEASING" ? `/api/v1/journeys/${encodeURIComponent(journey.id)}/context`
@@ -59,16 +73,26 @@ export async function loadJourneyProjection(detail: JourneyDetailData, signal: A
   return value as JourneyProjection;
 }
 
-async function explorerRow(id: string, signal: AbortSignal): Promise<JourneyExplorerRow> {
-  const [detail, first] = await Promise.all([loadJourneyDetail(id, signal), loadJourneyHistory(id, signal, 0, 100)]);
+/** The newest entry of a case: something written or asked for, a new status, or another saved action. `first` is the start of its history. */
+async function latestUpdate(id: string, first: JourneyHistoryData, signal: AbortSignal): Promise<LatestUpdate | null> {
   const interactions = first.interactions.has_more
     ? (await loadJourneyHistory(id, signal, first.interactions.total - 1, 1)).interactions.items : first.interactions.items;
   const events = first.events.has_more
     ? (await loadJourneyHistory(id, signal, first.events.total - 1, 1)).events.items : first.events.items;
-  const candidates = [...interactions.map((item) => ({ at: item.received_at, title: item.message || item.event_type })),
-    ...events.map((item) => ({ at: item.occurred_at, title: item.to_state || item.kind }))];
-  candidates.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  return { detail, latest: candidates[0] ?? null };
+  const candidates = [...interactions.map((item) => ({ at: item.received_at, title: displayMessage(item.message, item.event_type) })),
+    ...events.map((item) => ({ at: item.occurred_at, title: item.to_state ? label(item.to_state) : actionName(item.kind) }))];
+  // Entries saved in the same moment are listed in order, so the last of them is the latest.
+  candidates.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return candidates[candidates.length - 1] ?? null;
+}
+
+export const loadLatestUpdate = async (id: string, signal: AbortSignal): Promise<LatestUpdate | null> =>
+  latestUpdate(id, await loadJourneyHistory(id, signal, 0, 100), signal);
+
+async function explorerRow(id: string, signal: AbortSignal): Promise<JourneyExplorerRow> {
+  const [detail, history] = await Promise.all([loadJourneyDetail(id, signal), loadJourneyHistory(id, signal, 0, 100)]);
+  return { detail, latest: await latestUpdate(id, history, signal),
+    danger: ["RESOLVED", "CLOSED"].includes(detail.journey.state) ? undefined : dangerIn(checksOf(history.events.items)) };
 }
 
 export async function loadJourneyExplorer(filters: JourneyFilters, signal: AbortSignal): Promise<{

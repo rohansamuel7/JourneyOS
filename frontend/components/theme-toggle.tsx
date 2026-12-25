@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Compass, Moon, Sun } from "lucide-react";
+import { NeighborhoodScene } from "@/components/neighborhood-scene";
 
 const preferenceKey = "journeyos-theme";
 const themeEvent = "journeyos-theme-change";
@@ -40,14 +40,14 @@ const getServerSnapshot = (): Theme => "light";
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const next = theme === "dark" ? "light" : "dark";
-  return <button type="button" className="brand-mark theme-toggle" aria-label={`Switch to ${next} theme`}
-    aria-pressed={theme === "dark"} title={`${theme === "dark" ? "Dark" : "Light"} theme · Switch to ${next}`}
+  return <button type="button" className="theme-toggle" aria-pressed={theme === "dark"}
     onClick={() => {
       try { localStorage.setItem(preferenceKey, next); } catch { /* Retain the selected theme in the current document. */ }
       document.documentElement.dataset.theme = next;
       window.dispatchEvent(new Event(themeEvent));
     }}>
-    <Compass aria-hidden="true" />
-    <span className="theme-toggle-state" aria-hidden="true">{theme === "dark" ? <Moon /> : <Sun />}</span>
+    {/* Both are here and the page's theme shows one of them, so the right one is there from the first paint. */}
+    <span data-to="dark">Switch to night</span><span data-to="light">Switch to day</span>
+    <span className="orb" aria-hidden="true" /><NeighborhoodScene />
   </button>;
 }

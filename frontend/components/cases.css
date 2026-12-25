@@ -1,0 +1,43 @@
+/* Customer cases: three columns that show where everyone stands, and below them every case in a table. The sizes of the columns are those of the approved design. */
+@layer components {
+  /* The title keeps its line, and the search goes under it where both do not fit. */
+  .page-header:has(+ .case-board) { align-items: center; gap: 14px 28px; padding-inline: 12px; }
+  .page-header:has(+ .case-board) > .page-heading { flex: 0 1 auto; }
+  .page-header:has(+ .case-board) .search { flex: none; width: 250px; max-width: 100%; padding: 0 16px; border-radius: 16px; font-size: 0.9375rem; }
+  .page-header:has(+ .case-board) .search > svg { display: none; }
+  .page-header:has(+ .case-board) .segments { display: flex; width: auto; }
+  .page-header:has(+ .case-board) .segments button { padding-inline: 16px; font-size: 0.875rem; }
+  .page-header:has(+ .case-board) .segments button:not([aria-pressed="true"]):hover { background: var(--surface); }
+
+  .case-board { display: grid; gap: 16px; }
+  .board-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 16px; align-items: start; }
+  .board-column { gap: 10px; padding: 18px 14px 14px; }
+  .board-column > h2 { padding: 0 8px 4px; font-size: 1.625rem; letter-spacing: -0.015em; line-height: normal; }
+  .board-card { min-width: 0; border-radius: 18px; background: var(--surface); color: var(--foreground); overflow: clip; }
+  .board-button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 12px 14px; border-radius: 18px; line-height: normal; text-align: left; }
+  .board-button:hover { background: var(--accent-soft); }
+  /* A card cuts what reaches over its edge, so the ring runs inside it. */
+  .board-button:focus-visible { outline-offset: -3px; }
+  .board-strip { flex: none; width: 12px; height: 40px; border-radius: 6px; background: var(--coral-strong); }
+  .board-strip[data-kind="LEASING"] { background: var(--blue); }
+  .board-more { padding: 0 16px 16px 40px; font-size: 0.9375rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .task-safety + .board-more { padding-top: 14px; }
+  .board-card .task-safety { padding: 14px 16px 14px 14px; }
+  /* The height of an update and its time, so the button does not move when they arrive. */
+  .board-latest { min-height: 2.9em; }
+  .board-time { color: var(--muted-text); }
+  .board-more > .actions { gap: 4px 16px; margin-top: 12px; font-size: 0.875rem; }
+  .board-go { --field: var(--control); line-height: normal; }
+  .board-none { padding: 14px 8px 18px; font-size: 0.9375rem; font-weight: 600; line-height: normal; }
+
+  /* The table below. */
+  .case-table { --edge: 14px; padding: 8px 2px; }
+  /* On the narrowest phone with room for a name and its value side by side, the longest name needs 100px and the longest status 168px. */
+  @container (min-width: 301px) { .case-table [data-layout="list"] td { grid-template-columns: 108px minmax(0, 1fr); } }
+  @media (max-width: 600px) { .color-block:has(> .case-table) { padding-inline: 14px; } .case-table { --edge: 12px; } }
+}
+/* Windows high contrast removes fills. The cards get an outline, and the color of a strip stays. */
+@media (forced-colors: active) {
+  .board-card { border: 1px solid; }
+  .board-strip { forced-color-adjust: none; }
+}

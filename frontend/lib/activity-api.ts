@@ -10,10 +10,13 @@ export type RunActivity = { summary: RunSummary; events: Page<ToolEvent>;
   run: { status: string; reply_text: string | null; decision_summary_json: Record<string, unknown>;
     evidence_json: unknown[]; limits_json: Record<string, unknown>; usage_json: Record<string, unknown> } };
 
+/** Asked for review, saved only part of its work, or ended in an error. */
+export const needsAttention = (run: RunSummary) => run.needs_review || run.partial_effects || !!run.error_code;
+
 const nullableString = (x: unknown) => x === null || typeof x === "string";
 const date = (x: unknown) => typeof x === "string" && Number.isFinite(Date.parse(x));
 const invalid = () => new HealthError("error", "Activity response could not be verified.");
-function summary(x: unknown): x is RunSummary {
+export function runRecord(x: unknown): x is RunSummary {
   return object(x) && [x.id, x.journey_id, x.workflow, x.status].every((v) => typeof v === "string")
     && date(x.started_at) && (x.ended_at === null || date(x.ended_at))
     && (x.latency_ms === null || (typeof x.latency_ms === "number" && Number.isFinite(x.latency_ms) && x.latency_ms >= 0))
@@ -26,15 +29,15 @@ function page<T>(x: unknown, valid: (x: unknown) => x is T): Page<T> {
     || typeof x.has_more !== "boolean") throw invalid();
   return x as Page<T>;
 }
-export async function loadActivity(signal: AbortSignal, status: string, offset: number): Promise<Page<RunSummary>> {
-  const query = new URLSearchParams({ limit: "25", offset: String(offset) });
+export async function loadActivity(signal: AbortSignal, status: string, offset: number, limit = 25): Promise<Page<RunSummary>> {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (status) query.set("status", status);
-  return page(await getJson("/api/v1/agent-runs", signal, query), summary);
+  return page(await getJson("/api/v1/agent-runs", signal, query), runRecord);
 }
 export async function loadRunActivity(id: string, signal: AbortSignal, offset = 0): Promise<RunActivity> {
   const x = await getJson(`/api/v1/agent-runs/${encodeURIComponent(id)}/activity`, signal,
     new URLSearchParams({ limit: "25", offset: String(offset) }));
-  if (!object(x) || !summary(x.summary) || !object(x.run) || typeof x.run.status !== "string"
+  if (!object(x) || !runRecord(x.summary) || !object(x.run) || typeof x.run.status !== "string"
     || !nullableString(x.run.reply_text) || !object(x.run.decision_summary_json) || !Array.isArray(x.run.evidence_json)
     || !object(x.run.limits_json) || !object(x.run.usage_json)) throw invalid();
   page(x.events, (v): v is ToolEvent => object(v) && nullableString(v.tool_name)

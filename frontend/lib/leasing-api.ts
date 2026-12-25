@@ -1,7 +1,10 @@
-import { apiUrl, getJson, HealthError } from "@/lib/api";
+import { getJson, HealthError, postJson } from "@/lib/api";
+import { loadLastWords } from "@/lib/journey-api";
+import { ended } from "@/lib/leads";
+import type { Alternatives, Lead, LeasingBundle, LeasingContext, LeasingDetail, LeasingJourney, LeasingOffer,
+  LeasingOverview, MutationResult, NewOffer, PendingMutation } from "@/lib/leasing-types";
+import { lastWords } from "@/lib/presentation";
 import { apartmentRecord, auditRecord, customerRecord, interactionRecord, journeyRecord, object, type Page } from "@/lib/records";
-import type { Alternatives, LeasingBundle, LeasingContext, LeasingDetail, LeasingJourney, LeasingOffer,
-  LeasingOverview, MutationResult, PendingMutation } from "@/lib/leasing-types";
 
 const string = (x: unknown): x is string => typeof x === "string";
 const date = (x: unknown) => string(x) && Number.isFinite(Date.parse(x));
@@ -40,30 +43,59 @@ function context(x: unknown): x is LeasingContext {
     && x.edges.every((edge) => object(edge) && [edge.source, edge.target, edge.kind].every(string));
 }
 
+/** The offers of every open case, and what its customer wrote last. A case that cannot be read is left out, and its card says that the offer has to be checked. */
+async function loadLeads({ journeys, interactions }: Omit<LeasingOverview, "leads">, signal: AbortSignal): Promise<Map<string, Lead>> {
+  const open = journeys.items.filter((item) => !ended(item.state)), leads = new Map<string, Lead>();
+  async function read(id: string) {
+    const { items: offers } = await loadOffers(id, signal), recent = lastWords(interactions.items.filter((item) => item.journey_id === id));
+    // An older message is not among everyone's latest activity. It only matters once there is an offer it could be an answer to.
+    leads.set(id, { offers, words: recent ?? (offers.length && interactions.has_more ? await loadLastWords(id, signal) : undefined) });
+  }
+  // A few at a time, instead of one request for every case at once.
+  for (let index = 0; index < open.length && !signal.aborted; index += 5) {
+    await Promise.all(open.slice(index, index + 5).map((item) => read(item.id).catch(() => undefined)));
+  }
+  return leads;
+}
+
 export async function loadLeasingOverview(signal: AbortSignal): Promise<LeasingOverview> {
   const [journeys, prospects, interactions] = await Promise.all([
     getJson("/api/v1/journeys", signal, new URLSearchParams({ workflow: "LEASING", limit: "100" })),
     getJson("/api/v1/customers", signal, new URLSearchParams({ kind: "PROSPECT", limit: "100" })),
     getJson("/api/v1/interactions", signal, new URLSearchParams({ limit: "100" })),
   ]);
-  return { journeys: page(journeys, journey), prospects: page(prospects, customerRecord),
+  const found = { journeys: page(journeys, journey), prospects: page(prospects, customerRecord),
     interactions: page(interactions, (x): x is LeasingOverview["interactions"]["items"][number] =>
       object(x) && (x.journey_id === null || string(x.journey_id)) && interactionRecord(x)) };
+  return { ...found, leads: await loadLeads(found, signal) };
+}
+
+/** Every offer made in one case, newest first. */
+export async function loadOffers(id: string, signal: AbortSignal): Promise<Page<LeasingOffer>> {
+  return page(await getJson(`/api/v1/journeys/${encodeURIComponent(id)}/offers`, signal, new URLSearchParams({ limit: "100" })), offer);
+}
+
+/** The apartments that meet what this customer needs. */
+export async function loadMatches(id: string, signal: AbortSignal): Promise<Alternatives> {
+  const matches = await getJson(`/api/v1/journeys/${encodeURIComponent(id)}/alternatives`, signal);
+  if (!alternatives(matches)) throw invalid();
+  return matches;
 }
 
 export async function loadLeasingBundle(id: string, signal: AbortSignal, offset = 0): Promise<LeasingBundle> {
   const path = `/api/v1/journeys/${encodeURIComponent(id)}`;
   const [detail, projection, offers, history] = await Promise.all([
-    getJson(path, signal), getJson(`${path}/context`, signal),
-    getJson(`${path}/offers`, signal, new URLSearchParams({ limit: "100" })),
+    getJson(path, signal), getJson(`${path}/context`, signal), loadOffers(id, signal),
     getJson(`${path}/timeline`, signal, new URLSearchParams({ limit: "100", offset: String(offset) })),
   ]);
   if (!object(detail) || !journey(detail.journey)
-    || !object(detail.subject) || !number(detail.subject.required_bedrooms) || typeof detail.subject.pets_required !== "boolean"
-    || !customerRecord(detail.subject)
+    || !object(detail.subject) || !number(detail.subject.budget_cents) || !number(detail.subject.required_bedrooms)
+    || typeof detail.subject.pets_required !== "boolean" || !customerRecord(detail.subject)
     || !context(projection) || !object(history)) throw invalid();
-  return { detail: detail as LeasingDetail, context: projection, offers: page(offers, offer),
-    history: { interactions: page(history.interactions, interactionRecord), events: page(history.events, auditRecord) } };
+  const interactions = page(history.interactions, interactionRecord), events = page(history.events, auditRecord);
+  // One part of a long history may not have the newest message.
+  const words = offset || interactions.has_more ? await loadLastWords(id, signal) : lastWords(interactions.items);
+  return { detail: detail as LeasingDetail, context: projection, offers, history: { interactions, events }, words };
 }
 
 export class UncertainMutation extends Error {}
@@ -80,25 +112,48 @@ export async function loadSavedLeasingRun(id: string, signal: AbortSignal): Prom
     modelRequest: object(payload) && object(payload.model_request) ? payload.model_request : null };
 }
 
-export async function mutateLeasing(pending: PendingMutation, signal: AbortSignal): Promise<MutationResult> {
+export async function mutateLeasing(pending: PendingMutation): Promise<MutationResult> {
   let response: Response;
   try {
-    response = await fetch(apiUrl(pending.path), { method: "POST", cache: "no-store",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(65000)]),
-      headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(pending.body) });
+    response = await postJson(pending.path, pending.body);
   } catch {
-    throw new UncertainMutation("Delivery could not be confirmed. Retry the same request to retrieve its saved result.");
+    throw new UncertainMutation("We could not confirm that this was saved. Retry to check it. Nothing is saved twice.");
   }
   if (!response.ok) {
     let message = `Leasing request returned HTTP ${response.status}.`;
     try { const error: unknown = await response.json(); if (object(error) && string(error.detail)) message = error.detail; } catch { /* HTTP status remains available. */ }
-    if (response.status >= 500 || response.status === 408) throw new UncertainMutation(`${message} Retry the same request to check the saved result.`);
+    if (response.status >= 500 || response.status === 408) throw new UncertainMutation(`${message} Retry to check it. Nothing is saved twice.`);
     throw new HealthError("error", message);
   }
   let result: unknown;
-  try { result = await response.json(); } catch { throw new UncertainMutation("The reply could not be read. Retry the same request to retrieve its saved result."); }
+  try { result = await response.json(); } catch { throw new UncertainMutation("The reply could not be read. Retry to check it. Nothing is saved twice."); }
   if (!object(result) || ![result.event_id, result.journey_id, result.outcome, result.reply, result.run_status].every(string)
     || typeof result.needs_review !== "boolean" || typeof result.partial_effects !== "boolean"
-    || !(result.offer_id === null || string(result.offer_id))) throw new UncertainMutation("The saved result could not be verified. Retry the same request.");
+    || !(result.offer_id === null || string(result.offer_id))) throw new UncertainMutation("The saved result could not be verified. Retry to check it. Nothing is saved twice.");
   return result as MutationResult;
+}
+
+/** Says which part of a new offer went wrong. After an unclear answer both requests can be sent again. */
+function offerFailure(failure: unknown, unclear: string, refused: string): Error {
+  if (failure instanceof UncertainMutation) return new UncertainMutation(`${unclear} Retry to check it. Nothing is saved twice.`);
+  return new HealthError("error", failure instanceof Error ? `${refused} ${failure.message}` : refused);
+}
+
+/**
+ * Saves a new offer. The API keeps one open offer for a customer, so one that has run out is marked expired first. Both
+ * requests keep their event ids. When they are sent again after an unclear answer, neither of them is saved twice.
+ */
+export async function createOffer({ expire, create }: NewOffer): Promise<MutationResult> {
+  if (expire) await mutateLeasing(expire).catch((failure: unknown) => { throw offerFailure(failure,
+    "We could not confirm that the old offer was marked expired.", "The old offer could not be marked expired, so no new offer was created."); });
+  const first = expire ? "The old offer is marked expired" : "";
+  try {
+    const result = await mutateLeasing(create);
+    if (result.offer_id || result.run_status === "RUNNING") return result;
+    // The API also answers when no offer came out of it.
+    throw new HealthError("error", "The attempt is saved in the case history.");
+  } catch (failure) {
+    throw offerFailure(failure, first ? `${first}. We could not confirm that the new offer was created.` : "We could not confirm that the new offer was created.",
+      first ? `${first}, but the new offer was not created.` : "The new offer was not created.");
+  }
 }

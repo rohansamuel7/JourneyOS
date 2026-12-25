@@ -1,0 +1,98 @@
+/* Leasing: the customers, the chosen one's budget and offer, and below that everything saved about their search. The sizes of the first two are those of the approved design. */
+@layer components {
+  .leasing, .lead-records { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+  .page-header:has(+ .leasing) { padding-inline: 12px; }
+
+  /* One card for each customer. Its tile has the color of the panel that it opens. */
+  .prospects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; }
+  .prospect { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 84px; padding: 14px 18px; border: 3px solid transparent; border-radius: var(--radius); background: var(--surface); line-height: normal; text-align: left; }
+  .prospect[aria-pressed="true"] { border-color: var(--foreground); }
+  .prospect-tile { display: grid; flex: none; place-items: center; width: 52px; height: 52px; border-radius: 18px; background: var(--muted); font-family: var(--font-heading); font-size: 1.0625rem; font-weight: 700; }
+  .prospect-tile[data-view="BUDGET"] { background: var(--blue); color: var(--block-text); }
+  .prospect-tile[data-view="OFFER"] { background: var(--pink); color: var(--block-text); }
+  .prospect-tile[data-view="ACCEPTED"] { background: var(--mint); color: var(--block-text); }
+  .prospect-words { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+  .prospect-words > span { color: var(--muted-text); font-size: 0.875rem; }
+  .prospects-more { grid-column: 1 / -1; padding-inline: 12px; color: var(--muted-text); }
+  .prospects-more > button { color: var(--foreground); }
+
+  /* The chosen customer. The panels reach the end of the window, as far as the design does. */
+  .lead { display: flex; flex-wrap: wrap; gap: var(--gap); min-height: min(100dvh - 240px, 560px); scroll-margin-top: 20px; line-height: normal; }
+  /* With a line above them the panels are only as tall as their words. Otherwise that line would get a part of the height. */
+  .lead:has(> :is(.lead-failed, .lead-name)) { min-height: 0; }
+  .lead-failed { flex: 1 1 100%; line-height: 1.5; }
+  .lead-name { flex: 1 1 100%; padding-inline: 12px; }
+  .lead-wait { color: inherit; animation: wait 400ms; }
+  .lead-quote { align-self: flex-start; padding: 14px 18px; border-radius: 20px 20px 20px 4px; background: var(--block-surface); color: var(--block-text); font-size: 1.125rem; font-weight: 500; }
+  /* The full message is in the case history. */
+  .lead-quote > p { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
+  .lead button { font-size: 0.9375rem; line-height: normal; }
+  .lead-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .lead-question { display: grid; gap: 12px; }
+  .lead-question > .lead-actions { margin-top: 6px; }
+
+  /* Blue: what they said and can pay. */
+  .budget-fit { display: flex; flex: 3 1 440px; flex-direction: column; gap: 24px; min-width: 0; padding: 32px 36px; border-radius: var(--radius-block); background: var(--blue); color: var(--block-text); }
+  /* It stands above the number, because Windows high contrast paints a box behind that, which reaches up to here. */
+  .budget-name { position: relative; font-size: 0.9375rem; font-weight: 700; }
+  .budget-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 4px; }
+  .budget-now > strong { font-family: var(--font-heading); font-size: min(4.25rem, 24vw); letter-spacing: -0.03em; line-height: 1; }
+  .budget-now > span { font-weight: 700; }
+  /* 8px is half of the slider's handle, so the label stands right above the handle when both say the same. */
+  .budget-slide { position: relative; padding-top: 34px; }
+  .budget-slide > span { position: absolute; top: 0; left: calc(8px + (100% - 16px) * var(--at)); translate: -50%; padding: 4px 10px; border-radius: 10px; background: var(--block-text); color: var(--block-surface); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
+  .budget-slide > input { display: block; width: 100%; height: var(--control); margin: 0; accent-color: var(--block-text); color-scheme: light; cursor: grab; }
+  .budget-fit > p { max-width: 460px; font-size: 0.9375rem; line-height: 1.45; }
+  .lead-needs { display: flex; flex-wrap: wrap; gap: 8px; margin: auto 0 0; padding: 0; list-style: none; }
+  .lead-needs > li { padding: 8px 14px; border-radius: 16px; background: var(--block-text); color: var(--block-surface); font-size: 0.875rem; font-weight: 600; }
+
+  /* The home beside it. */
+  .home-card { display: flex; flex: 2 1 340px; flex-direction: column; min-width: 0; border-radius: var(--radius-block); background: var(--surface); overflow: hidden; }
+  .home-art { position: relative; flex: none; height: 170px; background: var(--yellow); overflow: hidden; }
+  .home-art > div { position: absolute; inset: 26px 32px 0; display: flex; gap: 16px; padding: 20px; border-radius: 14px 14px 0 0; background: var(--coral-strong); }
+  .home-art span { flex: 1; height: 82px; border: 4px solid var(--block-text); border-radius: 8px; background: var(--sky); }
+  .home-art .home-door { flex: none; width: 62px; height: 130px; border-radius: 31px 31px 0 0; background: var(--check); }
+  .home-body { display: flex; flex: 1; flex-direction: column; gap: 16px; padding: 22px 26px 26px; }
+  .home-name { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .home-name > h3 { font-size: 1.625rem; letter-spacing: -0.015em; line-height: normal; }
+  .home-tag { padding: 6px 12px; border-radius: 14px; background: var(--info-surface); color: var(--info-text); font-size: 0.8125rem; font-weight: 700; }
+  .home-tag[data-tone="danger"] { background: var(--danger-surface); color: var(--danger-text); }
+  .home-note { color: var(--muted-text); font-size: 0.9375rem; line-height: 1.5; }
+  .home-body > :is(button, .lead-actions, .lead-question) { margin-top: auto; }
+  .home-body .lead-actions > button { flex: 1; }
+  /* The quieter button is a fill instead of a frame here, as in the design. */
+  .home-body .lead-actions > button + button { --border: transparent; --surface: var(--background); }
+
+  /* Pink waits for an answer. Green has one, and the grey one ended without. */
+  .lead-panel { display: flex; flex: 1 1 100%; flex-direction: column; align-items: flex-start; justify-content: center; gap: 24px; min-width: 0; padding: 40px 44px; border-radius: var(--radius-block); background: var(--surface); font-size: 1.0625rem; }
+  .lead-panel[data-view="OFFER"] { background: var(--pink); color: var(--block-text); }
+  .lead-panel[data-view="ACCEPTED"] { background: var(--mint); color: var(--block-text); }
+  .lead-panel:is([data-view="ACCEPTED"], [data-view="ENDED"]) { flex-flow: row wrap; align-items: center; justify-content: space-between; gap: 32px; }
+  .lead-panel > .lead-quote { max-width: 560px; padding: 20px 26px; border-radius: 24px 24px 24px 4px; font-family: var(--font-heading); font-size: 2rem; font-weight: 700; line-height: 1.15; }
+  .lead-panel > p { max-width: 480px; line-height: 1.5; }
+  .lead-panel h3 { font-size: 3.5rem; letter-spacing: -0.025em; line-height: 1; }
+  .lead-panel h3 + p { margin-top: 16px; }
+
+  /* Below: solid blocks with cards on them, two in a row. The wide one is wide on the other side in the next row. */
+  .lead-records { align-content: start; min-height: 100dvh; }
+  .lead-row { display: flex; flex-wrap: wrap; gap: var(--gap); }
+  .lead-wide { flex: 3 1 440px; }
+  .lead-slim { flex: 2 1 340px; }
+  .leasing-rejection > textarea { flex: 1 0 auto; }
+  /* A little more than four customers, so it shows that there are more. */
+  .customer-list { position: relative; display: grid; gap: 10px; max-height: 398px; margin: -7px; padding: 7px; overflow-y: auto; }
+  .leasing-journey { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; border: 2px solid transparent; text-align: left; }
+  .leasing-journey:hover { background: var(--accent-soft); }
+  .leasing-journey[aria-pressed="true"] { border-color: var(--foreground); }
+  .leasing-journey > strong { overflow-wrap: anywhere; }
+  .leasing-journey > span:last-child { grid-column: 1 / -1; overflow: hidden; color: var(--muted-text); text-overflow: ellipsis; white-space: nowrap; }
+  .lead-technical { padding: 8px var(--pad); border-radius: var(--radius); background: var(--surface); }
+
+  @media (max-width: 600px) {
+    .lead { min-height: 320px; }
+    /* Leaves more room for the words, because a real message is longer than the one in the design. */
+    .lead-panel { padding: 32px 24px; }
+    .lead-panel > .lead-quote { padding: 18px 22px; font-size: 1.75rem; }
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) { .prospect:hover { translate: 0 -3px; } }
+}

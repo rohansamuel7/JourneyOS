@@ -1,52 +1,68 @@
-import { Button } from "@/components/ui/button";
-import { label, rent, utcTime } from "@/lib/format";
-import type { DashboardData } from "@/lib/records";
+import Link from "next/link";
+import { CaseType, StatusLabel, StatusLabels, Urgency } from "@/components/ui/status-label";
+import { DataTable } from "@/components/ui/data-table";
+import { Pager } from "@/components/ui/pager";
+import { When } from "@/components/ui/when";
+import { caseStatus } from "@/lib/case-list";
+import { dangerIn } from "@/lib/emergency";
+import { issueName, label, rent } from "@/lib/format";
+import type { JourneyRecord, Page } from "@/lib/records";
+import { repairsIn } from "@/lib/repairs";
+import type { TodayData } from "@/lib/today";
 
-export type RecordTab = "Customer cases" | "Apartments" | "People" | "Work orders";
+export const recordTabs = ["Apartments", "People", "Work orders", "Customer cases"] as const;
+export type RecordTab = typeof recordTabs[number];
 
-export function RecordTables({ data, tab, onJourney, onPage }: {
-  data: DashboardData; tab: RecordTab; onJourney: (id: string) => void; onPage: (offset: number) => void;
+const empty = "No records match these filters.", most = 100;
+
+/** `at` is when the records were read. */
+export function RecordTables({ data, at, journeys, tab, busy, selected, onJourney, onPage }: {
+  data: TodayData; at: number; journeys: Page<JourneyRecord>; tab: RecordTab; busy: boolean; selected?: string; onJourney: (id: string, name: HTMLElement) => void; onPage: (offset: number) => void;
 }) {
-  const people = [...data.prospects.items, ...data.residents.items];
+  const { apartments, prospects, residents, workOrders } = data;
+  const people = [...prospects.items, ...residents.items];
   const names = new Map(people.map((person) => [person.id, person.display_name]));
-  const apartments = new Map(data.apartments.items.map((apartment) => [apartment.id, apartment.unit_label]));
-  const rows = tab === "Customer cases" ? data.journeys.items : tab === "Apartments" ? data.apartments.items
-    : tab === "People" ? people : data.workOrders.items;
-  return <>
-    <div className="table-scroll"><table aria-label={tab}>
-      <thead><tr>{(tab === "Customer cases" ? ["Customer", "Case type", "Status", "Opened"]
-        : tab === "Apartments" ? ["Apartment", "Monthly rent", "Bedrooms", "Availability"]
-          : tab === "People" ? ["Customer", "Type", "Budget / apartment"]
-            : ["Apartment", "Issue", "Priority", "Status"]).map((title) => <th key={title}>{title}</th>)}</tr></thead>
-      <tbody>
-        {tab === "Customer cases" && data.journeys.items.map((journey) => <tr key={journey.id}>
-          <td><button className="table-link" onClick={() => onJourney(journey.id)}>
-            {names.get(journey.prospect_id || journey.resident_id || "") || "Customer"}
-          </button></td><td>{label(journey.workflow)}</td>
-          <td><span className={`state-label ${journey.state.toLowerCase()}`}>{label(journey.state)}</span></td>
-          <td>{utcTime(journey.created_at)}</td></tr>)}
-        {tab === "Apartments" && data.apartments.items.map((apartment) => <tr key={apartment.id}>
-          <td>Apartment {apartment.unit_label}</td><td>{rent(apartment.monthly_rent_cents)}</td>
-          <td>{apartment.bedrooms}</td><td>{label(apartment.availability)}</td></tr>)}
-        {tab === "People" && people.map((person) => <tr key={person.id}><td>{person.display_name}</td>
-          <td>{label(person.kind)}</td><td>{person.budget_cents !== null ? rent(person.budget_cents)
-            : "Apartment " + (apartments.get(person.apartment_id || "") || "not listed")}</td></tr>)}
-        {tab === "Work orders" && data.workOrders.items.map((order) => <tr key={order.id}>
-          <td>Apartment {apartments.get(order.apartment_id) || order.apartment_id.slice(0, 8)}</td>
-          <td>{label(order.category)} / {label(order.location)}</td><td>{label(order.priority)}</td>
-          <td><span className={`state-label ${order.status.toLowerCase()}`}>{label(order.status)}</span></td></tr>)}
-        {!rows.length && <tr><td colSpan={4} className="empty-row">No records match these filters.</td></tr>}
-      </tbody>
-    </table></div>
-    {tab === "Customer cases" && <div className="records-footer">
-      <p>Showing {data.journeys.items.length} of {data.journeys.total} cases</p>
-      <div><Button variant="outline" disabled={data.journeys.offset === 0}
-        onClick={() => onPage(Math.max(0, data.journeys.offset - data.journeys.limit))}>Previous</Button>
-      <Button variant="outline" disabled={!data.journeys.has_more}
-        onClick={() => onPage(data.journeys.offset + data.journeys.limit)}>Next</Button></div>
-    </div>}
-    {tab !== "Customer cases" && <p className="records-caption">Showing {rows.length} records.
-      {(tab === "Apartments" && data.apartments.has_more) || (tab === "People" && (data.prospects.has_more || data.residents.has_more))
-        || (tab === "Work orders" && data.workOrders.has_more) ? " More records are available." : ""}</p>}
-  </>;
+  const homes = new Map(apartments.items.map((apartment) => [apartment.id, apartment.unit_label]));
+  const repairs = repairsIn({ requests: { items: data.reports }, orders: workOrders }), emergency = (caseId: string) => { const found = repairs.get(caseId); return !!found?.open && found.urgency === "EMERGENCY"; };
+  const danger = (caseId: string) => dangerIn(repairs.get(caseId)?.reports.map(({ triage }) => triage) ?? []);
+  // The offers came with the list of what needs someone. A list of offers that was cut could miss the open one.
+  const status = ({ id, state }: JourneyRecord) => { const detail = data.leasing.get(id); return caseStatus(state, detail?.offers_truncated ? undefined : detail?.offers, at); };
+  const shown = (count: number, more: boolean) =>
+    <div className="pager"><p>Showing {count} records.{more ? " More records are available." : ""}</p></div>;
+  switch (tab) {
+    case "Apartments": return <>
+      <DataTable label={tab} rows={apartments.items} empty={empty} columns={[
+        { name: "Apartment", cell: (item) => `Apartment ${item.unit_label}` },
+        { name: "Monthly rent", cell: (item) => rent(item.monthly_rent_cents) },
+        { name: "Bedrooms", cell: (item) => item.bedrooms },
+        { name: "Availability", cell: (item) => label(item.availability) }]} />
+      {shown(apartments.items.length, apartments.has_more)}</>;
+    case "People": return <>
+      <DataTable label={tab} rows={people} empty={empty} columns={[
+        { name: "Customer", cell: (item) => item.display_name },
+        { name: "Type", cell: (item) => label(item.kind) },
+        { name: "Budget or apartment", cell: (item) => item.budget_cents !== null ? rent(item.budget_cents)
+          : `Apartment ${homes.get(item.apartment_id || "") || "not listed"}` }]} />
+      {shown(people.length, prospects.has_more || residents.has_more)}</>;
+    case "Work orders": {
+      // An open emergency is never one of those that do not fit in the table.
+      const rows = [...workOrders.items].sort((a, b) => Number(emergency(b.journey_id)) - Number(emergency(a.journey_id))).slice(0, most);
+      return <><DataTable label={tab} rows={rows} empty={empty} columns={[
+        { name: "Apartment", cell: (item) => `Apartment ${homes.get(item.apartment_id) || item.apartment_id.slice(0, 8)}` },
+        { name: "Issue", cell: (item) => issueName(item.category, item.location, danger(item.journey_id)) },
+        { name: "Priority", cell: (item) => <Urgency value={emergency(item.journey_id) ? "EMERGENCY" : item.priority} /> },
+        { name: "Status", cell: (item) => <StatusLabel value={item.status} /> }]} />
+        {shown(rows.length, workOrders.total > rows.length)}</>;
+    }
+    case "Customer cases": return <>
+      <DataTable label={tab} rows={journeys.items} selected={selected} empty={empty} columns={[
+        { name: "Customer", cell: (item) => <button type="button" className="table-link" aria-pressed={selected === item.id}
+          onClick={(event) => onJourney(item.id, event.currentTarget)}>
+          {names.get(item.prospect_id || item.resident_id || "") || "Customer"}</button> },
+        { name: "Case type", cell: (item) => <CaseType workflow={item.workflow} /> },
+        { name: "Status", cell: (item) => { const { value, text } = status(item); return <StatusLabels emergency={emergency(item.id)}><StatusLabel value={value}>{text}</StatusLabel></StatusLabels>; } },
+        { name: "Opened", cell: (item) => <When at={item.created_at} /> }]} />
+      <div className="records-foot"><Pager noun="cases" offset={journeys.offset} size={journeys.limit} more={journeys.has_more} busy={busy} onOffset={onPage}>
+        Showing {journeys.items.length} of {journeys.total} cases</Pager><Link className="text-link" href="/journeys">View all cases</Link></div></>;
+  }
 }

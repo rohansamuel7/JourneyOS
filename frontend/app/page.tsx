@@ -1,10 +1,9 @@
-﻿import { HealthPanel } from "@/components/health-panel";
+import type { Metadata } from "next";
 import { Dashboard } from "@/components/dashboard";
 
+// In full, because the ending the layout adds only reaches the pages below this one.
+export const metadata: Metadata = { title: "Today | JourneyOS" };
+
 export default function OverviewPage() {
-  return <>
-    <div className="page-header"><h1>Dashboard</h1></div>
-    <Dashboard />
-    <HealthPanel />
-  </>;
+  return <Dashboard />;
 }

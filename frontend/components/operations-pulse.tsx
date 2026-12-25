@@ -2,44 +2,54 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Activity, Building2, CircleAlert, Wrench } from "lucide-react";
+import { ArrowDown, Check } from "lucide-react";
+import { TypeIcon } from "@/components/ui/status-label";
+import { When } from "@/components/ui/when";
 import { loadActivity, type RunSummary } from "@/lib/activity-api";
-import { shortTime as utcTime } from "@/lib/presentation";
+import { caseMix } from "@/lib/attention";
 import { label } from "@/lib/format";
+import { mostRecords } from "@/lib/maintenance-api";
 import type { DashboardData } from "@/lib/records";
+import type { TodayData } from "@/lib/today";
+import "./dashboard.css";
 
-export function OperationsPulse({ data, onWorkflow }: { data: DashboardData; onWorkflow: (workflow: string) => void }) {
-  const groups = ["LEASING", "MAINTENANCE"].map((workflow) => ({ name: label(workflow), workflow,
-    journeys: data.journeys.items.filter((journey) => journey.workflow === workflow).length }));
-  const people = new Map([...data.prospects.items, ...data.residents.items].map((person) => [person.id, person.display_name]));
-  const attention = data.journeys.items.filter((journey) => ["AT_RISK", "ESCALATED", "ALTERNATIVE_OFFERED", "TRIAGED"].includes(journey.state));
-  const urgent = data.workOrders.items.filter((order) => order.priority === "URGENT" && !["RESOLVED", "CLOSED"].includes(order.status));
-  return <div className="pulse-grid">
-    <section className="pulse-panel" aria-label="Journey distribution">
-      <header><div><h2>Cases by type</h2></div><Link href="/journeys">View all cases</Link></header>
-      <p className="section-help">{data.journeys.items.length} of {data.journeys.total} cases shown. Choose a type to filter.</p>
-      <div className="case-type-bars">{groups.map((group) => <button key={group.workflow} onClick={() => onWorkflow(group.workflow)}>
-        <span>{group.workflow === "LEASING" ? <Building2 size={18} aria-hidden="true" /> : <Wrench size={18} aria-hidden="true" />}{group.name}</span><strong>{group.journeys}</strong>
-        <span className="case-type-track" aria-hidden="true"><span style={{ width: `${data.journeys.items.length ? group.journeys / data.journeys.items.length * 100 : 0}%` }} /></span>
-      </button>)}</div>
+const parts = [["attention", "Needs attention"], ["underWay", "Under way"], ["finished", "Finished"]] as const;
 
-    </section>
-    <section className="pulse-panel" aria-label="Actionable exceptions"><header><div><h2>Needs your attention</h2></div><CircleAlert size={18} /></header>
-      <div className="attention-list">{attention.length === 0 && urgent.length === 0 && <p className="pulse-empty">No alerts in the cases shown.</p>}
-        {urgent.slice(0,2).map((order) => <Link className="attention-item urgent" key={order.id} href={`/journeys/${order.journey_id}`}><span className="attention-icon"><Wrench size={16} /></span><div><strong>Urgent {label(order.category).toLowerCase()}</strong><small>Review {label(order.status).toLowerCase()} work order</small></div><span className="status-pill failed">Urgent</span></Link>)}
-        {attention.slice(0,3).map((journey) => <Link className="attention-item" key={journey.id} href={`/journeys/${journey.id}`}><span className="attention-icon"><Activity size={16} /></span><div><strong>{people.get(journey.prospect_id || journey.resident_id || "") || "Customer case"}</strong><small>{journey.state === "ALTERNATIVE_OFFERED" ? "Review offer and prospect response" : journey.state === "AT_RISK" ? "Review matching apartments" : "View case and decide what to do next"}</small></div><span className="state-label">{label(journey.state)}</span></Link>)}
-      </div>
-    </section>
-  </div>;
+/** How many cases there are of each kind, and how far they have got, whatever the list below is showing. Choosing a kind shows its cases in that list. `shown` is the kind that is in it now. */
+export function CasesByType({ data: { cases, workOrders }, shown, onShow }: { data: Pick<TodayData, "cases" | "workOrders">; shown: string; onShow: (workflow: string) => void }) {
+  return <section className="mix" aria-label="Journey distribution"><h2 className="sr-only">Cases by type</h2>
+    {caseMix({ journeys: cases, workOrders }).map(({ workflow, total, ...group }) =>
+      <button key={workflow} type="button" className="mix-type" data-kind={workflow} onClick={() => onShow(workflow)}>
+        <span className="mix-name"><TypeIcon workflow={workflow} /><span>{label(workflow)} </span></span>
+        <span className="mix-total"><strong>{total} </strong><span>{cases.has_more ? `of the latest ${mostRecords.toLocaleString("en-US")} cases` : total === 1 ? "case" : "cases"} </span></span>
+        <span className="mix-bar" aria-hidden="true">{parts.map(([key]) => group[key] > 0 && <span key={key} data-part={key} style={{ flexGrow: group[key] }} />)}</span>
+        <span className="mix-parts">{parts.map(([key, name]) => <span key={key}><span data-part={key} aria-hidden="true" />{name} <strong>{group[key]} </strong></span>)}</span>
+        <span className="mix-show">{workflow === shown ? <>Shown below <Check size={18} aria-hidden="true" /></> : <>Show these cases <ArrowDown size={18} aria-hidden="true" /></>}</span>
+      </button>)}
+  </section>;
 }
 
-export function RecentDecisions({ property }: { property: string }) {
-  const [state, setState] = useState<{ items: RunSummary[]; error: string | null } | null>(null);
-  useEffect(() => { const controller = new AbortController(); loadActivity(controller.signal, "", 0)
-    .then((runs) => { if (!controller.signal.aborted) setState({ items: runs.items, error: null }); })
-    .catch(() => { if (!controller.signal.aborted) setState({ items: [], error: "Recent executions could not be loaded." }); });
-    return () => controller.abort(); }, []);
-  return <section className="pulse-panel recent-decisions" aria-label="Recent AI actions"><header><div><h2>Recent AI actions</h2></div><Link href="/activity">View activity</Link></header>
-    {property ? <p className="pulse-empty">AI activity covers all properties. Open AI activity to review actions.</p> : !state ? <p className="pulse-empty" aria-live="polite">Loading AI actions…</p> : state.error ? <p className="pulse-empty" role="alert">{state.error}</p> : state.items.length === 0 ? <p className="pulse-empty">No AI actions yet.</p> : <div className="decision-feed">{state.items.slice(0,4).map((run) => <Link key={run.id} href={`/activity?run=${run.id}`}><span className="decision-icon"><Activity size={16} /></span><div><strong>{label(run.outcome || run.status)}</strong><small>{label(run.workflow)} · {utcTime(run.started_at)}</small></div><span className={`state-label ${run.status.toLowerCase()}`}>{label(run.status)}</span></Link>)}</div>}
+/** Loads again whenever the dashboard has. `data` is here only for that. */
+export function RecentDecisions({ data, property }: { data: DashboardData; property: string }) {
+  const [state, setState] = useState<{ items: RunSummary[]; error?: string }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    loadActivity(controller.signal, "", 0).then((runs) => {
+      if (!controller.signal.aborted) setState({ items: runs.items });
+    }).catch(() => {
+      if (!controller.signal.aborted) setState({ items: [], error: "Recent executions could not be loaded." });
+    });
+    return () => controller.abort();
+  }, [data]);
+  return <section aria-label="Recent AI actions">
+    <div className="recent-head"><h3>Recent AI actions</h3><Link className="text-link" href="/activity">View activity</Link></div>
+    {property ? <p className="recent-empty">AI activity covers all properties. Open AI activity to review actions.</p>
+      : !state ? <p className="recent-empty" aria-live="polite">Loading AI actions…</p>
+        : state.error ? <p className="recent-empty" role="alert">{state.error}</p>
+          : !state.items.length ? <p className="recent-empty">No AI actions yet.</p>
+            : <ul className="rows">{state.items.slice(0, 4).map((run) => <li key={run.id}>
+              <Link className="row" href={`/activity?run=${run.id}`}><TypeIcon workflow={run.workflow} />
+                <div><strong>{label(run.outcome || run.status)}</strong><p>{label(run.workflow)}, {label(run.status).toLowerCase()}</p></div>
+                <When at={run.started_at} /></Link></li>)}</ul>}
   </section>;
 }

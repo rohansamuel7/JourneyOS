@@ -1,3 +1,6 @@
-import { JourneyExplorer } from "@/components/journey-explorer";
+import type { Metadata } from "next";
+import { CasesWorkspace } from "@/components/cases-workspace";
 
-export default function JourneysPage() { return <JourneyExplorer />; }
+export const metadata: Metadata = { title: "Customer cases" };
+
+export default function JourneysPage() { return <CasesWorkspace />; }

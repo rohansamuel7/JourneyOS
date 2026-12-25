@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openRecords } from "./today-page";
 
 const healthRoute = "http://127.0.0.1:8000/api/v1/health";
 
@@ -9,6 +10,7 @@ test("displays the real backend response and a responsive shell", async ({ page,
   expect(health).toEqual({ status: "ok", service: "journeyos-api", version: "0.1.0", model_mode: "mock", live_model_enabled: false });
   console.log("Verified HTTP health contract:", JSON.stringify(health));
   await page.goto("/");
+  await openRecords(page);
   await expect(page.getByRole("status")).toContainText("Connected");
   await expect(page.getByText("Demo mode", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Check connection" })).toBeEnabled();
@@ -25,6 +27,7 @@ test("shows loading until a response arrives", async ({ page }) => {
   const wait = new Promise<void>((resolve) => { release = resolve; });
   await page.route(healthRoute, async (route) => { await wait; await route.continue(); });
   await page.goto("/");
+  await openRecords(page);
   await expect(page.getByRole("status")).toContainText("Connecting...");
   await expect(page.getByRole("button", { name: "Check connection" })).toBeDisabled();
   release();
@@ -35,6 +38,7 @@ test("shows disconnected and can recover with a real retry", async ({ page }) =>
   let disconnected = true;
   await page.route(healthRoute, (route) => disconnected ? route.abort("connectionrefused") : route.continue());
   await page.goto("/");
+  await openRecords(page);
   await expect(page.getByRole("status")).toContainText("Not connected");
   disconnected = false;
   await page.getByRole("button", { name: "Check connection" }).click();
@@ -44,6 +48,7 @@ test("shows disconnected and can recover with a real retry", async ({ page }) =>
 test("shows an error for an unsuccessful backend response", async ({ page }) => {
   await page.route(healthRoute, (route) => route.fulfill({ status: 503, body: "Unavailable" }));
   await page.goto("/");
+  await openRecords(page);
   await expect(page.getByRole("status")).toContainText("Connection problem");
   await expect(page.getByRole("status")).toContainText("503");
 });
@@ -53,6 +58,7 @@ test("rejects a successful HTTP response with an invalid health contract", async
     status: 200, contentType: "application/json", body: JSON.stringify({ status: "ok" }),
   }));
   await page.goto("/");
+  await openRecords(page);
   await expect(page.getByRole("status")).toContainText("Connection problem");
   await expect(page.getByText("Connected", { exact: true })).toHaveCount(0);
 });
@@ -60,5 +66,6 @@ test("rejects a successful HTTP response with an invalid health contract", async
 test("turns an unresponsive service into a disconnected state", async ({ page }) => {
   await page.route(healthRoute, () => {});
   await page.goto("/");
+  await openRecords(page);
   await expect(page.getByRole("status")).toContainText("Not connected", { timeout: 7000 });
 });

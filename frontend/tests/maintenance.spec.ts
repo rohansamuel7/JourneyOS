@@ -1,20 +1,23 @@
 import { expect, test } from "@playwright/test";
 import path from "node:path";
+import { saves } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 
 test("records a routine report, prevents a duplicate, and completes an explicit repair", async ({ page, request }) => {
   const beforeOrders = (await (await request.get(`${api}/work-orders`)).json()).total;
   const beforeDuplicates = (await (await request.get(`${api}/metrics`)).json()).metrics.duplicate_maintenance_work_orders_prevented.value;
-  await page.goto("/");
-  await page.getByRole("button", { name: "Open maintenance" }).click();
+  await page.goto("/maintenance");
   const intake = page.getByRole("region", { name: "Maintenance intake", exact: true });
-  await intake.getByLabel("Describe the issue").fill("The kitchen sink is dripping slowly.");
+  await intake.getByLabel(/^Describe it in .+ words$/).fill("The kitchen sink is dripping slowly.");
   await intake.getByRole("button", { name: "Save report and check urgency", exact: true }).click();
   const detail = page.getByRole("region", { name: "Maintenance request detail", exact: true });
   await expect(detail.getByTestId("maintenance-current-state")).toHaveText("Work order created");
   await expect(detail.getByTestId("maintenance-severity")).toHaveText("Normal");
   expect((await (await request.get(`${api}/work-orders`)).json()).total).toBe(beforeOrders + 1);
+  // A saved report leaves the form, so it is not saved twice by accident. Here the resident writes the same again.
+  await expect(intake.getByLabel(/^Describe it in .+ words$/)).toHaveValue("");
+  await intake.getByLabel(/^Describe it in .+ words$/).fill("The kitchen sink is dripping slowly.");
   await intake.getByRole("button", { name: "Save report and check urgency", exact: true }).click();
   await expect(detail.locator(".maintenance-muted").filter({ hasText: "Received" })).toContainText("Duplicate avoided");
   expect((await (await request.get(`${api}/work-orders`)).json()).total).toBe(beforeOrders + 1);
@@ -28,9 +31,25 @@ test("records a routine report, prevents a duplicate, and completes an explicit 
   await detail.getByLabel("What was repaired?", { exact: true }).fill("Synthetic operator repaired the kitchen sink seal and verified the drip stopped.");
   await detail.getByRole("button", { name: "Mark resolved", exact: true }).click();
   await expect(detail.getByTestId("maintenance-current-state")).toHaveText("Resolved");
-  await detail.getByLabel("Resident feedback", { exact: true }).fill("The synthetic repair is complete and the sink is working.");
-  await detail.getByRole("button", { name: "Save resident feedback", exact: true }).click();
-  await expect(detail.getByRole("region", { name: "Recorded resident feedback", exact: true })).toContainText("sink is working");
+  // No rating is chosen at first, and without a choice nothing is saved.
+  const words = detail.getByLabel("Resident feedback", { exact: true }), rating = detail.getByLabel("Resident rating", { exact: true });
+  const save = detail.getByRole("button", { name: "Save resident feedback", exact: true }), recorded = detail.getByRole("region", { name: "Recorded resident feedback", exact: true }), sent = saves(page);
+  await expect(rating).toHaveValue("");
+  await words.fill("The synthetic repair is complete and the sink is working.");
+  await save.click();
+  await expect(detail.getByRole("alert")).toHaveText("Choose a rating first, or “Not provided” if they gave none.");
+  await expect(rating).toBeFocused();
+  await rating.selectOption("4 out of 5");
+  await expect(detail.getByRole("alert")).toHaveCount(0);
+  await save.click();
+  await expect(recorded).toContainText("sink is working");
+  await expect(words).toHaveValue(""); // Left there, it could be saved twice.
+  await expect(rating).toHaveValue("");
+  await words.fill("They gave no rating.");
+  await rating.selectOption("Not provided");
+  await save.click();
+  await expect(recorded).toContainText("They gave no rating.");
+  expect(sent.map((body) => body.rating)).toEqual([4, null]);
   await detail.getByRole("button", { name: "Close case", exact: true }).click();
   await expect(detail.getByTestId("maintenance-current-state")).toHaveText("Closed");
   await detail.locator("summary").filter({ hasText: /^Technical details$/ }).first().click();
@@ -40,16 +59,17 @@ test("records a routine report, prevents a duplicate, and completes an explicit 
   const saved = await (await request.get(`${api}/work-orders/${report.work_order_id}`)).json();
   expect(saved.work_order.status).toBe("CLOSED");
   expect(saved.resolution_details).toContain("verified the drip stopped");
-  expect(saved.feedback[0].comment).toContain("sink is working");
+  expect(saved.feedback.find((item: { rating: number | null }) => item.rating === 4).comment).toContain("sink is working");
   expect(saved.requests.total).toBe(2);
+  await page.goto("/journeys");
+  const row = page.getByRole("row").filter({ has: page.locator(`a[href="/journeys/${report.journey_id}"]`) });
+  await expect(row.locator('[data-name="Latest update"]')).toHaveText("Case closed");
 });
 
 test("escalates an emergency internally and displays truthful safety guidance", async ({ page, request }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Open maintenance" }).click();
+  await page.goto("/maintenance");
   const intake = page.getByRole("region", { name: "Maintenance intake", exact: true });
-  await intake.locator("summary").filter({ hasText: /^Example messages$/ }).click();
-  await intake.getByRole("button", { name: "Emergency electrical example" }).click();
+  await page.getByRole("region", { name: "Example messages", exact: true }).getByRole("button", { name: "Emergency electrical example" }).click();
   await intake.getByRole("button", { name: "Save report and check urgency", exact: true }).click();
   const detail = page.getByRole("region", { name: "Maintenance request detail", exact: true });
   await expect(detail.getByTestId("maintenance-current-state")).toHaveText("Urgent review");
@@ -81,12 +101,12 @@ test("keeps an uncertain maintenance event key for replay without repeated effec
       await route.abort("connectionreset");
     } else await route.continue();
   });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Open maintenance" }).click();
+  await page.goto("/maintenance");
   const intake = page.getByRole("region", { name: "Maintenance intake", exact: true });
-  await intake.getByLabel("Describe the issue").fill("The bedroom air conditioning is making a rattling noise.");
+  await intake.getByLabel(/^Describe it in .+ words$/).fill("The bedroom air conditioning is making a rattling noise.");
   await intake.getByRole("button", { name: "Save report and check urgency", exact: true }).click();
   await expect(intake.getByRole("button", { name: "Retry last action" })).toBeVisible();
+  await expect(intake.getByRole("alert")).toHaveText(/could not confirm that this was saved.*Retry last action$/);
   await expect(intake.getByRole("button", { name: "Save report and check urgency", exact: true })).toBeDisabled();
   const before = await (await request.get(`${api}/maintenance-requests?limit=100`)).json();
   const beforeOrders = await (await request.get(`${api}/work-orders`)).json();
@@ -102,8 +122,7 @@ test("keeps an uncertain maintenance event key for replay without repeated effec
 test("rejects malformed maintenance context without showing operational controls", async ({ page }) => {
   await page.route("**/api/v1/residents/*/context?*", (route) => route.fulfill({ status: 200,
     contentType: "application/json", body: JSON.stringify({ nodes: [{ id: "invalid" }], edges: [] }) }));
-  await page.goto("/");
-  await page.getByRole("button", { name: "Open maintenance" }).click();
+  await page.goto("/maintenance");
   await page.getByRole("table", { name: "Maintenance reports", exact: true }).getByRole("button").first().click();
   const detail = page.getByRole("region", { name: "Maintenance request detail", exact: true });
   await expect(detail.getByRole("alert")).toContainText("Maintenance details could not be loaded");

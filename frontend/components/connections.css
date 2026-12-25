@@ -1,0 +1,38 @@
+/* How records connect inside a leasing or maintenance panel: the chosen record, and a line to each neighbour. */
+@layer components {
+  /* Laid out by its own width, because it also sits inside narrower leasing and maintenance panels. */
+  .connections { container-type: inline-size; display: grid; align-content: start; gap: 16px; min-width: 0; }
+  .connections .toolbar { min-height: var(--control); }
+  .connection-map { --card: 64px; display: grid; grid-template-columns: minmax(200px, 4fr) minmax(0, 11fr); }
+  .context-node { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; height: var(--card); padding: 0 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); text-align: left; }
+  .context-node > span:last-child { display: grid; min-width: 0; line-height: 1.35; }
+  .context-node small { color: var(--muted-text); font-size: 1rem; }
+  .context-node strong { font-weight: 600; }
+  .context-node :is(small, strong) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.context-node:hover { border-color: var(--border-strong); background: var(--surface-muted); }
+  .context-node-root { border-color: var(--border-strong); }
+  .connection-focus > p { margin-top: 8px; color: var(--muted-text); }
+
+  /* The line leaves the middle of the chosen card and reaches the middle of every row. */
+  .neighborhood-connections { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .neighborhood-connections > li:not(.hint) { position: relative; display: grid; grid-template-columns: minmax(0, 172px) minmax(0, 1fr); gap: 16px; align-items: center; min-height: var(--card); padding-left: 48px; }
+  .neighborhood-connections > li:not(.hint)::before { content: ""; position: absolute; left: 0; top: calc(var(--card) / 2); width: 40px; border-top: 2px solid var(--border); }
+  .neighborhood-connections > li:not(.hint, :first-child)::before { left: 20px; width: 20px; }
+  .neighborhood-connections > li:not(.hint, :first-child)::after { content: ""; position: absolute; left: 20px; top: calc(var(--card) / -2 - 8px); height: calc(var(--card) + 10px); border-left: 2px solid var(--border); }
+  .neighborhood-connections > .hint { padding: 20px 0 0 16px; }
+  .connection-label { color: var(--muted-text); }
+
+  @container (max-width: 700px) {
+    .connection-map { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .neighborhood-connections > li:not(.hint) { padding-left: 28px; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    .neighborhood-connections > li:not(.hint)::before, .neighborhood-connections > li:not(.hint, :first-child)::before { left: 0; width: 20px; }
+    .neighborhood-connections > li:not(.hint, :first-child)::after { left: 0; }
+  }
+  @container (max-width: 460px) {
+    .neighborhood-connections { gap: 12px; }
+    .neighborhood-connections > li:not(.hint) { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .neighborhood-connections > li:not(.hint)::before { top: 12px; }
+    .neighborhood-connections > li:not(.hint, :first-child)::before { top: 12px; }
+    .neighborhood-connections > li:not(.hint, :first-child)::after { top: -100px; height: 113px; }
+  }
+}

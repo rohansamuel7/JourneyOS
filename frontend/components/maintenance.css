@@ -1,0 +1,126 @@
+/* Maintenance: the floor plan and the form for a new report, then the open work beside the chosen report. The sizes of the first three are those of the approved design. */
+@layer components {
+  .repairs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+  .page-header:has(+ .repairs) { padding-inline: 12px; }
+  .repair-counts { color: var(--muted-text); }
+  .repair-counts > strong { color: var(--foreground); }
+  .repair-row { display: flex; flex-wrap: wrap; gap: var(--gap); }
+  .repair-wide { flex: 3 1 440px; }
+  .repair-slim { flex: 2 1 340px; }
+
+  /* Each room has one color, in the plan and on the tiles in the list. */
+  [data-room="KITCHEN"] { --room: var(--yellow); }
+  [data-room="BATHROOM"] { --room: var(--mint); }
+  [data-room="BEDROOM"] { --room: var(--pink); }
+  [data-room="LIVING_AREA"] { --room: var(--sky); }
+
+  /* The floor plan. In a low window the rooms are a little lower than drawn, so the open work below them still shows. */
+  .plan { display: flex; flex: 3 1 420px; flex-direction: column; gap: 16px; min-width: 0; padding: 24px 28px 28px; border-radius: var(--radius-block); background: var(--coral); color: var(--block-text); font-size: 0.9375rem; font-weight: 600; line-height: normal; }
+  .plan-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+  :is(.plan, .report-form) h2 { font-size: 1.625rem; letter-spacing: 0; line-height: normal; }
+  .plan-rooms { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(clamp(128px, 19.3dvh, 158px), 1fr); gap: 8px; border: 8px solid var(--block-text); border-radius: 20px; background: var(--block-text); }
+  .room { position: relative; display: flex; grid-column: span 2; align-items: flex-start; min-width: 0; padding: 14px 16px; border-radius: 10px; background: var(--room); font-size: 1rem; font-weight: 700; text-align: left; box-shadow: 0 0 0 6px var(--block-text); }
+  .room:is([data-room="KITCHEN"], [data-room="LIVING_AREA"]) { grid-column: span 3; }
+  .room:hover { filter: brightness(1.06); }
+  /* The frame reaches 1px past the edge. Right on it, a hairline of the room's color would show around the frame. Windows high contrast has its own frame. */
+  @media (forced-colors: none) {
+    .room[aria-pressed="true"]::after { content: ""; position: absolute; inset: -1px; border: 6px solid var(--block-text); border-radius: 11px; }
+  }
+  .room > svg { position: absolute; right: 12px; bottom: 12px; width: 62%; max-width: 150px; fill: none; stroke: var(--block-text); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  .room-count { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px; background: var(--block-text); color: var(--block-surface); font-size: 0.875rem; font-weight: 700; }
+  .room > .room-count { position: absolute; top: 10px; right: 10px; }
+  .plan-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+  .plan-other { display: flex; align-items: center; gap: 10px; min-height: var(--control); padding: 0 8px 0 18px; border-radius: 22px; background: var(--block-surface); font-weight: 700; }
+  .plan-other:not(:has(.room-count)) { padding-right: 18px; }
+  /* What can be picked here grows a little under the pointer, and once more while it is pressed. That second step is quick, so a short tap on a phone shows it too. A room's shadow is the wall around it, which grows with it. */
+  .plan { --pointed: 1.04; --pressed: 1.05; }
+  /* A wide room grows by less, so it does not cover the number in the room beside it. */
+  @container page (min-width: 1400px) { .plan { --pointed: 1.02; --pressed: 1.03; } }
+  .room, .plan-other { transition: 160ms ease-out; transition-property: background-color, color, filter, scale; }
+  @media (prefers-reduced-motion: no-preference) {
+    @media (hover: hover) { :is(.room, .plan-other):hover { z-index: 1; scale: var(--pointed); } }
+    :is(.room, .plan-other):active { z-index: 1; scale: var(--pressed); transition-duration: 60ms; }
+  }
+  .plan-other[aria-pressed="true"] { background: var(--block-text); color: var(--block-surface); }
+  .plan-other[aria-pressed="true"] > .room-count { background: var(--block-surface); color: var(--block-text); }
+
+  /* The form beside it. */
+  .report-form { display: flex; flex: 2 1 340px; min-width: 0; padding: 24px 26px 26px; border-radius: var(--radius-block); background: var(--surface); line-height: normal; }
+  .report-form > form { display: flex; flex: 1; flex-direction: column; gap: 14px; min-width: 0; }
+  .report-form label { color: var(--muted-text); font-size: 0.9375rem; }
+  .report-form textarea { flex: 1 0 116px; min-height: 116px; padding: 14px 16px; border-color: var(--border); border-radius: 16px; background: var(--background); font-size: 1.0625rem; line-height: 1.4; }
+  .report-form form > p { color: var(--muted-text); font-size: 0.875rem; line-height: 1.45; }
+  .report-form .task-missing { color: var(--danger-text); }
+  /* An empty place for the next hint takes no space. */
+  .report-hint:empty { position: absolute; }
+  .report-form .text-link { align-self: flex-start; font-size: 0.9375rem; }
+
+  /* The open work, and beside it the chosen report. */
+  .repair-list { container-type: inline-size; flex: 1 1 340px; min-width: 0; padding: 18px 16px; border-radius: var(--radius-block); background: var(--surface); }
+  .repair-list > .task-head { padding-bottom: 8px; }
+  .repair-list .task { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px 14px; padding: 12px 14px; }
+  .repair-tile { align-self: start; width: 44px; height: 44px; border-radius: 14px; background: var(--room, var(--muted)); }
+  .repair-chips { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+  .task-chip[data-state] { background: var(--info-surface); color: var(--info-text); }
+  .repair-none { padding: 22px 14px; color: var(--muted-text); }
+  .task-note.repair-hidden { color: var(--foreground); }
+  .task-note.repair-hidden > svg { color: var(--danger-text); }
+  .repair-panel { flex: 3 1 440px; align-self: flex-start; min-width: 0; border-radius: var(--radius-block); background: var(--surface); overflow: clip; scroll-margin-top: 20px; }
+  .repair-row:has(> .repair-panel) > .repair-list { flex-grow: 2; }
+  /* The chosen report is much longer than the list, so the list stays in view beside it. Only its rows scroll, so a note about an emergency stays too. Their edge of 7px has room for the focus ring. */
+  @container page (min-width: 840px) {
+    .repair-row:has(> .repair-panel) > .repair-list { position: sticky; top: 20px; display: flex; flex-direction: column; align-self: flex-start; max-height: max(420px, 100dvh - 40px); }
+    .repair-row:has(> .repair-panel) > .repair-list > ul { margin: -7px; padding: 7px; overflow-y: auto; }
+    .repair-list > .task-more { align-self: flex-start; }
+  }
+  @container (max-width: 520px) {
+    .repair-list .task { grid-template-columns: 44px minmax(0, 1fr); }
+    .repair-chips { grid-column: 2; }
+  }
+
+  .repair-details { container-type: inline-size; }
+  .repair-details h3 { font-size: 1.125rem; }
+  .repair-details > .data-error { margin: 22px 28px; }
+  .repair-details .task-form { margin-top: 0; }
+  .repair-details > .task-top { position: relative; }
+  .repair-details > .task-top > div { padding-right: 36px; }
+  .repair-close { position: absolute; top: 10px; right: 16px; display: grid; place-items: center; width: var(--control); height: var(--control); border-radius: 12px; }
+  .repair-close:hover { background: color-mix(in srgb, var(--block-text) 10%, transparent); }
+  .repair-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: -4px; }
+  .repair-words { display: grid; gap: 8px; justify-items: start; }
+  /* Today shows the first lines of a message. Here it is whole. */
+  .repair-words > blockquote > p.repair-message { display: block; }
+
+  /* The blocks below. What an emergency is about can be long, and it ends with the room, so it takes more lines instead of being cut. Between a laptop and a tablet the apartment moves under the name and an outcome may take two lines, so every detail stays in view. */
+  .report-table { --edge: 14px; padding: 8px 2px; }
+  .report-table td.wide { white-space: normal; overflow-wrap: normal; }
+  .report-home { display: none; color: var(--muted-text); }
+  [data-layout="fewer"] .report-home { display: block; margin-top: 4px; }
+  /* The name's focus ring ends above the apartment. The name itself stays on the line of its row. */
+  .report-table [data-layout="fewer"] .table-link { align-items: flex-end; margin-block: -18px -2px; padding-bottom: 2px; }
+  [data-layout="fewer"] .report-outcome { min-width: 96px; white-space: normal; overflow-wrap: normal; }
+  .repair-example { gap: 2px; align-content: start; text-align: left; }
+  @container (min-width: 480px) { .repair-examples { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .repair-example:hover { background: var(--accent-soft); }
+  .repair-slim > .select > select { border-color: var(--block-text); color: var(--foreground); }
+  :is(.plan-other, .repair-example, .repair-slim select):focus-visible { box-shadow: 0 0 0 2px var(--block-surface), 0 0 0 7px var(--block-text); }
+
+  @media (max-width: 700px) {
+    .room > .room-count { top: auto; right: auto; bottom: 10px; left: 10px; }
+  }
+  @media (max-width: 600px) {
+    .plan { padding: 22px 16px 18px; }
+    .plan-head { padding-inline: 6px; }
+    .room { padding: 12px; }
+    /* Leaves the corner of a narrow room to its number. */
+    .room > svg { right: 8px; width: 54%; }
+    .report-form { padding: 22px 20px; }
+    /* Leaves room for each value beside its name, also on a narrow phone. */
+    .color-block:has(> .report-table) { padding-inline: 14px; }
+  }
+  /* On the smallest phones all four rooms are the same size, so their names stay whole. */
+  @container page (max-width: 350px) {
+    .plan-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .room.room { grid-column: auto; }
+  }
+}

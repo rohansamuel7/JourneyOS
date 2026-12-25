@@ -1,8 +1,14 @@
-"use client";
-
+import type { Metadata } from "next";
 import { LeasingWorkspace } from "@/components/leasing-workspace";
+import { PageHeader } from "@/components/ui/page-header";
 
-export default function LeasingPage() {
-  return <><div className="page-header"><h1>Leasing</h1></div>
-    <LeasingWorkspace onChange={() => { /* This workspace refreshes its own records. */ }} /></>;
+export const metadata: Metadata = { title: "Leasing" };
+
+/** `?case=` opens that case's work first. Its own page links here. */
+export default async function LeasingPage({ searchParams }: { searchParams: Promise<{ case?: string }> }) {
+  const { case: chosen } = await searchParams;
+  return <>
+    <PageHeader title="Find them a home they'll say yes to." />
+    <LeasingWorkspace chosen={typeof chosen === "string" ? chosen : undefined} />
+  </>;
 }

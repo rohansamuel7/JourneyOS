@@ -1,3 +1,6 @@
-import { GraphExplorer } from "@/components/graph-explorer";
+import type { Metadata } from "next";
+import { ConnectionsWorkspace } from "@/components/connections-workspace";
 
-export default function ContextPage() { return <GraphExplorer />; }
+export const metadata: Metadata = { title: "Customer connections" };
+
+export default function ContextPage() { return <ConnectionsWorkspace />; }

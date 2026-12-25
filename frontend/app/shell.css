@@ -1,0 +1,100 @@
+/* The menu, the switch between day and night, and the column every page sits in. */
+@layer components {
+  /* The menu is 236.56px wide, and wider when someone sets larger text in the browser. */
+  .workspace-shell { display: grid; grid-template-columns: calc(136.56px + 6.25rem) minmax(0, 1fr); min-height: 100dvh; }
+  .skip-link { position: fixed; left: 16px; top: -100px; z-index: 100; padding: 12px 16px; border-radius: var(--radius-control); background: var(--primary); color: var(--primary-foreground); font-weight: 700; }
+  .skip-link:focus { top: 16px; }
+
+  /* The menu is a card that stays in view. In a window too short for it, it scrolls by itself. It is painted last, because words painted after something that stays in view are drawn less sharply. */
+  .sidebar { position: sticky; z-index: 1; top: 20px; display: flex; flex-direction: column; gap: 14px; height: calc(100dvh - 48px); margin: 20px 0 28px 20px; padding: 18px 12px 12px; border-radius: var(--radius-block); background: var(--surface); overflow-y: auto; scrollbar-width: thin; }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 0 8px; font-family: var(--font-heading); font-size: 1.375rem; font-weight: 700; letter-spacing: -0.01em; line-height: 40px; }
+  .brand > svg { flex-shrink: 0; width: 40px; height: 40px; }
+  #workspace-menu { display: flex; flex: 1; flex-direction: column; gap: 14px; }
+  .sidebar nav { display: grid; gap: 14px; }
+  .nav-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .nav-group + .nav-group::before { content: ""; height: 2px; margin: 0 8px 10px; border-radius: 1px; background: var(--border); }
+  .nav-group a { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 12px 0 8px; border-radius: 16px; font-size: 0.9375rem; font-weight: 600; line-height: normal; }
+  .nav-group a:hover { background: var(--background); }
+  .nav-icon { display: grid; flex-shrink: 0; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--area); color: var(--block-text); transition: rotate 160ms ease-out, scale 160ms ease-out; }
+  .nav-icon > svg { width: 19px; height: 19px; }
+  .nav-count { display: grid; place-items: center; min-width: 26px; height: 26px; margin-left: auto; padding: 0 7px; border-radius: 13px; background: var(--background); font-size: 0.8125rem; font-weight: 700; }
+  /* The page you are on is filled with its own color. The words, tile and count change with it, so color is not the only sign. */
+  .nav-group a[aria-current="page"] { background: var(--area); color: var(--block-text); font-weight: 700; }
+  [aria-current="page"] > .nav-icon { background: var(--block-surface); }
+  [aria-current="page"] > .nav-count { background: var(--block-text); color: var(--block-surface); }
+  [data-area="today"], [data-area="performance"] { --area: var(--yellow); }
+  [data-area="leasing"] { --area: var(--blue); }
+  [data-area="maintenance"] { --area: var(--coral); }
+  [data-area="cases"] { --area: var(--pink); }
+  [data-area="connections"] { --area: var(--mint); }
+  [data-area="activity"] { --area: var(--sky); }
+
+  .sidebar-foot { display: grid; gap: 8px; margin-top: auto; color: var(--muted-text); }
+  .sidebar-foot > span { padding: 0 8px; line-height: 24px; }
+  /* The drawing takes what the rest of the menu, 536px with its margins, leaves in the window. It needs 142px, and more with
+     larger text, or the houses would stand behind the words. */
+  .theme-toggle { position: relative; width: 100%; height: clamp(106px + 2.25rem, 100dvh - 536px, 176px); border-radius: 20px; background: var(--hero); color: var(--hero-text); font-size: 0.9375rem; font-weight: 700; text-align: left; overflow: hidden; }
+  .theme-toggle, .theme-toggle * { transition: background-color 400ms, fill 400ms, scale 200ms; }
+  .theme-toggle > [data-to] { position: absolute; z-index: 1; left: 16px; top: 23px; line-height: 20px; }
+  :root[data-theme="dark"] [data-to="dark"], :root:not([data-theme="dark"]) [data-to="light"] { display: none; }
+  .orb { position: absolute; right: 16px; top: 14px; width: 38px; height: 38px; border-radius: 50%; background: var(--orb); }
+  .theme-toggle > svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 124px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .nav-group a:hover { translate: 3px; }
+    .nav-group a:hover > .nav-icon { rotate: -8deg; scale: 1.08; }
+    .theme-toggle:hover > .orb { scale: 1.15; }
+  }
+  @media (prefers-reduced-motion: reduce) { .theme-toggle:hover > [data-to] { text-decoration: underline; } }
+  .mobile-menu { display: none; align-items: center; gap: 8px; min-height: var(--control); margin-left: auto; padding: 0 14px; border-radius: var(--radius-control); background: var(--background); font-weight: 600; }
+  .mobile-menu:hover { background: var(--muted); }
+
+  /* Pages measure themselves by this column, because the menu takes a share of the window. */
+  .main-column { container: page / inline-size; min-width: 0; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--gap); padding: 20px var(--gutter) 28px; }
+
+  .page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 32px; padding: 16px 0 4px; }
+  /* The words wrap before the actions beside them move to a line of their own. */
+  .page-heading { flex: 1 1 320px; min-width: 0; }
+  .page-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .page-heading > p { max-width: 76ch; margin-top: 8px; color: var(--muted-text); }
+  .page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .back-link { display: inline-flex; align-items: center; gap: 4px; min-height: var(--control); margin: -12px 0 0 -4px; color: var(--muted-text); font-weight: 600; }
+  .back-link:hover { color: var(--foreground); }
+
+  /* A short window first makes the links less tall, then the drawing. Where that is not enough, and on every narrow
+     screen, the drawing goes and the switch is one bar. */
+  @media (max-height: 753px) and (min-width: 901px) { .nav-group a { min-height: var(--control); } }
+  @media (max-height: 640px) and (min-width: 901px) { .sidebar, #workspace-menu, .sidebar nav { gap: 8px; } }
+  @media (height < calc(642px + 2.25rem)), (max-width: 900px) {
+    .theme-toggle { height: 66px; }
+    .theme-toggle > svg { display: none; }
+  }
+  @media (max-width: 900px) {
+    .workspace-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .sidebar { container: menu / inline-size; position: static; flex-flow: row wrap; align-items: center; height: auto; margin: var(--gutter) var(--gutter) 0; padding: 12px; }
+    .mobile-menu { display: flex; }
+    #workspace-menu { display: none; flex-basis: 100%; }
+    #workspace-menu.menu-open { display: flex; }
+    .sidebar-foot > span { display: none; }
+    /* Both groups share two columns, each as wide as its longest name. */
+    .sidebar nav { grid-template-columns: repeat(2, auto); }
+    .nav-group { grid-column: 1 / -1; grid-template-columns: subgrid; }
+    .nav-group + .nav-group::before { grid-column: 1 / -1; }
+  }
+  @media (max-width: 600px) {
+    .nav-group a { gap: 7px; padding: 0 5px; font-size: 0.875rem; }
+    .nav-icon { width: 30px; height: 30px; }
+    .nav-count { min-width: 22px; height: 22px; padding: 0 4px; }
+    .page-title:has(.state-label) { padding-bottom: 8px; }
+    .page-actions { width: 100%; }
+    /* Two actions share the line. Their names say enough, so the icons give up their space. */
+    .page-actions > :not(:only-child) { flex: 1 1 auto; }
+    .page-actions > :not(:only-child) svg { display: none; }
+  }
+  /* Too narrow for the longest names side by side: on the smallest phones, far zoomed in or with larger text. */
+  @container menu (max-width: 19.25rem) {
+    .brand { gap: 8px; padding: 0; font-size: 1.125rem; }
+    .brand > svg { width: 34px; height: 34px; }
+    .sidebar nav { grid-template-columns: minmax(0, 1fr); }
+  }
+}

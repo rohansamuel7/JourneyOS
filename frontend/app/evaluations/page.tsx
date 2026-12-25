@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import { EvaluationResults } from "@/components/evaluation-results";
+import { PageHeader } from "@/components/ui/page-header";
+
+export const metadata: Metadata = { title: "AI performance" };
 
 export default function EvaluationsPage() {
-  return <><div className="page-header"><div><h1>AI performance</h1><p>Check how the application handles sample customer cases.</p></div></div>
-    <EvaluationResults /></>;
+  return <>
+    <PageHeader title="AI performance" />
+    <EvaluationResults />
+  </>;
 }

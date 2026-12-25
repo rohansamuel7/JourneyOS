@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, LoaderCircle, RefreshCw, Unplug, TriangleAlert } from "lucide-react";
+import { RefreshCw, Unplug, TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { StatusDot } from "@/components/ui/status-label";
 import { getHealth, HealthError, type HealthResponse } from "@/lib/api";
+import "./dashboard.css";
 
 type Connection =
   | { kind: "loading" }
-  | { kind: "connected"; health: HealthResponse; checkedAt: string }
+  | { kind: "connected"; health: HealthResponse }
   | { kind: "disconnected" | "error"; message: string };
 
 export function HealthPanel() {
@@ -18,9 +20,7 @@ export function HealthPanel() {
   useEffect(() => {
     const controller = new AbortController();
     getHealth(controller.signal).then((health) => {
-      if (!controller.signal.aborted) {
-        setConnection({ kind: "connected", health, checkedAt: new Date().toLocaleTimeString() });
-      }
+      if (!controller.signal.aborted) setConnection({ kind: "connected", health });
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) {
         setConnection(error instanceof HealthError
@@ -34,19 +34,18 @@ export function HealthPanel() {
   const loading = connection.kind === "loading";
   const title = connected ? "Connected" : loading ? "Connecting..."
     : connection.kind === "disconnected" ? "Not connected" : "Connection problem";
-  const Icon = connected ? CheckCircle2 : loading ? LoaderCircle
-    : connection.kind === "disconnected" ? Unplug : TriangleAlert;
+  const Icon = connected || loading ? StatusDot : connection.kind === "disconnected" ? Unplug : TriangleAlert;
   function refresh() {
     setConnection({ kind: "loading" });
     setAttempt((value) => value + 1);
   }
-  return <section className="connection-strip" aria-labelledby="health-heading">
-    <h2 id="health-heading" className="sr-only">Service health</h2>
+  return <section className="connection" aria-labelledby="health-heading">
+    <h3 id="health-heading">Service health</h3>
     <div className={`connection-status ${connection.kind}`} role="status" aria-live="polite">
-      <Icon aria-hidden="true" className={loading ? "animate-spin" : ""} size={16} /><span>{title}</span>
+      <Icon aria-hidden="true" size={18} /><span>{title}</span>
       {(connection.kind === "error" || connection.kind === "disconnected") && <p>{connection.message}</p>}
     </div>
-    {connected && <span className="connection-mode">{connection.health.model_mode === "mock" ? "Demo mode" : "Live"}</span>}
+    {connected && <span>{connection.health.model_mode === "mock" ? "Demo mode" : "Live"}</span>}
     <Button variant="outline" onClick={refresh} disabled={loading}><RefreshCw aria-hidden="true" /> Check connection</Button>
   </section>;
 }

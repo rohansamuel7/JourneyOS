@@ -21,5 +21,5 @@ export type MaintenanceBundle = { detail: MaintenanceOrderDetail | null; journey
   context: MaintenanceContext; history: LeasingHistory };
 export type MaintenanceResult = { event_id: string; journey_id: string; run_status: string; outcome: string; reply: string;
   needs_review: boolean; partial_effects: boolean; request_id: string | null; work_order_id: string | null; triage: Triage | null };
-export type MaintenanceCommand = "START_WORK" | "RESOLVE_WORK" | "CLOSE_WORK" | "ESCALATE_WORK";
+export type MaintenanceCommand = "START_WORK" | "RESOLVE_WORK" | "CLOSE_WORK" | "ESCALATE_WORK" | "REVIEW_WORK";
 export type MaintenanceOperation = PendingMutation;

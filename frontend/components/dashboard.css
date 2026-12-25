@@ -1,0 +1,105 @@
+/* Today, below the day's work: solid blocks in the same columns as the four cards, and then every record. */
+@layer components {
+  .pulse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .trend, .mix { grid-column: span 2; }
+  .mix { display: grid; grid-template-columns: subgrid; }
+  .trend, .mix-type { border-radius: var(--radius-block); color: var(--block-text); }
+
+  /* The chart. The plot takes whatever height the blocks beside it need. The least height is that of the whole chart, so nothing moves when it arrives. */
+  .trend { container-type: inline-size; display: flex; flex-direction: column; min-height: 318px; background: var(--sky); }
+  .trend:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .trend-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; padding: 24px 28px 0; }
+  .trend-empty { padding: 16px 28px 28px; }
+  .plot { --counts: 30px; position: relative; flex: 1 1 180px; cursor: crosshair; touch-action: pan-y; margin: 28px 36px 58px calc(28px + var(--counts)); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  .plot > * { pointer-events: none; }
+  .plot-line { position: absolute; inset-inline: 0; border-top: 1px solid color-mix(in srgb, var(--block-text) 10%, transparent); }
+  .plot-line > span { position: absolute; left: calc(-1 * var(--counts)); translate: 0 -50%; }
+  .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .plot :is(polyline, path) { fill: none; stroke: var(--block-text); stroke-width: 6; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+  .plot path { stroke-width: 12; }
+  .plot-cursor { position: absolute; inset-block: 0; width: 1px; background: var(--block-text); }
+  .plot-dot { position: absolute; width: 18px; height: 18px; border-radius: 50%; background: var(--coral-strong); translate: -50% 50%; }
+  .plot-time { position: absolute; top: calc(100% + 14px); translate: -50%; white-space: nowrap; }
+  .plot-now { right: 0; translate: 0; font-weight: 600; }
+  @container (max-width: 400px) { .plot-time[data-late] { display: none; } }
+  @container (max-width: 300px) { .plot-time:nth-child(even of .plot-time:not(.plot-now)) { display: none; } }
+  /* The keyboard brings the whole block into view, not only the plot. */
+  .plot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; scroll-margin-block: 120px 72px; }
+
+  /* One block for each kind of work. The bar and its words stand on the bottom, so both blocks end alike. */
+  .mix-type { display: grid; grid-template-rows: auto 1fr auto auto auto; gap: 14px; scroll-margin-block: 16px; padding: 22px 24px 24px; background: var(--chart-1); font-size: 0.9375rem; line-height: normal; text-align: left; }
+  .mix-type[data-kind="MAINTENANCE"] { background: var(--chart-2); }
+  .mix-name { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 1rem; font-weight: 700; }
+  .mix-name > .type-icon { width: 36px; height: 36px; margin: 0; border-radius: 12px; background: var(--block-surface); }
+  .mix-total { display: flex; flex-wrap: wrap; align-content: start; align-items: baseline; gap: 4px 10px; font-weight: 600; }
+  .mix-total > strong { font-family: var(--font-heading); font-size: 5.25rem; letter-spacing: -0.04em; line-height: 1; }
+  .mix-bar { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; }
+  .mix-bar:empty { background: color-mix(in srgb, var(--block-surface) 40%, transparent); }
+  .mix-parts { display: grid; gap: 6px; }
+  .mix-parts > span { display: flex; align-items: center; gap: 8px; }
+  .mix-parts strong { margin-left: auto; }
+  .mix-parts [data-part] { width: 10px; height: 10px; border-radius: 50%; }
+  .mix-show { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  [data-part="attention"] { background: var(--block-text); }
+  [data-part="underWay"] { background: var(--blue-shade); }
+  [data-kind="MAINTENANCE"] [data-part="underWay"] { background: var(--coral-shade); }
+  [data-part="finished"] { background: var(--block-surface); }
+
+  /* Every record. Closed it is a single line. The words inside start where those of "Needs you" do. */
+  .all-records { scroll-margin-top: 16px; padding: 16px; border-radius: var(--radius); background: var(--surface); }
+  .records-head { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; padding: 0 14px; border-radius: 16px; }
+  .records-head button { min-height: var(--control); scroll-margin-block: 32px; }
+  .records-head button::after { content: ""; position: absolute; inset: -16px; border-radius: var(--radius); }
+  /* Open, its ring has to end above the tabs. */
+  .records-head button[aria-expanded="true"]::after { bottom: -8px; }
+  .records-head button:focus-visible { outline: none; }
+  .records-head button:focus-visible::after { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .records-head > p { color: var(--muted-text); }
+  .records-head > svg { align-self: center; margin-left: auto; transition: rotate 160ms ease-out; }
+  .records-head:has([aria-expanded="true"]) > svg { rotate: 180deg; }
+  .records-body { --edge: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 16px 14px; }
+  .records-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: var(--field); margin-bottom: -16px; padding-inline: var(--edge); }
+  .records-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; padding-inline: var(--edge); }
+  .records-foot > .pager { flex: auto; padding-inline: 0; }
+
+  .recent-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding: 0 var(--edge) 10px; }
+  .recent-head h3, .connection h3 { color: var(--foreground); font-size: 1.125rem; }
+  .recent-empty { padding: 8px var(--edge); color: var(--muted-text); }
+  .history > .columns { gap: 20px 48px; padding: 6px var(--edge) 0; }
+  .history .log > li { border: 0; }
+
+  .connection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-inline: var(--edge, 0); color: var(--muted-text); }
+  .connection > button { margin-left: auto; }
+  .connection-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--foreground); font-weight: 600; }
+  .connection-status > svg { color: var(--check); }
+  .connection-status:is(.error, .disconnected) > :is(svg, span) { color: var(--danger-text); }
+  .connection-status.loading > svg { color: var(--muted-text); }
+  .connection-status > p { font-weight: 400; }
+
+  /* Only under a mouse. On a touch screen what was tapped would keep it. */
+  @media (hover: hover) { .records-head:hover { background: var(--background); } }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .mix-type { transition: translate 180ms ease-out; }
+    .mix-type:hover { translate: 0 -6px; }
+  }
+  @container page (max-width: 1020px) { .pulse { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  /* On a phone the blocks stand below each other, and the words go beside the number. */
+  @container page (max-width: 560px) {
+    .pulse { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .trend, .mix { grid-column: auto; }
+    .mix { gap: 10px; }
+    .mix-type { grid-template: auto auto auto / minmax(0, 1fr) auto; column-gap: 24px; }
+    .mix-name, .mix-bar, .mix-show { grid-column: 1 / -1; }
+    .mix-parts { grid-area: 2 / 2; align-self: center; min-width: 150px; }
+    .records-head > p { order: 1; flex-basis: 100%; }
+  }
+  /* Counted in letters, because a large number beside large words would cover them. */
+  @container page (max-width: 22rem) {
+    .mix-type { grid-template-columns: minmax(0, 1fr); }
+    .mix-parts { grid-area: auto; }
+  }
+  @media (max-width: 600px) {
+    .trend { min-height: 344px; }
+    .trend-head > p, .connection > :is(h3, button), .records-tools > .view-filter { flex-basis: 100%; }
+  }
+}

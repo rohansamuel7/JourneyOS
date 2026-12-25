@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { FactGrid } from "@/components/ui/facts";
+import { Select } from "@/components/ui/fields";
+import { RawRecord } from "@/components/ui/raw-record";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { getJson } from "@/lib/api";
 import { object } from "@/lib/records";
-import { Button } from "@/components/ui/button";
 
 type Status = { mode: "mock" | "live"; model: string; spending_limit_usd: string;
   max_model_requests: number; max_tool_attempts: number; max_mutating_attempts: number;
@@ -25,19 +27,21 @@ export function AIStatus() {
     });
     return () => controller.abort();
   }, [revision]);
-  const current = state?.revision === revision ? state : undefined;
-  return <section className="panel ai-configuration" aria-label="AI settings"><div className="page-actions"><h2><ShieldCheck size={18} aria-hidden="true" /> AI settings</h2>
-    <Button variant="outline" onClick={() => setRevision((value) => value + 1)}>Refresh AI status</Button></div>
-    {!current ? <p aria-live="polite">Checking AI settings...</p> : current.error ? <p role="alert" className="data-error">{current.error}</p>
-      : current.data && <><p>{current.data.mode === "mock" ? "Demo mode is active. No paid AI requests are made." : "Live AI is enabled by the backend configuration."}</p>
-        <details className="ai-settings"><summary>Technical details</summary><div className="field-grid"><label>Execution mode<select value={current.data.mode} disabled>
-        <option value="mock">Mock · no API calls</option><option value="live">Live · backend enabled</option></select></label></div>
-        <p className="configuration-note">Credentials are never entered in this interface.</p>
-        <dl className="service-details"><div><dt>Selected live model</dt><dd>{current.data.model}</dd></div>
-          <div><dt>Application spending ceiling</dt><dd>${current.data.spending_limit_usd} total</dd></div>
-          <div><dt>Per-run model / tool limits</dt><dd>{current.data.max_model_requests} / {current.data.max_tool_attempts}</dd></div>
-          <div><dt>Mutating attempt limit</dt><dd>{current.data.max_mutating_attempts}</dd></div></dl>
-        {current.data.spending && <details><summary>Persisted spending and reservations</summary><pre>{JSON.stringify(current.data.spending, null, 2)}</pre></details>}
-      </details></>}
+  const { data, error } = state?.revision === revision ? state : {};
+  return <section className="color-block" data-color="pink" aria-label="AI settings">
+    <div className="card-head"><h2>AI settings</h2>
+      <RefreshButton records="AI status" onClick={() => setRevision((value) => value + 1)} /></div>
+    <div className="block-card">
+      {error ? <p role="alert" className="data-error">{error}</p> : !data ? <p className="hint" aria-live="polite">Checking AI settings...</p> : <>
+        <p>{data.mode === "mock" ? "Demo mode is active. No paid AI requests are made." : "Live AI is enabled by the backend configuration."}</p>
+        <details><summary>Technical details</summary>
+          <div className="field"><label htmlFor="execution-mode">Execution mode</label><Select id="execution-mode" value={data.mode} disabled>
+            <option value="mock">Mock, no API calls</option><option value="live">Live, enabled by the backend</option></Select>
+            <p className="hint">Credentials are never entered in this interface.</p></div>
+          <FactGrid facts={[["Selected live model", data.model], ["Spending ceiling", `$${data.spending_limit_usd} total`],
+            ["Model and tool limits per run", `${data.max_model_requests} and ${data.max_tool_attempts}`], ["Limit on saved changes", data.max_mutating_attempts]]} />
+          {data.spending && <details><summary>Persisted spending and reservations</summary><RawRecord value={data.spending} /></details>}
+        </details></>}
+    </div>
   </section>;
 }

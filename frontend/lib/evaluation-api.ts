@@ -1,4 +1,5 @@
-import { apiUrl, getJson, HealthError } from "@/lib/api";
+import { getJson, HealthError, postJson } from "@/lib/api";
+import { label } from "@/lib/format";
 import { object, type Page } from "@/lib/records";
 
 export type EvaluationSummary = { id: string; event_id: string; scenario: string; mode: string; status: string;
@@ -9,6 +10,13 @@ export type EvaluationDetail = EvaluationSummary & { inputs: { scenario: string;
     actual_json: Record<string, unknown>; evidence_refs_json: string[]; error_code: string | null }[] };
 export type EvaluationInput = { event_id: string; scenario: "A" | "B" | "C" | "SUITE"; mode: "MOCK";
   comparison?: "AI_OFFLINE" };
+
+export const scenarioNames: Record<string, string> = { A: "Leasing offer", B: "Urgent water leak", C: "Duplicate report", SUITE: "All sample cases" };
+export const runName = (run: EvaluationSummary) => run.comparison === "AI_OFFLINE" ? "Advanced comparison" : scenarioNames[run.scenario] ?? label(run.scenario);
+/** A run of every sample case. The comparison is saved with the same name, but it checks something else. */
+const isFullRun = (run: EvaluationSummary) => run.scenario === "SUITE" && run.comparison !== "AI_OFFLINE";
+/** A run with no completed checks has not passed. */
+export const checksPassed = (run: EvaluationSummary) => run.total > 0 && run.passed === run.total;
 
 const string = (x: unknown): x is string => typeof x === "string";
 const date = (x: unknown) => string(x) && Number.isFinite(Date.parse(x));
@@ -36,13 +44,20 @@ export async function loadEvaluations(signal: AbortSignal, offset: number): Prom
 export async function loadEvaluation(id: string, signal: AbortSignal): Promise<EvaluationDetail> {
   return detail(await getJson(`/api/v1/evaluations/${encodeURIComponent(id)}`, signal));
 }
+/** The newest full run, if there is one. `first` is the first page of the list, which has the runs that were saved last. A run that was cut off is saved again when
+    someone opens it, so the first one in the list is not always the newest. */
+export async function loadLatestFullRun(first: Page<EvaluationSummary>, signal: AbortSignal): Promise<EvaluationDetail | undefined> {
+  for (let page = first; ; page = await loadEvaluations(signal, page.offset + page.items.length)) {
+    const [found] = page.items.filter(isFullRun).sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
+    if (found) return loadEvaluation(found.id, signal);
+    if (!page.has_more || !page.items.length) return undefined;
+  }
+}
 export class UncertainEvaluation extends Error {}
-export async function runEvaluation(input: EvaluationInput, signal: AbortSignal): Promise<EvaluationDetail> {
+export async function runEvaluation(input: EvaluationInput): Promise<EvaluationDetail> {
   let response: Response;
   try {
-    response = await fetch(apiUrl("/api/v1/evaluations"), { method: "POST", cache: "no-store",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(65000)]),
-      headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(input) });
+    response = await postJson("/api/v1/evaluations", input);
   } catch { throw new UncertainEvaluation("Delivery is uncertain. Retry the same evaluation to retrieve its saved outcome."); }
   if (!response.ok) {
     if (response.status >= 500 || response.status === 408) throw new UncertainEvaluation("Evaluation delivery could not be confirmed. Retry the same event.");

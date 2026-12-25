@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openRecords } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 
@@ -43,9 +44,10 @@ test("attention status labels meet normal-text contrast in both themes", async (
   await page.route("**/api/v1/journeys?*", (route) => route.fulfill({ json: attention }));
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
+  await openRecords(page, "Customer cases");
   const records = page.getByRole("table", { name: "Customer cases", exact: true });
   for (const theme of ["light", "dark"]) {
-    if (theme === "dark") await page.getByRole("button", { name: "Switch to dark theme" }).click();
+    if (theme === "dark") await page.getByRole("button", { name: "Switch to night" }).click();
     for (const state of ["at_risk", "escalated"]) {
       const badge = records.locator(`.state-label.${state}`).first();
       await expect(badge).toBeVisible();
@@ -58,10 +60,10 @@ test("attention status labels meet normal-text contrast in both themes", async (
   }
 });
 
-test("mobile work-order tables preserve whole words inside their scroll container", async ({ page }) => {
+test("mobile work-order records keep whole words and show every value without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Work orders", exact: true }).click();
+  await openRecords(page, "Work orders");
   const table = page.getByRole("table", { name: "Work orders", exact: true });
   const issue = table.locator("tbody tr").first().locator("td").nth(1);
   await expect(issue).toContainText("Plumbing");
@@ -74,6 +76,27 @@ test("mobile work-order tables preserve whole words inside their scroll containe
   });
   expect(wordLines).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  expect(await table.evaluate((element) => element.parentElement!.scrollWidth > element.parentElement!.clientWidth)).toBe(true);
+  // The headings are hidden at this width, so each value needs its name beside it and must fit inside the panel.
+  const panel = (await table.locator("..").boundingBox())!, cells = await table.locator("tbody tr").first().locator("td").all();
+  expect(cells).toHaveLength(4);
+  for (const cell of cells) {
+    const box = (await cell.boundingBox())!, name = await cell.getAttribute("data-name");
+    expect(box.x, `${name} starts inside the panel`).toBeGreaterThanOrEqual(panel.x);
+    expect(box.x + box.width, `${name} ends inside the panel`).toBeLessThanOrEqual(panel.x + panel.width);
+    expect(await cell.evaluate((element) => element.scrollWidth <= element.clientWidth), `${name} is not cut off`).toBe(true);
+    if (name !== "Apartment") expect(await cell.evaluate((element) => getComputedStyle(element, "::before").content)).toBe(`"${name}"`);
+  }
+  expect(await table.evaluate((element) => element.parentElement!.scrollWidth <= element.parentElement!.clientWidth)).toBe(true);
   await page.screenshot({ path: "test-results/audit-mobile-tables.png", fullPage: true });
+});
+
+test("the latest update is the last entry, even when several were saved in the same moment", async ({ page, request }) => {
+  const { id } = (await (await request.get(`${api}/journeys`)).json()).items[0];
+  const { interactions, events } = await (await request.get(`${api}/journeys/${id}/timeline`)).json();
+  const items = ["FIRST_ENTRY", "MIDDLE_ENTRY", "LAST_ENTRY"].map((kind, index) => ({ ...events.items[0], id: `same-moment-${index}`,
+    kind, sequence: index + 1, from_state: null, to_state: null, occurred_at: new Date().toISOString().replace(/\.\d+Z$/, "Z") }));
+  await page.route(`**/api/v1/journeys/${id}/timeline?*`, (route) => route.fulfill({ json: { interactions,
+    events: { items, total: items.length, limit: 100, offset: 0, has_more: false } } }));
+  await page.goto("/journeys");
+  await expect(page.getByRole("row").filter({ has: page.locator(`a[href="/journeys/${id}"]`) }).getByRole("cell").last()).toHaveText("Last entry");
 });

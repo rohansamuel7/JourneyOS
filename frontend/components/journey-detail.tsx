@@ -1,129 +1,124 @@
 "use client";
 
-import { displayMessage, humanLabel } from "@/lib/presentation";
-
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ChevronLeft } from "lucide-react";
+import { CaseProgress, CaseRecords, SavedRun } from "@/components/case-panels";
+import { CaseTimeline } from "@/components/case-timeline";
+import { ConnectionLine } from "@/components/connection-line";
+import { AddressNotFound } from "@/components/not-found";
+import { SafetyGuidance } from "@/components/safety-guidance";
 import { Button } from "@/components/ui/button";
-import { InteractiveJourneyGraph } from "@/components/graph-explorer";
-import { JourneyProgress } from "@/components/journey-explorer";
-import { getJson } from "@/lib/api";
+import { Facts } from "@/components/ui/facts";
+import { RawRecord } from "@/components/ui/raw-record";
+import { RefreshButton } from "@/components/ui/refresh-button";
+import { StatusLabel } from "@/components/ui/status-label";
+import { announceRecords, getJson, HealthError } from "@/lib/api";
+import { caseIssue, caseStatus } from "@/lib/case-list";
+import { nextAction, progressSteps, safetyNotice } from "@/lib/case-status";
+import { savedRecord } from "@/lib/connections";
+import { easternTime, label } from "@/lib/format";
 import { loadJourneyDetail, loadJourneyHistory, loadJourneyProjection, type JourneyDetailData,
   type JourneyHistoryData, type JourneyProjection } from "@/lib/journey-api";
 import { object } from "@/lib/records";
-import { label, rent, utcTime } from "@/lib/format";
+import "./today.css";
+import "./case.css";
 
-type DetailState = { id: string; offset: number; detail?: JourneyDetailData; history?: JourneyHistoryData;
-  context?: JourneyProjection; order?: Record<string, unknown>; error?: string };
+type DetailState = { id: string; offset: number; revision: number; detail?: JourneyDetailData; history?: JourneyHistoryData;
+  context?: JourneyProjection; order?: Record<string, unknown>; loadedAt?: number; error?: string;
+  /** What the last load could not read. What was read before stays on the page. */
+  missing?: { context: boolean; order: boolean };
+  /** No case has this address. */
+  unknown?: boolean };
 
-function SavedRun({ id }: { id: string }) {
-  const [state, setState] = useState<{ data?: Record<string, unknown>; error?: string }>({});
-  useEffect(() => {
-    const controller = new AbortController();
-    getJson(`/api/v1/agent-runs/${encodeURIComponent(id)}`, controller.signal).then((data) => {
-      if (!object(data) || typeof data.status !== "string" || !object(data.decision_summary_json)
-        || !Array.isArray(data.evidence_json) || !object(data.usage_json) || !object(data.limits_json)
-        || !(data.error_code === null || typeof data.error_code === "string")
-        || !(data.reply_text === null || typeof data.reply_text === "string")) throw new Error("Saved run could not be verified.");
-      if (!controller.signal.aborted) setState({ data });
-    }).catch((error) => { if (!controller.signal.aborted) setState({ error: error instanceof Error ? error.message : "Saved evidence is unavailable." }); });
-    return () => controller.abort();
-  }, [id]);
-  return <section className="panel" aria-label="Saved journey run evidence"><h3>Saved AI activity</h3>
-    {state.error ? <p className="data-error" role="alert">{state.error}</p> : !state.data
-      ? <p className="data-loading" role="status">Loading saved AI activity...</p> : <>
-        <p>Status: {label(String(state.data.status))}{state.data.error_code ? ` · Error: ${String(state.data.error_code)}` : ""}</p>
-        <p><Link href={`/activity?run=${encodeURIComponent(id)}`}>View AI activity</Link></p>
-        {typeof state.data.reply_text === "string" && <p>{displayMessage(state.data.reply_text)}</p>}
-        <details><summary>Technical details</summary><h4>Decision summary</h4><pre>{JSON.stringify(state.data.decision_summary_json, null, 2)}</pre><h4>Saved context and input</h4><pre>{JSON.stringify(state.data.evidence_json, null, 2)}</pre><h4>Usage and limits</h4><pre>{JSON.stringify({ usage: state.data.usage_json, limits: state.data.limits_json }, null, 2)}</pre></details>
-      </>}
-  </section>;
+/** What the work order says beyond the case itself: its reports, and why it is urgent or how it was resolved. */
+async function loadOrder(id: string, signal: AbortSignal): Promise<Record<string, unknown>> {
+  const order = await getJson(`/api/v1/work-orders/${encodeURIComponent(id)}`, signal);
+  if (!object(order) || !(order.resolution_details === null || typeof order.resolution_details === "string")
+    || !(order.escalation_reason === null || typeof order.escalation_reason === "string") || !Array.isArray(order.feedback)) throw new Error("Work-order detail could not be verified.");
+  return order;
 }
 
 export function JourneyDetail({ id }: { id: string }) {
   const [requestedOffset, setRequestedOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [state, setState] = useState<DetailState>();
-  const [runId, setRunId] = useState<string | null>(null);
+  // Counted, so that asking for the same action again leads there again and repeats a load that failed.
+  const [run, setRun] = useState<{ id: string; asked: number }>();
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([loadJourneyDetail(id, controller.signal), loadJourneyHistory(id, controller.signal, requestedOffset)]).then(async ([detail, history]) => {
-      const [context, order] = await Promise.all([loadJourneyProjection(detail, controller.signal),
-        detail.work_order ? getJson(`/api/v1/work-orders/${encodeURIComponent(detail.work_order.id)}`, controller.signal) : Promise.resolve(null)]);
-      if (order !== null && (!object(order) || !(order.resolution_details === null || typeof order.resolution_details === "string")
-        || !(order.escalation_reason === null || typeof order.escalation_reason === "string") || !Array.isArray(order.feedback))) throw new Error("Work-order detail could not be verified.");
+      // The case and its safety notice never wait for these two in vain. Without one of them, only its own place says so.
+      const [context, order] = await Promise.all([loadJourneyProjection(detail, controller.signal).catch(() => undefined),
+        detail.work_order ? loadOrder(detail.work_order.id, controller.signal).catch(() => undefined) : undefined]);
       if (!controller.signal.aborted) setState((previous) => {
-        if (requestedOffset > 0 && previous?.id === id && previous.history) {
-          history.interactions.items = [...new Map([...previous.history.interactions.items, ...history.interactions.items].map((item) => [item.id, item])).values()];
-          history.events.items = [...new Map([...previous.history.events.items, ...history.events.items].map((item) => [item.id, item])).values()];
+        const before = previous?.id === id ? previous : undefined;
+        if (requestedOffset > 0 && before?.history) {
+          history.interactions.items = [...new Map([...before.history.interactions.items, ...history.interactions.items].map((item) => [item.id, item])).values()];
+          history.events.items = [...new Map([...before.history.events.items, ...history.events.items].map((item) => [item.id, item])).values()];
         }
-        return { id, offset: requestedOffset, detail, history, context, order: object(order) ? order : undefined };
+        return { id, offset: requestedOffset, revision: refresh, detail, history, context: context ?? before?.context, order: order ?? before?.order,
+          missing: { context: !context, order: !!detail.work_order && !order }, loadedAt: Date.now() };
       });
     }).catch((error) => {
-      if (!controller.signal.aborted) setState((previous) => ({ ...(previous?.id === id ? previous : {}), id,
-        offset: previous?.id === id ? previous.offset : 0,
-        error: error instanceof Error ? error.message : "Journey detail could not be loaded." }));
+      if (!controller.signal.aborted) setState((previous) => ({ ...(previous?.id === id ? previous : { id, offset: 0, revision: refresh }),
+        error: error instanceof Error ? error.message : "Journey detail could not be loaded.", unknown: error instanceof HealthError && [404, 422].includes(error.status!) }));
     });
     return () => controller.abort();
   }, [id, requestedOffset, refresh]);
+
   const current = state?.id === id ? state : undefined;
-  const detail = current?.detail, history = current?.history;
-  const timeline = history ? [...history.interactions.items.map((item) => ({ id: item.id, at: item.received_at,
-    title: displayMessage(item.message, item.event_type), kind: "Message", result: null, sequence: 0 })),
-    ...history.events.items.map((item) => ({ id: item.id, at: item.occurred_at, title: item.to_state
-      ? `${item.from_state ? label(item.from_state) + " to " : ""}${label(item.to_state)}` : humanLabel(item.kind),
-    kind: `${humanLabel(item.actor_kind)} · ${humanLabel(item.kind)}`, result: item.result_json, sequence: item.sequence }))]
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.sequence - b.sequence) : [];
-  const runs = history ? [...new Set(history.events.items.map((item) => item.run_id).filter((value): value is string => !!value))] : [];
+  // The case stays until newer records arrive, so the page does not collapse and jump.
+  const loading = !!current && !current.error && (current.offset !== requestedOffset || current.revision !== refresh);
+  /** More of the history was asked for, and not the whole case again. */
+  const forMore = !!current && requestedOffset > current.offset;
+  const detail = current?.detail, history = current?.history, now = current?.loadedAt ?? 0, context = current?.context, missing = current?.missing;
+  const names = (recordId: string) => context?.nodes.find((node) => node.id === recordId)?.label;
+  const events = history?.events.items ?? [], safety = detail && safetyNotice(detail, events, current?.order), issue = detail && caseIssue(detail, events, current?.order);
+  const status = detail && caseStatus(detail.journey.state, detail.offers_truncated ? undefined : detail.offers, now);
+  // The step it is at now says the same as the label, also after an offer has run out. A repair can be marked urgent without ever having that status.
+  const steps = detail && progressSteps(detail, events.some((event) => event.to_state === "ESCALATED")).map((step) => step.status === "current" ? { ...step, name: status!.text } : step);
+  const home = detail && names(detail.work_order?.apartment_id ?? detail.subject.apartment_id ?? ""), property = detail && names(detail.journey.property_id);
+  function reload() {
+    setState((previous) => previous && { ...previous, error: undefined });
+    setRefresh((value) => value + 1);
+  }
+  function loadMore() {
+    if (current?.error) reload();
+    else setRequestedOffset((current?.offset ?? 0) + 25);
+  }
+  if (current?.unknown && !detail) return <AddressNotFound title="Case not found" text="No case has this address. Check it for a typing mistake, or choose a case from the list." href="/journeys" action="All customer cases" />;
   return <>
-    <header className="page-header"><div><h1>{detail?.subject.display_name ?? "Customer case"}</h1></div><div className="page-actions"><Link href="/journeys">All customer cases</Link>
-        <Button variant="outline" onClick={() => { setState(undefined); setRequestedOffset(0); setRunId(null); setRefresh((value) => value + 1); }}>Refresh case</Button></div></header>
-    {current?.error && <p className="data-error" role="alert">{current.error}</p>}
+    <section className="case-head" aria-label="Summary" aria-busy={loading && !forMore}>
+      <SafetyGuidance notice={safety} />
+      <div className="color-block case-top" data-kind={detail?.journey.workflow}>
+        <div className="card-head"><Link className="back-link" href="/journeys"><ChevronLeft size={18} aria-hidden="true" />All customer cases</Link>
+          <RefreshButton records="case" onClick={() => { setRequestedOffset(0); reload(); }} /></div>
+        <div className="page-title"><h1>{detail?.subject.display_name ?? "Customer case"}</h1>{status && <StatusLabel value={status.value}>{status.text}</StatusLabel>}</div>
+        {detail && <p><strong>{label(detail.journey.workflow)} case{issue && `: ${issue}`}</strong>{property && <><br />{[home, property].filter(Boolean).join(", ")}</>}</p>}
+        {steps && <CaseProgress steps={steps} />}
+      </div>
+    </section>
+    {current?.error && !forMore && <p className="data-error" role="alert">{current.error}</p>}
     {!detail && !current?.error && <p className="data-loading" role="status">Loading case details...</p>}
-    {detail && <>
-      <section className="panel" aria-label="Case summary"><div className="page-actions"><h2>{humanLabel(detail.journey.workflow)}</h2>
-        <span className={`status-pill ${detail.journey.state.toLowerCase()}`}>{label(detail.journey.state)}</span><Link href={detail.journey.workflow === "LEASING" ? "/leasing" : "/maintenance"}>{detail.journey.workflow === "LEASING" ? "Open leasing" : "Open maintenance"}</Link></div>
-        <JourneyProgress workflow={detail.journey.workflow} state={detail.journey.state} />
-        <dl className="service-details">
-          <div><dt>Customer</dt><dd>{detail.subject.display_name} · {humanLabel(detail.subject.kind)}</dd></div>
-          <div><dt>Created</dt><dd>{utcTime(detail.journey.created_at)}</dd></div></dl>
-        <details><summary>Technical details</summary><p>Journey: {detail.journey.id}</p><p>Property: {detail.journey.property_id}</p></details>
-      </section>
-      <section className="panel" aria-label="Journey offers and work orders"><h2>{detail.journey.workflow === "LEASING" ? "Offers" : "Work order"}</h2>
-        {detail.offers.map((offer) => <article key={offer.id}><h3>{rent(offer.quoted_rent_cents)} · {label(offer.status)}</h3>
-          <p>Created {utcTime(offer.created_at)} · Expires {utcTime(offer.expires_at)}</p>
-          <details><summary>Technical details</summary><p>Apartment: {offer.apartment_id}</p></details>
-          {offer.accepted_at && <p>Accepted {utcTime(offer.accepted_at)}</p>}
-          {offer.status === "OFFERED" && <p>Check the expiry date before accepting. This offer does not reserve the apartment.</p>}</article>)}
-        {detail.offers_truncated && <p>Only the first 100 saved offers are included in this detail response.</p>}
-        {detail.work_order && <><dl className="service-details">
-          <div><dt>Issue</dt><dd>{label(detail.work_order.category)} · {label(detail.work_order.location)}</dd></div>
-          <div><dt>Priority</dt><dd>{label(detail.work_order.priority)}</dd></div><div><dt>Order status</dt><dd>{label(detail.work_order.status)}</dd></div></dl>
-          {typeof current?.order?.escalation_reason === "string" && <p>Urgent follow-up: {displayMessage(current.order.escalation_reason)}</p>}
-          {typeof current?.order?.resolution_details === "string" && <p>Resolution: {displayMessage(current.order.resolution_details)}</p>}
-          {Array.isArray(current?.order?.feedback) && current.order.feedback.length > 0 && <details><summary>Resident feedback</summary><pre>{JSON.stringify(current.order.feedback, null, 2)}</pre></details>}</>}
-        {!detail.offers.length && !detail.work_order && <p>No offer or work order has been recorded for this case.</p>}
-      </section>
-      <section className="panel" aria-label="Chronological journey timeline"><h2>Case history</h2>
-        <p>Conversation and decision history · UTC</p>
-        <ol className="timeline-list journey-timeline">{timeline.map((item) => <li key={item.id}><time dateTime={item.at}>{utcTime(item.at)}</time>
-          <small>{item.kind}</small><p>{item.title}</p>{item.result && Object.keys(item.result).length > 0
-            && <details><summary>Technical details</summary><pre>{JSON.stringify(item.result, null, 2)}</pre></details>}</li>)}</ol>
-        {!timeline.length && <p>No messages or actions have been recorded.</p>}
-        {(history?.interactions.has_more || history?.events.has_more) && <Button variant="outline" disabled={!current?.error && current?.offset !== requestedOffset}
-          onClick={() => {
-            if (current?.error) {
-              setState((previous) => previous && { ...previous, error: undefined });
-              setRefresh((value) => value + 1);
-            } else setRequestedOffset((current?.offset ?? 0) + 25);
-          }}>Load more case history</Button>}
-        {!current?.error && current?.offset !== requestedOffset && <p role="status">Loading more history...</p>}
-        {!!runs.length && <><h3>Saved AI activity</h3><div className="page-actions">{runs.map((run, index) =>
-          <Button key={run} variant="outline" onClick={() => setRunId(run)}>View saved AI action {index + 1}</Button>)}</div></>}
-      </section>
-      {runId && <SavedRun key={runId} id={runId} />}
-      {current?.context && <section className="panel" aria-label="Journey context"><h2>Customer connections</h2>
-        <InteractiveJourneyGraph key={detail.journey.id} context={current.context} workflow={detail.journey.workflow} /></section>}
+    {detail && history && <>
+      <div className="case-columns">
+        <CaseTimeline detail={detail} history={history} next={nextAction(detail, now, easternTime)} names={names}
+          loading={loading} error={forMore ? current?.error : undefined} onMore={loadMore} onRun={(runId) => setRun((before) => ({ id: runId, asked: (before?.asked ?? 0) + 1 }))} />
+        <div className="stack">
+          <section className="color-block" data-color="yellow" aria-label="Case summary"><h2>Case details</h2>
+            <div className="block-card"><Facts rows={[["Customer", detail.subject.display_name], ["Role", label(detail.subject.kind)],
+              ["Home", home], ["Property", property], ["Opened", easternTime(detail.journey.created_at)]]} />
+              <details><summary>Technical details</summary><p>Journey: {detail.journey.id}</p><p>Property: {detail.journey.property_id}</p>
+                {context && <RawRecord value={savedRecord(context, detail.journey.id)} />}</details></div>
+          </section>
+          <CaseRecords detail={detail} issue={issue} order={current?.order} orderMissing={!!missing?.order} names={names} now={now} notice={safety?.heading} />
+        </div>
+      </div>
+      {run && <SavedRun key={run.asked} id={run.id} revision={refresh} />}
+      {missing?.context && <div className="data-error" role="alert"><p>{context ? "The newest connections could not be loaded. These are the ones from before." : "The connections of this case could not be loaded."}</p>
+        <Button variant="outline" onClick={() => { announceRecords(); reload(); }}>Try again</Button></div>}
+      {context && <ConnectionLine key={detail.journey.id} context={context} issue={issue} title="Customer connections" />}
     </>}
   </>;
 }

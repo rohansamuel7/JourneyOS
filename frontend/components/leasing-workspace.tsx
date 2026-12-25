@@ -1,72 +1,79 @@
 "use client";
 
-import { displayMessage } from "@/lib/presentation";
-
-import { useEffect, useRef, useState } from "react";
-import { Search, Users, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LeasingCase } from "@/components/leasing-case";
+import { LeasingCustomers } from "@/components/leasing-customers";
+import { LeasingProspects } from "@/components/leasing-prospects";
 import { Button } from "@/components/ui/button";
-import { LeasingJourneyDetail } from "@/components/leasing-journey-detail";
+import { Toast } from "@/components/ui/toast";
+import { useDetailFocus } from "@/components/ui/use-detail-focus";
+import { useKeptFocus } from "@/components/ui/use-kept-focus";
+import { useMessage } from "@/components/ui/use-message";
+import { announceRecords } from "@/lib/api";
 import { loadLeasingOverview } from "@/lib/leasing-api";
-import { label } from "@/lib/format";
 import type { LeasingOverview } from "@/lib/leasing-types";
+import { justRanOut, leadStatus, openOffer, people, type Person } from "@/lib/leads";
+import "./leasing.css";
 
-export function LeasingWorkspace({ onChange }: { onChange: () => void }) {
+/** When the next open offer runs out. */
+const nextEnd = ({ leads }: LeasingOverview) =>
+  Math.min(...[...leads.values()].flatMap(({ offers }) => { const open = openOffer(offers); return open ? [Date.parse(open.expires_at)] : []; }));
+
+/** A case that was linked to and is not among the first 100. Its own details have the name. */
+const unlisted = (id: string): Person => ({ id, name: "Customer", state: "", status: leadStatus(""), latest: "" });
+
+/** `chosen` is a case to open first. */
+export function LeasingWorkspace({ chosen }: { chosen?: string }) {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{ revision: number; data?: LeasingOverview; error?: string }>();
-  const [selected, setSelected] = useState<string | null>(null);
+  // Everyone keeps their place while someone is working here. New customers come after the others.
+  const [order, setOrder] = useState<string[]>([]);
+  const [picked, setPicked] = useState(chosen);
   const [search, setSearch] = useState("");
-  const detailRef = useRef<HTMLDivElement>(null);
-  function focusDetails() {
-    detailRef.current?.focus({ preventScroll: true });
-    detailRef.current?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }
-  useEffect(() => {
-    if (selected) focusDetails();
-  }, [selected]);
+  const { message, tell } = useMessage();
+  const list = useRef<HTMLElement>(null), shown = useRef<LeasingOverview>(undefined);
   useEffect(() => {
     const controller = new AbortController();
     loadLeasingOverview(controller.signal).then((data) => {
-      if (!controller.signal.aborted) setState({ revision, data });
+      if (controller.signal.aborted) return;
+      const over = justRanOut(shown.current, data);
+      shown.current = data;
+      if (over.length) tell({ text: `Offer ran out: ${over.join(", ")}` });
+      setState({ revision, data });
+      setOrder((before) => [...new Set([...before, ...people(data).map(({ id }) => id)])]);
     }).catch(() => {
-      if (!controller.signal.aborted) setState({ revision, error: "Customer cases could not be loaded. Choose Refresh customers to try again." });
+      if (!controller.signal.aborted) setState((previous) => ({ revision, data: previous?.data, error: "Customer cases could not be loaded." }));
     });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, tell]);
 
-  const current = state?.revision === revision ? state : undefined;
-  const names = new Map(current?.data?.prospects.items.map((person) => [person.id, person.display_name]));
-  const latest = new Map<string, string>();
-  for (const item of current?.data?.interactions.items || []) {
-    if (item.journey_id && !latest.has(item.journey_id)) latest.set(item.journey_id, displayMessage(item.message, item.event_type));
-  }
-  function changed() { setRevision((value) => value + 1); onChange(); }
+  const current = state?.revision === revision ? state : undefined, data = state?.data;
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
+  // An offer that runs out while the page is open changes what can be done, so the records are read again at that moment.
+  useEffect(() => {
+    if (!state?.data || state.error) return;
+    const left = nextEnd(state.data) - Date.now();
+    if (left === Infinity) return;
+    // The clock here can be ahead of the one that decides. An end that has just passed is then asked about again a little later.
+    const timer = setTimeout(reload, left > 0 ? left + 1000 : 15000);
+    return () => clearTimeout(timer);
+  }, [state, reload]);
 
-  return <section className="leasing-workspace" aria-label="Leasing workspace">
-    <div className="leasing-heading"><div />
-      <Button variant="outline" onClick={() => setRevision((value) => value + 1)}>Refresh customers</Button></div>
-    <p className="leasing-intro">Choose a customer, review their needs, then create an offer and record their decision.</p>
-    <p className="leasing-notice">Offers expire in 15 minutes and do not reserve apartments.</p>
-    {current?.data && <div className="workflow-toolbar"><span><Users size={16} aria-hidden="true" />{current.data.journeys.total} customer cases</span>
-      <label className="workflow-search"><Search size={15} aria-hidden="true" /><input aria-label="Search leasing customers" placeholder="Search customers or status…" value={search} onChange={(event) => setSearch(event.target.value)} /></label></div>}
-    {!current ? <p className="data-loading" aria-live="polite">Loading customers...</p>
-      : current.error ? <p role="alert" className="data-error">{current.error}</p>
-        : <div className="leasing-journeys" aria-label="Leasing journeys">
-          {current.data!.journeys.items.filter((journey) => `${names.get(journey.prospect_id || "")} ${label(journey.state)}`.toLowerCase().includes(search.toLowerCase())).map((journey) => <button key={journey.id}
-            data-testid={`leasing-journey-${journey.state}`} aria-pressed={selected === journey.id}
-            className="leasing-journey" onClick={() => {
-              if (selected === journey.id) focusDetails();
-              else setSelected(journey.id);
-            }}>
-            <span className="leasing-person">{names.get(journey.prospect_id || "") || "Customer"}</span>
-            <span className={`state-label ${journey.state.toLowerCase()}`}>{label(journey.state)}</span>
-            <span className="leasing-latest">{displayMessage(latest.get(journey.id) || null)}</span>
-          </button>)}
-          {!current.data!.journeys.items.length && <p className="empty-row">No leasing customers are available.</p>}
-          {!!current.data!.journeys.items.length && !current.data!.journeys.items.some((journey) => `${names.get(journey.prospect_id || "")} ${label(journey.state)}`.toLowerCase().includes(search.toLowerCase())) && <p className="empty-row">No customers match. Try a different name or status.</p>}
-          {(current.data!.journeys.has_more || current.data!.interactions.has_more) &&
-            <p className="leasing-muted">Showing the first 100 customer cases.</p>}
-        </div>}
-    {selected ? <div ref={detailRef} tabIndex={-1} role="group" aria-label="Selected customer details"><LeasingJourneyDetail key={selected} id={selected} onChange={changed} /></div>
-      : <div className="leasing-select-prompt"><Sparkles size={24} aria-hidden="true" /><strong>Select a customer above</strong><p>Their needs and available apartments will appear here.</p></div>}
+  // The cards come first. Waiting for them means the details no longer move once the keyboard is there.
+  const { ref: panel, focus: showPanel } = useDetailFocus(data && picked);
+  const { handlers, keep, back } = useKeptFocus(".lead, .color-block[tabindex]", panel);
+  const found = new Map(data && people(data).map((person) => [person.id, person])), everyone = order.flatMap((id) => found.get(id) ?? []);
+  const person = picked ? found.get(picked) ?? unlisted(picked) : everyone[0];
+  const choose = (id: string) => { if (id === picked) showPanel(); else setPicked(id); };
+  const customers = data && <LeasingCustomers ref={list} people={everyone} more={data.journeys.has_more} selected={person?.id} search={search} busy={!current}
+    onSearch={setSearch} onChoose={choose} onRefresh={reload} />;
+
+  return <section className="leasing" aria-label="Leasing workspace" {...handlers}>
+    {current?.error && <div className="data-error" role="alert"><p>{current.error}</p><Button variant="outline" onClick={() => { announceRecords(); reload(); }}>Try again</Button></div>}
+    {!data && !current && <p className="data-loading" aria-live="polite">Loading customers...</p>}
+    {data && person ? <>
+      <LeasingProspects people={everyone} selected={person.id} onChoose={choose} onFind={() => list.current?.querySelector("input")?.focus()} />
+      <LeasingCase key={person.id} person={person} revision={revision} panel={panel} onChange={reload} onTell={tell} onShown={keep}>{customers}</LeasingCase></> : customers}
+    <Toast {...message} onClose={() => { tell(); back(); }} />
   </section>;
 }

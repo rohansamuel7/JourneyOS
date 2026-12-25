@@ -2,6 +2,9 @@ import { defineConfig } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
+// The tests run as if this computer were far from Eastern time, so a time that follows the computer's own clock would show.
+process.env.TZ = "Asia/Tokyo";
+
 const frontendMode = process.env.JOURNEYOS_E2E_FRONTEND_MODE === "dev" ? "dev" : "start";
 const testDatabase = path.resolve(process.cwd(), "../.cache", `browser-${randomUUID()}.sqlite3`).replaceAll("\\", "/");
 

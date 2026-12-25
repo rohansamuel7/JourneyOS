@@ -1,0 +1,91 @@
+/* A case as a line with a stop for every record, and below it the record that was chosen. The sizes are those of the approved design. */
+@layer components {
+  .page-header:has(+ .line-page) { align-items: center; gap: 14px 28px; padding-inline: 12px; }
+  .page-header:has(+ .line-page) > .page-heading { flex: 0 1 auto; }
+  .page-header:has(+ .line-page) > .page-actions { min-width: 0; max-width: 100%; }
+  /* The picker stays beside the title as long as there is room for most of a name. */
+  @container page (min-width: 63rem) {
+    .page-header:has(+ .line-page) { flex-wrap: nowrap; }
+    .page-header:has(+ .line-page) > .page-heading { flex-shrink: 0; }
+  }
+  .line-page { display: grid; gap: var(--gap); }
+  .line-page > * { min-width: 0; }
+  .line-page > .task-safety { border-radius: var(--radius-block); font-size: 1rem; }
+
+  .line { gap: 26px; padding: 28px 28px 32px; }
+  .line > .card-head { gap: 10px 12px; }
+  .line > .card-head > h2 { flex: 1 1 220px; font-size: 1.75rem; letter-spacing: -0.015em; }
+  .line-switch { display: flex; align-items: center; gap: 10px; min-height: var(--control); margin-left: 8px; font-size: 0.9375rem; font-weight: 700; line-height: normal; cursor: pointer; }
+  .line-switch > input { appearance: none; position: relative; flex: none; width: 52px; height: 30px; border: 3px solid var(--block-text); border-radius: 15px; cursor: pointer; }
+  .line-switch > input::before { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--block-text); transition: translate 160ms ease-out; }
+  .line-switch > input:checked { background: var(--block-text); }
+  .line-switch > input:checked::before { translate: 22px; background: var(--yellow); }
+
+  /* Every stop draws its own piece of the line. Each reaches a pixel into the next, because a seam would show between them while the page is zoomed with two fingers. */
+  .line-stops { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 24px 0; margin: 0; padding: 0; list-style: none; }
+  .line-stops > li { display: flex; min-width: 0; }
+  .line-stop { display: flex; flex: 1; flex-direction: column; gap: 14px; min-width: 0; line-height: normal; text-align: left; }
+  .line-track { position: relative; height: 28px; }
+  .line-track::before { content: ""; position: absolute; inset: 9px -1px 9px 0; background: var(--block-text); }
+  .line-track::after { content: ""; position: absolute; left: 12px; top: 0; width: 28px; height: 28px; border: 6px solid var(--block-text); border-radius: 50%; background: var(--block-surface); transition: background-color 160ms ease-out; }
+  .line-stop[aria-pressed="true"] > .line-track::after { background: var(--coral-strong); }
+  .line-tile { display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 124px; margin-right: 12px; padding: 16px; border-radius: 20px; background: var(--block-surface); color: var(--block-text); font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; transition: translate 180ms ease-out; }
+  /* The name stands at the bottom. A long message ends after a few lines, and all of it is in the description. */
+  .line-tile > strong { display: -webkit-box; margin-top: auto; font-family: var(--font-heading); font-size: 1.25rem; letter-spacing: -0.01em; line-height: 1.12; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+  .line-tile > strong + span { margin-top: -6px; }
+  .line-stop[aria-pressed="true"] > .line-tile { box-shadow: 0 0 0 4px var(--block-text); }
+  /* The ring goes around the tile. Around the piece of line above it, it would touch the next stop. */
+  .line .line-stop:focus-visible { outline: none; box-shadow: none; }
+  .line-stop:focus-visible > .line-tile { outline: 3px solid var(--ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--block-surface), 0 0 0 7px var(--block-text); }
+  :is(.line-tile, .line-name)[data-color="pink"] { background: var(--pink); }
+  :is(.line-tile, .line-name)[data-color="yellow"] { background: var(--yellow); }
+  :is(.line-tile, .line-name)[data-color="coral"] { background: var(--coral); }
+  :is(.line-tile, .line-name)[data-color="blue"] { background: var(--blue); }
+  :is(.line-tile, .line-name)[data-color="sky"] { background: var(--sky); }
+
+  .line-record { display: flex; flex-wrap: wrap; min-height: 270px; border-radius: var(--radius-block); background: var(--surface); overflow: hidden; }
+  .line-name { display: flex; flex: 1 1 260px; flex-direction: column; justify-content: space-between; gap: 28px; min-width: 0; padding: 28px 32px; color: var(--block-text); line-height: normal; overflow-wrap: anywhere; }
+  .line-name > p { font-size: 0.9375rem; font-weight: 700; }
+  .line-name > h3 { font-size: 2.125rem; letter-spacing: -0.02em; line-height: 1.06; }
+  .line-name > h3[data-long] { font-size: 1.375rem; letter-spacing: -0.01em; line-height: 1.2; }
+  .line-about { display: flex; flex: 2 1 340px; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; padding: 28px 32px; }
+  .line-about > p:first-child { max-width: 520px; font-size: 1.125rem; }
+  .line-about > .line-missing { margin-top: auto; color: var(--muted-text); font-size: 0.875rem; line-height: normal; }
+
+  @media (prefers-reduced-motion: no-preference) { .line-stop:hover > .line-tile { translate: 0 -5px; } }
+  /* On a phone the stops are below each other, so the line runs down beside them. */
+  @container (max-width: 420px) {
+    .line-stops { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .line-stop { flex-direction: row; }
+    .line-track { flex: none; width: 28px; height: auto; }
+    .line-track::before { inset: 0 9px -1px; }
+    .line-track::after { left: 0; top: 14px; }
+    .line-tile { min-height: 88px; margin: 0 0 12px; }
+    .line-stops > :last-child .line-tile { margin-bottom: 0; }
+    .line > .card-head > h2 { font-size: 1.625rem; }
+    .line-switch { margin-left: 0; }
+  }
+  /* Two short facts always fit side by side here. */
+  @container (max-width: 560px) { .line-facts > .fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 600px) {
+    /* A name needs all the room there is, and what is in the picker shows what it is for. */
+    .page-header:has(+ .line-page) .view-filter > :first-child { display: none; }
+    .page-header:has(+ .line-page) .view-filter { padding-left: 6px; }
+    .line { padding: 22px 20px 24px; }
+    .line-record { min-height: 0; }
+    .line-name, .line-about { padding: 22px 20px; }
+  }
+}
+/* Windows high contrast removes fills. The tiles get an outline there, and the line uses the system's own colors. */
+@media (forced-colors: active) {
+  .line-record, .line-tile { border: 1px solid; }
+  .line-stop[aria-pressed="true"] > .line-tile { border: 4px solid Highlight; }
+  .line-track { forced-color-adjust: none; }
+  .line-track::before { background: CanvasText; }
+  .line-track::after { border-color: CanvasText; background: Canvas; }
+  .line-stop[aria-pressed="true"] > .line-track::after { background: Highlight; }
+  .line-switch > input { forced-color-adjust: none; border-color: CanvasText; }
+  .line-switch > input::before { background: CanvasText; }
+  .line-switch > input:checked { background: CanvasText; }
+  .line-switch > input:checked::before { background: Canvas; }
+}

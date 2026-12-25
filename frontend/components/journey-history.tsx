@@ -1,12 +1,12 @@
 "use client";
 
-import { displayMessage, humanLabel } from "@/lib/presentation";
-
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { EventLog } from "@/components/ui/when";
 import { loadTimeline } from "@/lib/dashboard-api";
-import { label, utcTime } from "@/lib/format";
+import { label } from "@/lib/format";
+import { actionName, activityLine, recordedBy } from "@/lib/presentation";
 
 type History = Awaited<ReturnType<typeof loadTimeline>>;
 
@@ -21,16 +21,21 @@ export function JourneyHistory({ id, onClose }: { id: string; onClose: () => voi
     });
     return () => controller.abort();
   }, [id]);
-  return <section className="records-panel history-panel journey-history-drawer" aria-label="Case history">
-    <div className="records-heading"><h2>Case history</h2><Button variant="outline" onClick={onClose}>Close history</Button></div>
-    {state.error ? <p className="data-error" role="alert">{state.error}</p> : !state.data ? <p className="data-loading" role="status">Loading history...</p>
-      : <div className="history-columns"><div><h3>Messages received</h3><ol>{state.data.interactions.items.map((item) =>
-        <li key={item.id}><time>{utcTime(item.received_at)}</time><p>{displayMessage(item.message, item.event_type)}</p></li>)}</ol>
-        {!state.data.interactions.items.length && <p>No messages recorded.</p>}
-        {state.data.interactions.has_more && <Link href={`/journeys/${id}`}>View full case history</Link>}</div>
-      <div><h3>Actions and updates</h3><ol>{state.data.events.items.map((item) => <li key={item.id}>
-        <time>{utcTime(item.occurred_at)}</time><p>{item.to_state ? label(item.to_state) : humanLabel(item.kind)}</p>
-        <span>{humanLabel(item.actor_kind)}</span></li>)}</ol>
-        {state.data.events.has_more && <Link href={`/journeys/${id}`}>View full case history</Link>}</div></div>}
+  const { data, error } = state;
+  return <section className="history" aria-label="Case history">
+    <div className="recent-head"><h3>Case history</h3><div className="actions">
+      <Button asChild variant="outline" className="grow max-sm:px-3"><Link href={`/journeys/${id}`}>View full case</Link></Button>
+      <Button variant="outline" className="grow max-sm:px-3" onClick={onClose}>Close history</Button></div></div>
+    {error ? <p className="data-error" role="alert">{error}</p> : !data ? <p className="data-loading" role="status">Loading history...</p>
+      : <div className="columns">
+        <div><h4>Messages received</h4>
+          {data.interactions.items.length ? <EventLog entries={data.interactions.items.map((item) => ({ id: item.id, at: item.received_at,
+            title: activityLine(item) }))} /> : <p className="hint">No messages recorded.</p>}
+          {data.interactions.has_more && <p className="hint">Earlier messages only. Open the full case to see the rest.</p>}</div>
+        <div><h4>Actions and updates</h4>
+          <EventLog entries={data.events.items.map((item) => ({ id: item.id, at: item.occurred_at,
+            title: item.to_state ? label(item.to_state) : actionName(item.kind), text: recordedBy(item.actor_kind) }))} />
+          {data.events.has_more && <p className="hint">Earlier updates only. Open the full case to see the rest.</p>}</div>
+      </div>}
   </section>;
 }

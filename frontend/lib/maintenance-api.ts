@@ -1,4 +1,4 @@
-import { apiUrl, getJson, HealthError } from "@/lib/api";
+import { getJson, HealthError, postJson } from "@/lib/api";
 import { apartmentRecord, auditRecord, customerRecord, interactionRecord, journeyRecord, object,
   workOrderRecord, type Page } from "@/lib/records";
 import type { MaintenanceBundle, MaintenanceContext, MaintenanceJourney, MaintenanceOperation,
@@ -53,18 +53,67 @@ function detail(x: unknown): x is MaintenanceOrderDetail {
   return true;
 }
 
-export async function loadMaintenanceOverview(signal: AbortSignal): Promise<MaintenanceOverview> {
-  const list = new URLSearchParams({ limit: "100" });
-  const [residents, apartments, requests, orders] = await Promise.all([
-    getJson("/api/v1/customers", signal, new URLSearchParams({ kind: "RESIDENT", limit: "100" })),
-    getJson("/api/v1/apartments", signal, list), getJson("/api/v1/maintenance-requests", signal, list),
-    getJson("/api/v1/work-orders", signal, list),
-  ]);
-  return { residents: page(residents, customerRecord), apartments: page(apartments, apartmentRecord),
-    requests: page(requests, request), orders: page(orders, workOrderRecord) };
+export async function loadWorkOrder(id: string, signal: AbortSignal): Promise<MaintenanceOrderDetail> {
+  const record = await getJson(`/api/v1/work-orders/${encodeURIComponent(id)}`, signal);
+  if (!detail(record)) throw invalid();
+  return record;
 }
 
-export async function loadMaintenanceBundle(selected: MaintenanceRequest, signal: AbortSignal, offset = 0): Promise<MaintenanceBundle> {
+/** The most records that are read of one list. */
+export const mostRecords = 1000;
+
+/**
+ * A whole list, up to 1,000 records. The API gives 100 at a time and not by date, so an emergency could be on any page.
+ * With more than that `has_more` stays true, and the page says so.
+ */
+export async function everyRecord<T extends { id: string }>(path: string, valid: (x: unknown) => x is T, signal: AbortSignal, query: Record<string, string> = {}): Promise<Page<T>> {
+  const read = async (offset: number) => page(await getJson(path, signal, new URLSearchParams({ ...query, limit: "100", offset: String(offset) })), valid);
+  const list = await read(0), known = new Set(list.items.map(({ id }) => id));
+  for (let offset = list.items.length; list.has_more && offset < mostRecords;) {
+    const next = await read(offset), found = next.items.filter(({ id }) => !known.has(id));
+    if (!found.length) break;
+    // A record that is saved in the meantime moves the others on, so one of them can come twice.
+    found.forEach((item) => { known.add(item.id); list.items.push(item); });
+    list.has_more = next.has_more;
+    offset += next.items.length;
+  }
+  return list;
+}
+
+/** Reports of one property, or of every property. */
+export const loadReports = (property: string, signal: AbortSignal): Promise<Page<MaintenanceRequest>> =>
+  everyRecord("/api/v1/maintenance-requests", request, signal, property ? { property_id: property } : {});
+
+export async function loadMaintenanceOverview(signal: AbortSignal): Promise<MaintenanceOverview> {
+  const [residents, apartments, requests, orders] = await Promise.all([
+    everyRecord("/api/v1/customers", customerRecord, signal, { kind: "RESIDENT" }), everyRecord("/api/v1/apartments", apartmentRecord, signal),
+    loadReports("", signal), everyRecord("/api/v1/work-orders", workOrderRecord, signal),
+  ]);
+  return { residents, apartments, requests, orders };
+}
+
+/** These steps are about every report of a repair, and not only about its work. */
+const aboutReports = new Set(["REVIEW_WORK", "RESOLVE_WORK"]);
+
+/**
+ * Saves the next step of a repair. `seen` is how many of its reports were on screen. A review or a finished repair has to
+ * wait for one that was not. The API refuses every step from before the last change, also from before a new report, but
+ * only says that the case has changed. The answer here names the report. With `again` the step was sent before and may
+ * have been saved, so nothing here may say that it was not.
+ */
+export async function saveStep(operation: MaintenanceOperation, again: boolean, { order, seen }: { order?: string; seen?: number }): Promise<MaintenanceResult> {
+  const { command } = operation.body;
+  if (order && object(command) && aboutReports.has(String(command.type))) {
+    const { requests } = await loadWorkOrder(order, new AbortController().signal).catch((failure: unknown) => { throw again ? new UncertainMaintenanceMutation(unconfirmed) : failure; });
+    if (requests.total > (seen ?? 0)) throw again
+      ? new UncertainMaintenanceMutation("We could not confirm the last try, and somebody has reported this problem again. Refresh, read the new report, then retry.")
+      : new HealthError("error", "Not saved. Somebody has reported this problem again since you opened it. Read the new report first.");
+  }
+  return mutateMaintenance(operation);
+}
+
+type ReportLinks = Pick<MaintenanceRequest, "journey_id" | "resident_id" | "work_order_id">;
+export async function loadMaintenanceBundle(selected: ReportLinks, signal: AbortSignal, offset = 0): Promise<MaintenanceBundle> {
   const path = `/api/v1/journeys/${encodeURIComponent(selected.journey_id)}`;
   const [record, projection, history] = await Promise.all([
     getJson(selected.work_order_id ? `/api/v1/work-orders/${encodeURIComponent(selected.work_order_id)}` : path, signal),
@@ -80,25 +129,24 @@ export async function loadMaintenanceBundle(selected: MaintenanceRequest, signal
 }
 
 export class UncertainMaintenanceMutation extends Error {}
+const unconfirmed = "We could not confirm that this was saved. Retry to check it. Nothing is saved twice.";
 
-export async function mutateMaintenance(operation: MaintenanceOperation, signal: AbortSignal): Promise<MaintenanceResult> {
+export async function mutateMaintenance(operation: MaintenanceOperation): Promise<MaintenanceResult> {
   let response: Response;
   try {
-    response = await fetch(apiUrl(operation.path), { method: "POST", cache: "no-store",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(65000)]),
-      headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(operation.body) });
-  } catch { throw new UncertainMaintenanceMutation("Delivery is uncertain. Retry the same request to retrieve its saved result."); }
+    response = await postJson(operation.path, operation.body);
+  } catch { throw new UncertainMaintenanceMutation(unconfirmed); }
   if (!response.ok) {
     let message = `Maintenance request returned HTTP ${response.status}.`;
     try { const error: unknown = await response.json(); if (object(error) && string(error.detail)) message = error.detail; } catch { /* Keep the known HTTP status. */ }
-    if (response.status >= 500 || response.status === 408) throw new UncertainMaintenanceMutation(`${message} Retry the same request to inspect saved state.`);
+    if (response.status >= 500 || response.status === 408) throw new UncertainMaintenanceMutation(`${message} Retry to check it. Nothing is saved twice.`);
     throw new HealthError("error", message);
   }
   let result: unknown;
-  try { result = await response.json(); } catch { throw new UncertainMaintenanceMutation("The reply could not be read. Retry the same request."); }
+  try { result = await response.json(); } catch { throw new UncertainMaintenanceMutation("The reply could not be read. Retry to check it. Nothing is saved twice."); }
   if (!object(result) || ![result.event_id, result.journey_id, result.run_status, result.outcome, result.reply].every(string)
     || typeof result.needs_review !== "boolean" || typeof result.partial_effects !== "boolean"
     || !nullableString(result.request_id) || !nullableString(result.work_order_id)
-    || !(result.triage === null || triage(result.triage))) throw new UncertainMaintenanceMutation("The saved result could not be verified. Retry the same request.");
+    || !(result.triage === null || triage(result.triage))) throw new UncertainMaintenanceMutation("The saved result could not be verified. Retry to check it. Nothing is saved twice.");
   return result as MaintenanceResult;
 }

@@ -1,26 +1,39 @@
-import { displayMessage, readableRationale } from "@/lib/presentation";
-import { Button } from "@/components/ui/button";
-import { BadgeCheck } from "lucide-react";
-import { label, rent, utcTime } from "@/lib/format";
-import type { LeasingCommand, LeasingOffer } from "@/lib/leasing-types";
+"use client";
 
-export function LeasingOffers({ offers, busy, terminal, onCommand }: { offers: LeasingOffer[]; busy: boolean;
-  terminal: boolean; onCommand: (offer: LeasingOffer, command: LeasingCommand) => void }) {
-  return <section className="leasing-block leasing-saved-offers" aria-label="Leasing offers"><h3><BadgeCheck size={16} aria-hidden="true" /> Review offers <span className="workflow-count">{offers.length}</span></h3>
-    {!offers.length && <p className="leasing-muted">No offers yet. Use the customer&apos;s concern above to create one.</p>}
-    <div className="leasing-offers">{offers.map((offer) => <article className={`leasing-offer offer-${offer.effective_status.toLowerCase()}`} key={offer.id}>
-      <div className="leasing-offer-heading"><strong>{rent(offer.quoted_rent_cents)} / month</strong>
-        <span className={`state-label ${offer.effective_status.toLowerCase()}`}>{label(offer.effective_status)}</span></div>
-      <p>{displayMessage(offer.message, offer.status)}</p>
-      <p className="leasing-muted">Created {utcTime(offer.created_at)}. Expires {utcTime(offer.expires_at)}.</p>
-      <ul>{offer.matching_rationale.map((reason, index) => <li key={index}>{readableRationale(reason)}</li>)}</ul>
-      {!terminal && offer.effective_status === "OFFERED" && <><p className="leasing-muted">Record the customer&apos;s decision below. Accept only after the customer has agreed. This saves their decision; it does not sign a lease or reserve an apartment.</p><div className="leasing-actions">
-        <Button disabled={busy} onClick={() => onCommand(offer, "ACCEPT_OFFER")}>Accept offer</Button>
-        <Button variant="outline" disabled={busy} onClick={() => onCommand(offer, "REJECT_OFFER")}>Reject offer</Button>
-      </div></>}
-      {!terminal && offer.effective_status === "EXPIRED" && offer.status === "OFFERED" &&
-        <><p className="leasing-muted">This offer has expired. Mark it expired before creating a replacement.</p><Button variant="outline" disabled={busy} onClick={() => onCommand(offer, "EXPIRE_OFFER")}>Mark offer expired</Button></>}
-      {offer.effective_status === "ACCEPTED" && <p className="leasing-muted">Customer acceptance saved{offer.accepted_at ? ` at ${utcTime(offer.accepted_at)}` : ""}. No lease or reservation has been created.</p>}
-    </article>)}</div>
+import { useState, type ReactNode } from "react";
+import { ActionButton } from "@/components/ui/action-button";
+import { Button } from "@/components/ui/button";
+import { FactGrid } from "@/components/ui/facts";
+import { StatusLabel } from "@/components/ui/status-label";
+import { When } from "@/components/ui/when";
+import { rent } from "@/lib/format";
+import { homesIn, runOut } from "@/lib/leads";
+import type { LeasingBundle, LeasingOffer } from "@/lib/leasing-types";
+import { displayMessage, readableRationale } from "@/lib/presentation";
+import "./leasing.css";
+
+const few = 3;
+/** How long an offer could be answered, in words that suit what became of it. */
+const until = { OFFERED: "Expires", EXPIRED: "Expired", REJECTED: "Open until", ACCEPTED: "Open until" };
+
+/** Every offer of one customer, newest first: its message, why the home matched, and its dates. */
+export function LeasingOffers({ data, blocked, outcome, onExpire }: { data: LeasingBundle; blocked: boolean; outcome: ReactNode; onExpire: (offer: LeasingOffer) => void }) {
+  const { items, has_more: more } = data.offers, old = runOut(items), homes = homesIn(data.context);
+  const [all, setAll] = useState(false);
+  return <section className="color-block lead-wide" data-color="pink" aria-label="Leasing offers" tabIndex={-1}>
+    <h2>Offers <span className="count">{items.length}</span></h2>
+    {outcome}
+    {items.length ? <ul className="block-cards">{(all ? items : items.slice(0, few)).map((offer) => <li key={offer.id} className="block-card leasing-offer">
+      <div className="card-head"><h3>Apartment {homes.get(offer.apartment_id)?.unit_label ?? "not listed"}, {rent(offer.quoted_rent_cents)} a month</h3><StatusLabel value={offer.effective_status} /></div>
+      {offer.message && <p>{displayMessage(offer.message, offer.status)}</p>}
+      {offer.matching_rationale.length > 0 && <p className="hint">{offer.matching_rationale.map(readableRationale).join(" ")}</p>}
+      <FactGrid facts={[["Created", <When key="created" at={offer.created_at} />], offer.accepted_at ? ["Accepted", <When key="accepted" at={offer.accepted_at} />]
+        : [until[offer.effective_status], <When key="until" at={offer.expires_at} />]]} />
+      {offer === old && <div className="actions"><ActionButton variant="outline" blocked={blocked} onPress={() => onExpire(offer)}>Mark offer expired</ActionButton>
+        <p className="hint">Preparing a new offer also does this.</p></div>}
+      {offer.effective_status === "ACCEPTED" && <p className="hint">No lease or reservation has been created.</p>}</li>)}</ul>
+      : <p className="block-card">No offers yet. Save the customer&apos;s concern to create one.</p>}
+    {items.length > few && <Button variant="outline" onClick={() => setAll(!all)}>{all ? `Show the newest ${few} offers` : `Show all ${items.length} offers`}</Button>}
+    {more && <p>Showing the first 100 offers.</p>}
   </section>;
 }

@@ -1,0 +1,101 @@
+/* Things people press, type in or open. Buttons and fields are 48px high, and nothing people press is under 44px. */
+@layer components {
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .toolbar > .push { margin-left: auto; }
+  .toolbar > p { color: var(--muted-text); }
+
+  .select { position: relative; display: inline-flex; min-width: 0; }
+  .select > svg { position: absolute; right: 14px; top: 50%; translate: 0 -50%; pointer-events: none; color: var(--muted-text); }
+  select { appearance: none; width: 100%; min-width: 0; height: var(--field); padding: 0 40px 0 14px; border: 2px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); text-overflow: ellipsis; cursor: pointer; }
+  select:disabled { color: var(--muted-text); cursor: default; }
+  option { background: var(--surface); color: var(--foreground); }
+
+  /* A view filter reads as one line: its name, then its value. */
+  .view-filter, .search { display: inline-flex; align-items: center; min-width: 0; height: var(--field); border: 2px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--muted-text); }
+  .view-filter:hover, .search:hover { border-color: var(--border-strong); }
+  .view-filter:has(:focus-visible), .search:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
+  .view-filter { max-width: 100%; padding-left: 14px; white-space: nowrap; }
+  .view-filter > .select { flex: 1; }
+  /* As wide as the chosen value where the browser can do that, and as the longest value elsewhere. */
+  .view-filter select { field-sizing: content; padding-left: 8px; border: 0; background: none; color: var(--foreground); font-weight: 600; outline: none; }
+  .search { flex: 1 1 220px; gap: 10px; max-width: 420px; padding: 0 14px; }
+  .search > svg { flex-shrink: 0; }
+  .search input { flex: 1; min-width: 0; height: 100%; background: none; color: var(--foreground); text-overflow: ellipsis; outline: none; }
+
+  /* On a phone every control in a toolbar reaches both edges. */
+  @media (max-width: 600px) {
+    .toolbar > :is(.view-filter, .search, button, a) { flex: 1 1 auto; }
+    .toolbar > .search { max-width: none; }
+    .toolbar > .push { margin-left: 0; }
+  }
+
+  /* Entering a record, as opposed to filtering one, gets the stronger outline. */
+  .form { display: grid; gap: 16px; justify-items: start; }
+  .form-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+  .form-line > .field { width: 320px; max-width: 100%; }
+  .field { display: grid; align-content: start; gap: 6px; width: 100%; }
+  .field > :is(label, span:first-child) { font-weight: 600; }
+  .field > .select { max-width: 320px; }
+  textarea { width: 100%; padding: 12px 14px; border: 2px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); resize: vertical; }
+  textarea:disabled { background: var(--surface-muted); color: var(--muted-text); }
+  .hint { max-width: 76ch; color: var(--muted-text); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .check { display: inline-flex; align-items: center; gap: 10px; min-height: var(--control); cursor: pointer; }
+  .check input { width: 20px; height: 20px; accent-color: var(--primary); cursor: pointer; }
+
+  /* Chips that switch what a table lists. */
+  .segments { display: flex; flex-wrap: wrap; gap: 2px; }
+  .segments button { min-height: var(--control); padding: 0 16px; border-radius: 22px; color: var(--muted-text); font-weight: 600; white-space: nowrap; }
+  .segments button:hover { background: var(--background); }
+  .segments button[aria-pressed="true"] { background: var(--foreground); color: var(--surface); }
+  @media (max-width: 600px) {
+    .segments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .segments button { padding-inline: 8px; white-space: normal; }
+  }
+
+  /* The negative margin gives a link a full-size target without making its line taller. */
+  .table-link, .text-link { display: inline-flex; align-items: center; min-height: var(--control); margin-block: -10px; font-weight: 600; text-align: left; text-decoration: underline 1px var(--border-strong); text-underline-offset: 4px; }
+  :is(.table-link, .text-link):hover { text-decoration-color: currentColor; }
+
+  summary { display: flex; align-items: center; gap: 10px; min-height: var(--control); font-weight: 600; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: ""; flex-shrink: 0; width: 8px; height: 8px; margin: 0 3px; border: solid var(--muted-text); border-width: 0 2px 2px 0; rotate: -45deg; }
+  details[open] > summary::before { rotate: 45deg; }
+  details > :is(p, pre, dl, ul, ol, div, section, form):not(:last-child) { margin-bottom: 16px; }
+  main pre { max-height: 420px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-muted); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* One block for every message, from a hint to a failure. */
+  .notice, .data-error { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 14px 18px; border: 2px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--foreground); }
+  .notice > svg { flex-shrink: 0; margin-top: 2px; color: var(--muted-text); }
+  /* 32px is the icon and the gap after it. The words stay beside the icon, however narrow the screen. */
+  .notice > :is(div, p) { flex: 1 1 min(240px, 100% - 32px); min-width: 0; max-width: 100ch; }
+  .notice :is(a, button) { flex-shrink: 0; }
+  /* An empty place for the next message takes no space in the form around it. */
+  .outcome:empty { position: absolute; }
+  .notice[data-tone], .data-error { border-color: transparent; }
+  .notice[data-tone="success"] { background: var(--success-surface); }
+  .notice[data-tone="warning"] { background: var(--warning-surface); }
+  .notice[data-tone="danger"], .data-error { background: var(--danger-surface); }
+  .notice[data-tone="success"] :is(svg, strong) { color: var(--success-text); }
+  .notice[data-tone="warning"] :is(svg, strong) { color: var(--warning-text); }
+  .notice[data-tone="danger"] :is(svg, strong), .data-error { color: var(--danger-text); }
+  div.data-error { flex-direction: column; }
+  /* A short message about what was just saved. It is the same in both themes. */
+  .toast-place { position: fixed; z-index: 20; left: 50%; bottom: 24px; display: grid; justify-items: center; gap: 8px; width: max-content; max-width: 92%; translate: -50%; }
+  .toast { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 20px; border: 1px solid var(--toast-line); border-radius: 16px; background: var(--block-text); color: var(--block-surface); font-size: 0.9375rem; font-weight: 500; line-height: normal; overflow-wrap: anywhere; }
+  /* A message can repeat what someone wrote. When that is long it scrolls, so the buttons always stay within reach. */
+  .toast > span { flex: 1 1 auto; max-height: 40vh; padding-block: 8px; overflow-y: auto; }
+  .toast :is(a, button) { flex: none; min-height: var(--control); padding: 0 16px; border-radius: 12px; background: var(--toast-button); color: var(--yellow); font-weight: 700; }
+  .toast a { display: inline-flex; align-items: center; }
+  .toast button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+  .toast .toast-close { display: grid; place-items: center; width: var(--control); margin-left: -8px; padding: 0; background: none; color: inherit; }
+  .toast .toast-close:hover { background: var(--toast-button); }
+  /* On a phone a longer message takes the whole width, with its buttons below it. */
+  @media (max-width: 600px) { .toast { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; } .toast > span { padding-right: 12px; } }
+  .data-loading { display: grid; place-items: center; min-height: 160px; border-radius: var(--radius); background: var(--muted); color: var(--muted-text); animation: loading-pulse 900ms ease-in-out infinite alternate; }
+  /* A line along the top of the first part that is loading. Nothing is faded, because people are still reading what is there. */
+  [aria-busy="true"] { position: relative; }
+  [aria-busy="true"]:not([aria-busy="true"] ~ *)::before { content: ""; position: absolute; z-index: 2; inset: 0 var(--radius) auto; height: 3px; background: var(--ring); animation: busy-line 1.2s 200ms ease-in-out infinite backwards; }
+}
+@keyframes loading-pulse { to { background-color: var(--surface-muted); } }
+@keyframes busy-line { from { clip-path: inset(0 100% 0 0); } 50% { clip-path: inset(0); } to { clip-path: inset(0 0 0 100%); } }

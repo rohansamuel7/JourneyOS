@@ -1,56 +1,53 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Activity, Search, CheckCircle2, ShieldAlert } from "lucide-react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { RunEvidence } from "@/components/run-evidence";
-import { loadActivity, type RunSummary } from "@/lib/activity-api";
-import type { Page } from "@/lib/records";
-import { label, utcTime } from "@/lib/format";
+import { useEffect, useState } from "react";
+import { DataTable } from "@/components/ui/data-table";
+import { SearchField, ViewFilter } from "@/components/ui/fields";
+import { Pager } from "@/components/ui/pager";
+import { RefreshButton } from "@/components/ui/refresh-button";
+import { CaseType, StatusLabel } from "@/components/ui/status-label";
+import { When } from "@/components/ui/when";
+import { loadActions, resultName, resultOf, whatDone, type AiActions } from "@/lib/ai-actions";
+import { easternTime, label } from "@/lib/format";
 
-export function AgentActivity({ selectedRun }: { selectedRun?: string }) {
-  const [filter, setFilter] = useState({ status: "", offset: 0, revision: 0 });
-  const [search, setSearch] = useState("");
-  const [state, setState] = useState<{ key: string; data?: Page<RunSummary>; error?: string }>();
-  const key = JSON.stringify(filter);
+/** Every saved action in a table. A new `revision` reads the actions again, and `onRefresh` asks for one. */
+export function AgentActivity({ revision, chosen, onOpen, onRefresh }: { revision: number; chosen?: string; onOpen: () => void; onRefresh: () => void }) {
+  const [filter, setFilter] = useState({ status: "", offset: 0 }), [search, setSearch] = useState("");
+  const [state, setState] = useState<{ key: string; data?: AiActions; error?: string }>();
+  const key = `${filter.status}:${filter.offset}:${revision}`;
   useEffect(() => {
     const controller = new AbortController();
-    loadActivity(controller.signal, filter.status, filter.offset).then((data) => {
+    loadActions(controller.signal, filter.status, filter.offset).then((data) => {
       if (!controller.signal.aborted) setState({ key, data });
     }).catch((failure: unknown) => {
       if (!controller.signal.aborted) setState({ key, error: failure instanceof Error ? failure.message : "Activity could not be loaded." });
     });
     return () => controller.abort();
   }, [key, filter.status, filter.offset]);
-  const current = state?.key === key ? state : undefined;
-  const runs = current?.data?.items;
-  const visibleRuns = runs?.filter((run) => `${run.id} ${label(run.workflow)} ${label(run.outcome || "")} ${label(run.status)} ${run.usage_json.model || "mock"}`.toLowerCase().includes(search.toLowerCase()));
-  return <div className="execution-workspace"><section className="panel execution-records" aria-label="AI activity records">
-    <div className="inspector-heading"><h2>Recent actions</h2><Activity size={22} aria-hidden="true" /></div>
-    {runs && <div className="inspector-metrics" aria-label="Actions on this page">
-      <div><Activity size={16} aria-hidden="true" /><span>Saved actions matching filters</span><strong>{current?.data?.total}</strong></div>
-      <div><CheckCircle2 size={16} aria-hidden="true" /><span>Completed on this page</span><strong>{runs.filter((run) => run.status === "SUCCEEDED").length}</strong></div>
-      <div><ShieldAlert size={16} aria-hidden="true" /><span>Need attention on this page</span><strong>{runs.filter((run) => run.needs_review || run.partial_effects || run.error_code).length}</strong></div>
-    </div>}
-    <div className="page-actions inspector-toolbar"><label className="inspector-search"><span><Search size={14} aria-hidden="true" />Search this page</span><input type="search" placeholder="Search by area or result" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-    <label>Status<select value={filter.status} onChange={(event) => setFilter({ ...filter, status: event.target.value, offset: 0 })}>
-      <option value="">All results</option>{["RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "TIMED_OUT"].map((value) => <option key={value} value={value}>{label(value)}</option>)}</select></label>
-    <Button variant="outline" onClick={() => setFilter({ ...filter, revision: filter.revision + 1 })}>Refresh activity</Button></div>
-    {!current ? <p className="data-loading" aria-live="polite">Loading saved AI activity...</p> : current.error
-      ? <p role="alert" className="data-error">{current.error}</p> : current.data && <>
-        <div className="table-scroll"><table className="data-table" aria-label="AI actions"><thead><tr>
-          {["When", "Area", "What happened", "Result", "Attention", "Details"].map((title) => <th key={title}>{title}</th>)}</tr></thead>
-          <tbody>{visibleRuns?.map((run) => <tr key={run.id} className={selectedRun === run.id ? "selected-run" : undefined}><td>{utcTime(run.started_at)}</td>
-            <td>{label(run.workflow)}</td><td>{label(run.outcome || "Not recorded")}</td><td><span className={`state-label ${run.status.toLowerCase()}`}>{label(run.status)}</span></td>
-            <td>{run.needs_review || run.partial_effects || run.error_code ? "Review needed" : "No review flagged"}</td>
-            <td><Link className="table-link" aria-current={selectedRun === run.id ? "true" : undefined} href={`/activity?run=${run.id}#action-details`}>View details</Link></td></tr>)}</tbody></table></div>
-        {!current.data.items.length && <p className="empty-row">No saved actions match these filters. Complete a leasing or maintenance action to see it here.</p>}
-        {!!current.data.items.length && !visibleRuns?.length && <p className="empty-row">No actions on this page match your search.</p>}
-        <div className="page-actions"><p>{current.data.total} saved actions</p><Button variant="outline" disabled={filter.offset === 0}
-          onClick={() => setFilter({ ...filter, offset: Math.max(0, filter.offset - 25) })}>Previous actions</Button>
-          <Button variant="outline" disabled={!current.data.has_more} onClick={() => setFilter({ ...filter, offset: filter.offset + 25 })}>Next actions</Button></div>
-      </>}
-
-    </section>{selectedRun && <RunEvidence key={selectedRun} id={selectedRun} />}</div>;
+  // The rows stay until newer ones arrive, so the page does not collapse and jump.
+  const busy = state?.key !== key, page = state?.data?.page, error = busy ? undefined : state?.error;
+  const rows = page?.items.map((run) => ({ id: run.id, run, what: whatDone(run), result: resultOf(run, state?.data?.needed) }))
+    .filter(({ id, run, what, result }) => [id, what, label(run.workflow), label(run.outcome ?? ""), result.text, label(run.status)].join(" ").toLowerCase().includes(search.toLowerCase()));
+  return <section id="all-actions" className="color-block" data-color="sky" aria-label="AI activity records" aria-busy={busy}>
+    <h2>All actions {page && <span className="count">{page.total}</span>}</h2>
+    <div className="toolbar">
+      <SearchField label="Search this page" placeholder="Search this page by area or result" value={search} onChange={setSearch} />
+      <ViewFilter label="Status" value={filter.status} onChange={(event) => setFilter({ status: event.target.value, offset: 0 })}>
+        <option value="">All results</option>{["RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "TIMED_OUT"].map((value) => <option key={value} value={value}>{resultName(value)}</option>)}</ViewFilter>
+      <RefreshButton records="activity" onClick={onRefresh} />
+    </div>
+    {error ? <p role="alert" className="data-error">{error}</p>
+      : !page || !rows ? <p className="data-loading" aria-live="polite">Loading saved AI activity...</p> : <div className="block-card light-table activity-table">
+        <DataTable label="AI actions" rows={rows} selected={chosen} empty={page.items.length ? "No actions on this page match your search."
+          : "No saved actions match these filters. Complete a leasing or maintenance action to see it here."} columns={[
+          { name: "What happened", cell: ({ id, run, what }) => <Link className="table-link" href={`/activity?run=${id}#action-details`} onNavigate={onOpen}
+            aria-current={chosen === id ? "true" : undefined} aria-label={`${what}, ${easternTime(run.started_at)}`}>{what}</Link> },
+          { name: "Area", cell: ({ run }) => <CaseType workflow={run.workflow} /> },
+          { name: "Result", cell: ({ result }) => <StatusLabel value={result.value}>{result.text}</StatusLabel> },
+          { name: "When", cell: ({ run }) => <When at={run.started_at} /> }]} />
+        {page.total > 0 && <Pager noun="actions" offset={page.offset} size={25} more={page.has_more} busy={busy} onOffset={(offset) => setFilter({ ...filter, offset })}>
+          {search ? `${rows.length} of ${page.items.length} on this page match` : `${page.total} saved ${page.total === 1 ? "action" : "actions"}`}</Pager>}
+      </div>}
+  </section>;
 }
