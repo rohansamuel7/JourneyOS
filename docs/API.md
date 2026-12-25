@@ -18,7 +18,8 @@ tools, operator commands, graph, evaluations, and metrics.
 
 IDs are UUIDs. UTC dates use ISO 8601 Z. Currency is integer USD cents.
 Lists default to 25 rows, maximum 100; use offset/limit and return total/has_more.
-Proposed message maximum: 4,000 characters and 16 KiB UTF-8. Invalid input returns
+Message maximum: 4,000 characters and 16 KiB UTF-8. event_id is 1-100 characters
+without whitespace. Invalid input returns
 422 before business writes. Never include keys, provider debug bodies, or hidden
 reasoning in requests stored for audit or responses.
 
@@ -27,34 +28,34 @@ reasoning in requests stored for audit or responses.
 | Method and path | Input/query | Result |
 | --- | --- | --- |
 | GET /health | No parameters | Process liveness and coherent configured mode; mock by default |
-| GET /properties | Authorized demo scope | Synthetic property choices |
-| GET /apartments | property_id, pagination | Persisted apartment availability, rent, preferences, version |
+| GET /properties | property_id, pagination | Synthetic property choices in the demo scope |
+| GET /apartments | property_id, pagination | Persisted unit label, rent, bedrooms, pet policy, availability, version |
 | GET /customers | property_id, kind PROSPECT/RESIDENT, pagination | Authorized scenario/customer choices |
 | GET /journeys | property_id, workflow, state, pagination | Persisted journeys, states, lifecycle times, and versions |
-| GET /journeys/{id} | Authorized journey | Subject, current state, offers/order, outcomes, versions |
-| GET /journeys/{id}/timeline | pagination | Ordered messages, audit events, evidence refs; read-only replay |
+| GET /journeys/{id} | Authorized journey | Journey with state, lifecycle times and version; subject; offers; work order |
+| GET /journeys/{id}/timeline | property_id, pagination | Ordered messages and audit events; read-only replay |
 | GET /interactions | property_id, pagination | Persisted incoming events without private payload hashes |
-| GET /journeys/{id}/context | Fixed server limits | Current bounded nodes/edges, source versions, retrieved_at, truncated |
+| GET /journeys/{id}/context | Leasing journey; fixed server limits | Current bounded nodes/edges, source versions, retrieved_at, truncated |
 | GET /journeys/{id}/alternatives | Leasing journey scope | Up to 20 eligible apartments, rationale, score, total/has_more, exclusion counts |
-| GET /journeys/{id}/offers | pagination | Saved offers, generated message/rationale, stored and effective status |
-| POST /journeys/{id}/offers | event_id, apartment_id, expected_journey_version | Freshly validated mock offer for an AT_RISK journey |
-| GET /agent-runs | journey_id/status, pagination | Saved run status, latency, available usage |
-| GET /agent-runs/{id} | Authorized run | Evidence snapshots, decision summary, tool events, errors/results |
-| GET /work-orders | property_id, status, priority, escalated, pagination | Canonical orders and linked reports |
+| GET /journeys/{id}/offers | property_id, pagination | Saved offers, generated message/rationale, stored and effective status |
+| POST /journeys/{id}/offers | event_id, apartment_id, expected_journey_version | Freshly validated offer for an AT_RISK journey, using the configured adapter |
+| GET /agent-runs | property_id, journey_id, status, pagination | Saved run status, latency, available usage |
+| GET /agent-runs/{id} | Authorized run | Evidence snapshots, decision summary, reply, limits, usage, safe error; tool events are in /activity (M5) |
+| GET /work-orders | property_id, status, priority, escalated, pagination | Canonical orders; linked reports are in the detail route (M4) |
 | GET /metrics | property_id, start, end | Exactly four primary metric objects under PR KPI formulas |
-| POST /events | event_id, customer {kind,id}, workflow, message, journey_id for LEASING | Saved interaction/run, journey linkage, outcome, reply, versions |
+| POST /events | event_id, customer {kind,id}, workflow, message; journey_id for LEASING, optional apartment_id for MAINTENANCE | Saved interaction/run, journey linkage, outcome, reply, committed effect IDs |
 | GET /events/{event_id} | Authorized event ID | Running/saved terminal result without reexecution |
-| POST /journeys/{id}/commands | event_id, expected_journey_version, discriminated command | Transactional recorded business event; no model call |
-| POST /evaluations | event_id, scenario A/B/C/SUITE, mode MOCK | New isolated synthetic dataset and saved assertion results |
+| POST /journeys/{id}/commands | event_id, expected_journey_version, offer command | Transactional recorded business event; no model call |
+| POST /evaluations | event_id, scenario A/B/C/SUITE, mode MOCK, comparison WORKFLOWS/AI_OFFLINE | New isolated synthetic dataset and saved assertion results |
 | GET /evaluations | pagination | Evaluation runs and mode/fixture versions |
 | GET /evaluations/{id} | Authorized evaluation | Assertions, expected/actual records, evidence and failure codes |
 
 ## M2 implemented reads
 
 Implemented: health, properties, apartments, customers, journeys, journey detail,
-journey timeline, interactions, work-orders, and metrics. All other rows above
-describe later milestones unless listed in the M3 or M4 sections below. These M2 reads
-retain their original semantics.
+journey timeline, interactions, work-orders, and metrics. The remaining rows above
+were added by M3-M5 and are also implemented; the sections below give their details
+and further routes. These M2 reads retain their original semantics.
 
 ## M6 backend AI configuration and execution
 
@@ -102,13 +103,13 @@ requirements apply. Operational reads never accept an evaluation dataset/path.
 | Method/path | Input and saved result |
 | --- | --- |
 | GET /agent-runs | property_id, journey_id, status, limit/offset; Page of operational run summaries with journey/workflow, status/outcome, latency, errors and available usage. |
-| GET /agent-runs/{id}/activity | limit/offset; run evidence, summary and Page of ordered audits, including actual tool names, saved arguments/results and evidence references. No reexecution or timeout mutation. |
-| POST /evaluations | event_id, scenario A/B/C/SUITE, mode MOCK only; EvaluationDetail. First execution 201, completed replay 200, still running 202; conflicting input 409. LIVE and caller paths are rejected. |
+| GET /agent-runs/{id}/activity | property_id, limit/offset; run evidence, summary and Page of ordered audits, including actual tool names, saved arguments/results and evidence references. No reexecution or timeout mutation. |
+| POST /evaluations | event_id, scenario A/B/C/SUITE, mode MOCK only, comparison (default WORKFLOWS; AI_OFFLINE requires SUITE); EvaluationDetail. First execution 201, completed replay 200, still running 202; conflicting input 409. LIVE and caller paths are rejected. |
 | GET /evaluations | limit/offset; Page of saved summaries, isolated from operational runs. |
 | GET /evaluations/{id} | Saved inputs, assertion pass/fail with expected_json, actual_json, evidence_refs_json and safe error_code. |
 
 EvaluationSummary includes id, event_id, scenario, mode, status, fixture_version,
-policy_version, started_at, ended_at, passed (integer count) and total. Detail adds
+policy_version, started_at, ended_at, passed (integer count), total and comparison. Detail adds
 inputs [{scenario,message}] and results [{id,assertion_id,passed (boolean),
 expected_json,actual_json,evidence_refs_json,error_code}]. Internal input metadata
 is excluded from assertion counts. An abandoned RUNNING evaluation is marked FAILED
@@ -127,18 +128,18 @@ server-owned scope. The existing /events route now discriminates workflow:
 | GET /residents/{id}/context | Fresh bounded unit context; optional authorized maintenance journey_id; graph nodes/edges and omissions. |
 | GET /work-orders/{id} | Versioned order/journey, canonical resident, up to 100 linked reports, escalation/repair details and latest ten feedback records. |
 | POST /maintenance-requests/{id}/work-order | event_id, expected_journey_version, reason. Return existing association without a new duplicate outcome; manually reviewed vague cases get a unique order. |
-| POST /work-orders/{id}/commands | event_id, expected_journey_version, expected_work_order_version, command {type,details?}. Types START_WORK, RESOLVE_WORK, CLOSE_WORK, ESCALATE_WORK; resolve/escalate require nonblank details. |
+| POST /work-orders/{id}/commands | event_id, expected_journey_version, expected_work_order_version, command {type,details?}. Types START_WORK, RESOLVE_WORK, CLOSE_WORK, ESCALATE_WORK, REVIEW_WORK, UNREVIEW_WORK; resolve/escalate require nonblank details. A review only sets reviewed_at on an open order, and undoing it clears that; status, priority and state stay. A linked report or a higher urgency also clears it. |
 | POST /work-orders/{id}/feedback | event_id, resident_id, both expected versions, comment, optional rating 1-5. Resident must belong to the order's apartment; order must be resolved/closed. |
 
 Maintenance results extend the existing event envelope with nullable request_id,
 work_order_id, and triage. Intake runs safety policy and create/reuse/escalation in
 one transaction before the mock reply. EMERGENCY/HIGH map to existing URGENT
 priority; NORMAL/LOW map to NORMAL. Vague nonurgent reports request review.
-The reply never claims external dispatch or repair. Failed safety persistence
-returns 503 SAFETY_ACTION_FAILED, without claiming an escalation was saved.
+The reply never claims external dispatch or repair. Failed safety persistence for
+an urgent report returns 503 SAFETY_ACTION_FAILED, without claiming an escalation.
 
 Existing GET /events/{id} and /agent-runs/{id} also expose maintenance saved results
-and evidence. Running replays use 202; expired runs reconcile once, retaining
+and evidence. Replayed POSTs of a running event return 202; expired runs reconcile once, retaining
 committed report/duplicate/escalation effects. Completed replays return 200 without
 execution. First successful operations return 201; stale/invalid transitions return
 409. Stored input cannot be repurposed under an existing event ID. Escalation never
@@ -169,7 +170,8 @@ downgrades urgency or regresses IN_PROGRESS; later higher severity is retained.
   rechecks ownership, expiry after lock acquisition, availability, saved preferences,
   and unchanged quoted rent. It returns ACCEPTED and RECOVERED once. Rejection or
   valid processed expiry returns AT_RISK. These commands invoke no model.
-- GET /events/{event_id} returns the saved execution result. A RUNNING record past
+- GET /events/{event_id} returns the saved execution result with 200, including
+  run_status=RUNNING while work continues. A RUNNING record past
   its deadline is reconciled to TIMED_OUT once, preserving actual effects; it never
   restarts the adapter. GET /agent-runs/{id} returns the scoped saved evidence,
   summary, reply, safe error, usage/reservations, limits, and run status.
@@ -187,7 +189,8 @@ otherwise). CORS permits only GET/POST from that origin. Public reads cannot sel
 an evaluation file, dataset kind, role, or model. The adapter defaults to mock;
 live configuration is backend-only as described in the M6 section.
 M4 adds the maintenance event schema and three typed maintenance policy operations.
-Both workflows use fixed service-controlled steps, without a general model tool loop.
+In mock mode both workflows use fixed service-controlled steps. Only the gated live
+adapter runs a bounded model tool loop.
 
 List responses contain items, total, limit, offset, and has_more. Customers default
 to kind=PROSPECT; request kind=RESIDENT for residents. Journey detail contains journey,
@@ -202,17 +205,18 @@ The UTC window is [start,end), including historical snapshot state strictly befo
 end. A property filter restricts all four values. Workflow filtering applies to
 the journeys table, not to the four cross-workflow KPI cards.
 
-Unknown query parameters, malformed UUIDs/enums, and invalid limits return 422.
+Malformed UUIDs/enums and invalid limits return 422. Unknown query parameters return
+422 on routes that define query input, /health and /ai-status; routes without query
+input, such as /journeys/{id} and /work-orders/{id}, ignore them.
 Server-owned property scope is applied to every query; foreign resource IDs return
 404 and forbidden property filters return 403. SQLAlchemy failures return a safe
-503 STORAGE_UNAVAILABLE response. Current M2 domain errors contain code/detail;
-request validation returns detail="Invalid request." The richer event/run error
-envelope below is a later endpoint contract, not an implemented M2 claim.
+503 STORAGE_UNAVAILABLE response. See the implemented error shapes below.
 
-Commands are ACCEPT_OFFER, REJECT_OFFER, EXPIRE_OFFER, END_SEARCH, START_WORK,
-RESOLVE_WORK, CLOSE_WORK. Offer commands require offer_id; work commands require
-work_order_id and expected_work_order_version. Pydantic discriminated schemas
-reject irrelevant fields. ACCEPT_OFFER represents explicit confirmation in the
+Commands are ACCEPT_OFFER, REJECT_OFFER, EXPIRE_OFFER, START_WORK, RESOLVE_WORK,
+CLOSE_WORK, ESCALATE_WORK, REVIEW_WORK and UNREVIEW_WORK. END_SEARCH was planned but is not implemented: no
+endpoint accepts it, although the state model still defines LOST. Offer commands
+require offer_id; work commands take the order ID from the path and require
+expected_work_order_version. Strict schemas reject unknown fields. ACCEPT_OFFER represents explicit confirmation in the
 synthetic customer control; it is never a model tool. Expiry is a guarded explicit
 command or incoming-event policy action, not a scheduler; it cannot expire a
 still-valid offer. Reads never silently expire offers or mutate journeys.
@@ -249,13 +253,14 @@ No credentials, model requests, or business writes are required.
   different payload returns 409 IDEMPOTENCY_CONFLICT.
 - Insert and claim the event/run transactionally before model work. The first
   normal successful request returns 201; completed replays return 200; an existing
-  RUNNING event returns 202 plus poll URL. No second run starts for that key.
+  RUNNING event returns 202 with its saved RUNNING result. Clients can then read
+  GET /events/{event_id}. No second run starts for that key.
 - RUNNING records past their deadline are surfaced as TIMED_OUT/needs_review by
   a bounded reconciliation step before returning status, with a single audit
   event. No background worker or automatic reexecution is introduced.
 - Persist the incoming Interaction once via runtime-owned record_interaction.
-  Match existing maintenance orders before creating a new journey. Model-proposed
-  triage becomes validated runtime service input before any mutation dispatch.
+  Match existing maintenance orders before creating a new journey. Triage comes from
+  deterministic Python rules; a model's category is saved only as unverified evidence.
 - Use per-effect transactions. The final result distinguishes SUCCEEDED, PARTIAL,
   FAILED, TIMED_OUT, needs_review, and partial_effects, with actual committed IDs.
 - Expected model/budget failures after input acceptance return the saved result
@@ -266,16 +271,19 @@ No credentials, model requests, or business writes are required.
 
 ## Structured errors and response shape
 
-Errors include code, safe message, correlation_id, event_id if known, retryable,
-and safe field_errors. Never echo raw exception bodies or credential-bearing input.
+Domain and storage errors return {"code", "detail"} with a safe message. Request
+validation returns only {"detail":"Invalid request."}. Origin (403), content-type
+(415) and /health or /ai-status query errors (422) also contain only detail. The
+originally planned correlation_id, event_id, retryable and field_errors are not
+implemented. Never echo raw exception bodies or credential-bearing input.
 
 | HTTP | Examples |
 | --- | --- |
-| 403 | SCOPE_DENIED, ACTION_DENIED, NON_DEMO_DATASET |
+| 403 | SCOPE_DENIED, NON_DEMO_DATASET, SUBJECT_MISMATCH for a resident/apartment mismatch |
 | 404 | RESOURCE_NOT_FOUND within authorized scope; do not reveal cross-scope existence |
-| 409 | IDEMPOTENCY_CONFLICT, STALE_VERSION, INVALID_TRANSITION, OFFER_EXPIRED |
-| 422 | INVALID_ARGUMENT, INVALID_SCHEMA, MESSAGE_TOO_LARGE |
-| 503 | STORAGE_UNAVAILABLE; inspect the event before any operator-approved retry |
+| 409 | IDEMPOTENCY_CONFLICT, STALE_VERSION, INVALID_TRANSITION, OFFER_EXPIRED, PRICE_CHANGED, INELIGIBLE_APARTMENT, WORKFLOW_MISMATCH |
+| 422 | INVALID_WINDOW, INVALID_ARGUMENT; schema and size failures have no code |
+| 503 | STORAGE_UNAVAILABLE, SAFETY_ACTION_FAILED, INVALID_DATA; inspect the event before any operator-approved retry |
 
 A stored run result includes event_id, interaction_id, run_id, journey_id when
 assigned, processing_status, run_status, needs_review, partial_effects, outcome,
@@ -284,62 +292,81 @@ effects; uncertain delivery/status is displayed honestly.
 
 ## Typed agent tools
 
-All tools use strict object schemas, forbid extra fields, validate UUIDs/enums,
-and obtain actor/dataset/property from server context. Normal traffic uses DEMO;
-only the trusted evaluation harness injects isolated EVALUATION scope. Model or
-browser arguments cannot select a store/scope. Calls reference only IDs
-present in authorized evidence. The dispatcher verifies the workflow allowlist.
-Expected versions are integers >=0; tool results return updated versions.
+Two separate sets exist. Both use strict schemas, forbid extra fields, take
+actor/dataset/property from server context and share the run's P5 counters. Normal
+traffic uses DEMO; only the trusted evaluation harness injects isolated EVALUATION
+scope. Model or browser arguments cannot select a store or scope.
 
-| Tool | Arguments | Result and authority |
+Model tools are offered only by the gated live adapter. There are five, and each
+workflow receives three; get_customer_context is available to both. The runtime binds
+the accepted customer, journey and versions, so most tools take no arguments.
+
+| Model tool | Workflow | Arguments | Result and authority |
+| --- | --- | --- | --- |
+| get_customer_context | Both | None | Leasing: saved preferences, latest message excerpt, eligible alternatives. Maintenance: unit, policy classification, recorded outcome, up to two message excerpts. Read-only |
+| find_available_apartments | Leasing | None | Up to 20 eligible apartments with score, rationale, total, has_more and exclusion counts, filtered from the saved prospect. Read-only |
+| request_validated_offer | Leasing | apartment_id; concern: pricing, bedroom, location or preference | Mutating. Rechecks run, version and eligibility, then saves the offer and its transitions. Never accepts an offer or recovers a journey |
+| get_work_order_context | Maintenance | None | Current order ID, status, priority, escalation and details, or needs_review when no order exists. Read-only |
+| classify_maintenance | Maintenance | None | The saved deterministic classification. Read-only; cannot downgrade it |
+
+Policy operations are called by Python before any model work, in mock and live mode.
+They are never offered to the model.
+
+| Policy operation | Arguments | Result and authority |
 | --- | --- | --- |
-| get_customer_context | customer_kind, customer_id | Bounded evidence, source versions, truncation; scoped read |
-| get_journey_history | journey_id | Last 10 interactions and 10 audit events with truncation; scoped read |
-| find_available_apartments | prospect_id | Up to 20 eligible apartments, ranking, eligibility facts, has_more; all filters from saved prospect |
-| create_leasing_offer | journey_id, apartment_id, expected_journey_version | Saved offer/expiry and ALTERNATIVE_OFFERED transition; derives budget/rent from fresh rows |
-| find_existing_work_orders | request_id | Matching open canonical order or no match/needs_review; deterministic key, not fuzzy text |
-| create_work_order | request_id, expected_journey_version | New canonical order or existing association; enforces uniqueness, triage, and urgent policy |
-| escalate_work_order | work_order_id, expected_work_order_version, reason_code | URGENT/REVIEW_CONCERN reason validated against evidence/permissions; escalation saved once, never downgrade |
+| find_existing_work_orders | resident_id, matching the accepted event | Matching open canonical order or none; deterministic key, not fuzzy text |
+| create_work_order | interaction_id, matching the accepted event | New canonical order, existing association, or none when a nonurgent report needs review |
+| escalate_work_order | work_order_id | Requires recorded URGENT triage; reason and severity come from that triage. The escalation time is saved once and never downgraded |
+
+Mock leasing calls services directly and records its steps as audit events without
+tool names. The approved Phase 1 design listed seven tools for a single dispatcher,
+including create_leasing_offer (implemented as request_validated_offer) and
+get_journey_history (not implemented; short message excerpts are in the context).
 
 record_interaction is deliberately runtime-owned, not exposed to model argument
-selection. Run/event/effect IDs are also injected by the dispatcher. The model
+selection. Run, event and effect IDs are also set by the runtime. The model
 cannot invent them, grant itself approval, change a budget, set rent, resolve/close
 an order, mark RECOVERED, or supply arbitrary outcome/KPI values.
 
-create_work_order on an already-linked request returns its saved linkage. For
+Repeating create_work_order for the same interaction returns its saved linkage. For
 distinct duplicate requests, it records DUPLICATE_PREVENTED once and returns the
 existing order; it does not create another journey or regress state.
 
-For urgent reports, policy dispatches the same typed create/reuse and escalation
-handlers in one database transaction before the model call. Both actual handler
-calls/results are audited as actor_kind POLICY, not falsely attributed to the
-model. A model-requested later repeat returns saved effects without a second
-escalation. If that transaction fails, surface urgent manual intervention; never
-claim the issue has been escalated.
+Every maintenance report runs find and create/reuse, plus escalation when urgent, in
+one database transaction before the model call. Actual handler calls/results are
+audited as actor_kind POLICY; live model tool attempts are audited as AGENT. If an
+urgent transaction fails, surface urgent manual intervention; never claim the issue
+has been escalated.
 
 ## Decision schema and context envelope
 
-The validated structured decision contains intent, proposed_action, category and
-location when applicable, concern flags, evidence_refs, concise summary, and reply.
-Allowed intents/actions are workflow-specific enums. Evidence references must
-resolve to saved scoped records. Summaries describe observable facts and chosen
-action, not hidden reasoning. Uncertain category/location maps to OTHER/UNKNOWN;
-it must not invent evidence to enable deduplication.
+The live model returns one strict decision per workflow:
 
-Context includes customer preferences/budget or apartment, relevant history,
-current journey/offer/order, source IDs/versions, safety-rule results, and fixed
-limits. Mark all customer/history text as untrusted data. Persist snapshots and
-subsequent tool results actually supplied to each model request.
+- Leasing: intent (pricing, bedroom, location, preference, confirmation or other),
+  nullable apartment_id and rent_cents, reply_text and decision_summary.
+- Maintenance: category, issue_details, reply_text and decision_summary.
 
-Invalid output/refusal/provider timeout consumes its attempted call and yields
-a safe error or one bounded corrective turn if budget remains; never fall back to
-unvalidated text parsing. SDK network retries remain disabled. Ground the final
-reply in tool results; deterministic templates handle model failure honestly.
+For an offer, apartment and rent must match the saved offer. Model prose and summaries
+are saved as unverified evidence; published replies use approved openings and recorded
+facts. Summaries describe observable facts, not hidden reasoning. Policy maps an
+uncertain category/location to OTHER/UNKNOWN and never invents evidence to enable
+deduplication.
+
+Saved context contains the customer's preferences/budget or apartment, bounded recent
+history, current journey/offer/order, source IDs/versions and omission counts. The
+live model receives only the smaller context described above. Customer, history and
+tool text is untrusted data. Context, tool results and limits are saved with the run.
+
+Invalid output, refusal or provider timeout consumes its attempted call and ends the
+model step with a safe error code. No corrective turn or unvalidated text parsing is
+attempted, and SDK network retries remain disabled. Committed effects are kept, and
+deterministic templates handle model failure honestly.
 
 ## Metrics and evaluation isolation
 
 Metric values include value, unit, numerator/denominator where applicable,
-applicable_states, scope/window/as_of/computed_at, and no_data_reason. Only these
+applicable_states and no_data_reason. The response adds scope, start, end, as_of and
+computed_at. Only these
 keys are primary metrics: active_journeys, leasing_recovery_rate,
 average_maintenance_resolution_time, duplicate_maintenance_work_orders_prevented.
 No graph query or model response supplies aggregate truth.

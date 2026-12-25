@@ -18,7 +18,8 @@ real people, or real properties are needed.
 
 ## M6 offline AI comparison
 
-Select AI integration in Evaluation results or POST /evaluations with
+On AI performance, open Technical details under Try a sample case, choose Simulated
+AI responses and then Run checks, or POST /evaluations with
 comparison=AI_OFFLINE, scenario=SUITE, mode=MOCK. Eight fixtures cover pricing,
 bedroom mismatch, location preference, no eligible alternatives, routine repair,
 electrical emergency, water leak and duplicate maintenance. Each runs once through
@@ -129,9 +130,10 @@ tool handlers and records, not an exact prose response.
 - Context retrieval: P-01 budget/preferences, L-01/history, interested apartment,
   and authorized F-01 inventory. Evidence IDs/versions must include the chosen
   A-102 and exclusions for over-budget/unavailable candidates.
-- Tools: get_customer_context/get_journey_history or equivalent saved prefetch;
+- Tools: get_customer_context or equivalent saved prefetch, including recent history;
   find_available_apartments returns A-102 as the only eligible result;
-  create_leasing_offer rechecks current records, quotes 170000, and saves one offer.
+  request_validated_offer rechecks current records, quotes 170000, and saves one offer.
+  These are live-adapter tool names; mock mode performs the same steps in services.
 - State transitions: ACTIVE -> AT_RISK -> ALTERNATIVE_OFFERED. first_at_risk_at
   equals the first rejection transition time; no recovered_at.
 - Final database: exactly one new Interaction, one AgentRun, one OFFERED offer

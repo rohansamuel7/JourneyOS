@@ -92,7 +92,7 @@ Invoke-RestMethod "$base/events" -Method Post -ContentType 'application/json' `
     Select-Object event_id,run_status,outcome,error,run_id
 ~~~
 
-Inspect the saved run in Agent activity for tools, actual token usage, estimated
+Inspect the saved run in AI activity for tools, actual token usage, estimated
 cost and any fallback. Stop after that one call until its effects and spending
 are reviewed. No API key is included in this command or browser request.
 

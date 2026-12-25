@@ -38,15 +38,16 @@ readiness remain unproven. Further live calls require separate authorization.
 
 ## M5 operational interface and isolated evaluation
 
-Next.js shares one navigation shell across Overview, Customer journeys, Context
-graph, Agent activity, Leasing, Maintenance, and Evaluation results. Individual
+Next.js shares one navigation shell across Today, Leasing, Maintenance, Customer
+cases, Connections, AI activity, and AI performance. Individual
 journey URLs show merged chronological interactions/audits and saved outcomes.
-Existing workflow components and policy services are reused. Current graph nodes
-support keyboard selection and record inspection; saved execution evidence is
-labelled separately. History/graph/activity views do not execute business actions.
+Existing workflow components and policy services are reused. Connections draws the
+current graph as a line whose stops support keyboard selection and record inspection;
+saved execution evidence is labelled separately. History, connection and activity
+views do not execute business actions.
 
 The activity read API provides paginated run summaries and actual audited tool
-events; it does not estimate provider usage when none exists. The overview retains
+events; it does not estimate provider usage when none exists. Today retains
 the existing four KPI queries and DEMO scope. No metric formula changes in M5.
 
 The evaluation API controls store locations under the demo database's parent,
@@ -182,7 +183,7 @@ against fresh SQLite records. Missing context fails visibly or requests review;
 a stale/deleted relationship never becomes authority for a mutation.
 Persist the exact evidence supplied to each run, with entity type/id/version,
 retrieval time, relation, and bounded excerpts. Replay uses that snapshot, while
-the graph screen labels current projections separately.
+Connections always shows the current projection.
 
 ~~~mermaid
 flowchart LR
@@ -237,16 +238,22 @@ sequenceDiagram
     end
 ~~~
 
-Use the seven exposed tools in [API.md](API.md). record_interaction is a
-runtime-owned ingress operation, not a model-controlled write tool.
-The runner may prefetch context; read tools can request only scoped refinements.
+The live model has five typed tools, three per workflow; see [API.md](API.md).
+Leasing uses get_customer_context, find_available_apartments and
+request_validated_offer, the only mutating one. Maintenance uses get_customer_context,
+get_work_order_context and classify_maintenance, all read-only. Three separate policy
+operations (find_existing_work_orders, create_work_order, escalate_work_order) run in
+Python before the model and are never offered to it. Mock mode offers no model tools.
+record_interaction is a runtime-owned ingress operation, not a model-controlled tool.
+The runner prefetches context; read tools take no arguments and return scoped facts.
 Leasing recovery and maintenance lifecycle completion are guarded explicit events,
 never generic model-selected state changes.
 
 Strict Pydantic schemas reject extra fields, wrong types, unknown enums, and
-unknown tools. Structured final output: intent, proposed_action, evidence_refs,
-decision_summary, and reply_text. The summary explains the recorded business choice
-briefly, not hidden reasoning. Validate references against supplied evidence;
+unknown tools. Structured final output is intent, apartment_id, rent_cents, reply_text
+and decision_summary for leasing, and category, issue_details, reply_text and
+decision_summary for maintenance. The summary is brief and unverified, not hidden
+reasoning. Check apartment and rent against the saved offer;
 render customer-facing confirmation only from committed effect results.
 On model refusal, malformed output, timeout, or unavailable service, persist a
 structured failure and show a safe deterministic outcome message/manual-review cue.

@@ -4,8 +4,12 @@
 
 M1-M5 are approved, committed, and pushed. M6 AI integration passed offline and
 focused authorized live verification, including the full leasing function round
-trip. Its final commit/push is authorized. Public deployment, real data, additional
+trip, and is committed and pushed. Public deployment, real data, additional
 live calls, dependency installation and paid infrastructure require separate approval.
+
+Earlier commit or push authorizations in these documents are history and grant
+nothing now. Every commit and push needs the user's explicit approval. Preserve
+existing uncommitted changes.
 
 Read [AGENTS.md](../AGENTS.md) and [LOOP_ENGINEERING.md](../LOOP_ENGINEERING.md).
 Use native Windows and PowerShell, without Docker or WSL. Inspected tools:
@@ -99,15 +103,22 @@ tables, filters, journey history, empty/error responses, and responsive layouts.
 Each browser run uses a unique ignored .cache/browser-UUID.sqlite3 file; it never
 resets or changes the normal demo store. Pytest uses temporary SQLite files or
 in-memory infrastructure fixtures. Evaluation stores are separate files and cannot
-be opened as DEMO; the evaluation runner is not implemented yet.
+be opened as DEMO. The evaluation runner (added in M5, extended in M6) executes
+scenarios A, B, C or their suite, plus the offline AI comparison; it accepts MOCK
+mode only. See [EVALUATION.md](EVALUATION.md).
 
 ## Safe configuration
 
 No credentials or environment file is required. Defaults are MOCK, persistent
 backend/data/journeyos.sqlite3, backend port 8000, and frontend port 3000.
-OPENAI_API_KEY and OPENAI_MODEL remain unused; the live adapter always raises a
-fixed disabled error without constructing an SDK client. Setting
-JOURNEYOS_MODEL_MODE=live fails startup rather than enabling paid execution.
+Mock mode never reads OPENAI_API_KEY or constructs an SDK client. OPENAI_MODEL is
+optional; any value other than the supported model fails startup in either mode.
+
+The live adapter exists since M6 but is gated. It requires JOURNEYOS_MODEL_MODE=live
+and JOURNEYOS_ENABLE_LIVE=1 together, a backend-only key and unexpired pricing
+verification; startup fails if any is missing. Recorded pricing expired on
+2026-11-30 UTC, so live startup currently fails even when otherwise configured.
+Live use also needs separate authorization; see [AI_SETUP.md](AI_SETUP.md).
 
 Optional process variables: DATABASE_URL (local SQLite), JOURNEYOS_FRONTEND_ORIGIN
 (default http://127.0.0.1:3000), and NEXT_PUBLIC_API_BASE_URL (frontend build-time
@@ -116,8 +127,8 @@ frontend/.env.example has an empty public URL placeholder. Never put credentials
 in NEXT_PUBLIC variables. Root .env.example retains its empty placeholders.
 The backend does not automatically load .env files; use explicit process variables.
 
-The health contract is in [API.md](API.md). It reports process liveness and mock-only
-mode, not future business-service readiness. SQLite helpers enable foreign keys
+The health contract is in [API.md](API.md). It reports process liveness and the
+configured model mode, not future business-service readiness. SQLite helpers enable foreign keys
 on every new connection and cap busy timeout at min(5 seconds, remaining deadline).
 Each future deadline-sensitive transaction must supply its current remaining time.
 
@@ -134,8 +145,8 @@ to refresh the demo without approval.
 Seed timestamps are anchored five minutes before first startup. The initial 24-hour
 KPI values are 3 active journeys, 50% leasing recovery, 1.0 hour mean resolution,
 and 2 duplicate orders prevented. These are queries over persisted records, not
-UI fixtures; as reporting windows move, the results naturally change. For an older
-seed, select the dashboard's seven-day window or request explicit UTC dates.
+UI fixtures; as reporting windows move, the results naturally change. Today opens
+with the last seven days. For an older seed, request explicit UTC dates.
 
 ~~~powershell
 Invoke-RestMethod http://127.0.0.1:8000/api/v1/properties
@@ -150,17 +161,20 @@ M4 adds the safety preflight and public maintenance event workflow described bel
 ## Run the M3 leasing scenario
 
 Start the same two PowerShell scripts above; no new dependency or credential is
-needed. Open the dashboard and choose **Open leasing recovery**. Select the ACTIVE
-synthetic journey (initially the third seeded prospect), inspect saved preferences,
-the current graph and alternatives, then submit a pricing rejection to generate
-an offer. The state remains ALTERNATIVE_OFFERED until **Accept offer** is used.
-Acceptance changes the persisted cohort from 1/2 to 2/3 (displayed as 66.7%) in the
-initial 24-hour reporting window. Other KPIs continue to query the database.
+needed. Choose **Leasing** in the menu. Select the ACTIVE synthetic journey
+(initially the third seeded prospect), inspect saved preferences and alternatives,
+then choose **Write down their concern** and submit a pricing rejection with
+**Create an offer**. The state remains ALTERNATIVE_OFFERED until **They accepted**
+and then **Yes, they accepted** are used.
+Acceptance changes the persisted cohort from 1/2 to 2/3 (displayed as "2 of 3") in
+the initial reporting window. Other KPIs continue to query the database.
 
-**Reject offer** records REJECTED and returns AT_RISK without deleting the quote.
+**They declined** and then **Yes, they declined** records REJECTED and returns
+AT_RISK without deleting the quote.
 An AT_RISK journey can use an eligible alternative's create-offer control.
-Expired quotes display as expired; **Record expired offer** explicitly processes
-expiry before creating another. An expired or stale quote cannot be accepted.
+Expired quotes display as expired; **Mark offer expired** explicitly processes
+expiry, and **Prepare a new offer** does so before creating another. An expired or
+stale quote cannot be accepted.
 Acceptance does not reserve inventory or execute a lease.
 
 These controls mutate the normal synthetic demo and its metrics; the UI discloses
@@ -168,8 +182,8 @@ this. They are not the isolated evaluation-suite runner planned for M5. No reset
 control is offered. Backend and browser tests use separate temporary stores.
 Completed journeys stay completed across restarts.
 
-The details pane shows a current bounded SVG graph and accessible record list,
-matching rationale/exclusion counts, quote history, and chronological events.
+The page shows matching rationale/exclusion counts, quote history, and chronological
+events. The current bounded graph is a list of records under **Technical details**.
 **View saved action** loads the historical evidence and exact limited mock-copy
 input for that action. Current inventory changes do not rewrite that snapshot.
 Reads do not execute a model or replay business actions.
@@ -186,8 +200,8 @@ must supply that header explicitly. See API.md for exact request shapes.
 
 ## Run the M4 maintenance scenario
 
-Use the existing backend/frontend PowerShell scripts and **Open maintenance
-workspace**. Select a synthetic resident and inspect their saved apartment.
+Use the existing backend/frontend PowerShell scripts and choose **Maintenance** in
+the menu. Select a synthetic resident and inspect their saved apartment.
 The routine sink example creates a NORMAL-priority case; another distinct report
 of that same fixture associates with it and increments the persisted duplicate
 counter once. Redelivery with the same event ID creates nothing new.
@@ -199,10 +213,11 @@ nobody. HIGH essential-service cases also use URGENT priority. This rule set is 
 synthetic demonstration, not a complete real-world safety classifier.
 
 Inspect the original message, classification/reason, linked reports, work-order
-details, current bounded graph/list and timeline. **Start work**, **Record
-resolution**, **Save resident feedback**, and **Close maintenance journey** are
-separate explicit actions. Resolution requires written details; closing requires
-RESOLVED. Feedback never automatically resolves or closes work. Escalation preserves
+details, current bounded graph/list and timeline. **Start work**, **Mark resolved**,
+**Save resident feedback**, and **Close case** are separate explicit actions.
+Resolution requires written details; closing requires RESOLVED. **Mark as reviewed**
+only notes that someone looked at a started repair, and **Undo** takes it back.
+Feedback never automatically resolves or closes work. Escalation preserves
 IN_PROGRESS and records only the first flag; later more severe evidence is retained.
 
 Unknown nonurgent reports remain TRIAGED; creating a reviewed order requires a
@@ -222,22 +237,25 @@ The original dependency versions and startup scripts are unchanged.
 ## Use the M5 operational dashboard
 
 Use the existing PowerShell startup scripts, then open http://127.0.0.1:3000.
-The shared navigation links to /, /journeys, /context, /activity, /leasing,
-/maintenance and /evaluations. On mobile, use the Navigation button.
+The menu links to Today (/), Leasing (/leasing), Maintenance (/maintenance),
+Customer cases (/journeys), Connections (/context), AI activity (/activity) and
+AI performance (/evaluations). On small screens, use the Menu button.
 
-Overview keeps the four API metrics and property/window filters. Customer journeys
-adds workflow/state/property filters and individual /journeys/{id} pages. Inspect
-chronological records or load more history without reexecuting actions. In Context
-graph, select a journey, then click/focus a node or use the record selector to
-inspect fields and relationships. Agent activity shows saved runs and tool audits;
-mock usage is unavailable, not a fabricated token or price total.
+Today lists the cases that need a person, emergencies first, and keeps the four API
+metrics and property/window filters. Customer cases has workflow/state/property
+filters and individual /journeys/{id} pages. Inspect chronological records or load
+more history without reexecuting actions. In Connections, choose a case, then a stop
+on its line to inspect fields and relationships, or follow the stop to its own line.
+AI activity shows saved runs and tool audits; mock usage is unavailable, not a
+fabricated token or price total.
 
 Leasing and Maintenance reuse the M3/M4 workspace controls. They change the normal
-synthetic demo. Evaluation results runs A (leasing offer without recovery), B
-(urgent water leak through mock failure), C (duplicate prevention), or their
-suite in separate stores. Inspect saved assertions after refresh/restart. A new run
-creates a new event; uncertain delivery retains the original event/payload for a
-manual retry. No live mode is exposed.
+synthetic demo. AI performance counts the saved runs and runs A (leasing offer
+without recovery), B (urgent water leak through mock failure), C (duplicate
+prevention), or their suite in separate stores. Its quality checks come from the
+latest saved suite; they run in mock mode and do not measure live AI. Inspect saved
+assertions after refresh/restart. A new run creates a new event; uncertain delivery
+retains the original event/payload for a manual retry. No live mode is exposed.
 
 Evaluation files are local ignored SQLite data under the demo file's parent,
 evaluations/<demo-dataset-id>. Keep them with that demo dataset when retaining
@@ -276,7 +294,7 @@ force-added/already-tracked secrets. Keep examples, fixture data, logs, and erro
 responses free of credentials and real personal data.
 
 [GitHub Actions](../.github/workflows/secret-scan.yml) scans pushed history/files on
-Windows. Remote runs do not validate uncommitted M6 code. No application CI job
+Windows. Remote runs do not validate uncommitted code. No application CI job
 or branch protection is introduced in M6.
 
 ## Review and later work

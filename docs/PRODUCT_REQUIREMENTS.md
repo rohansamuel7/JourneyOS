@@ -5,7 +5,8 @@
 Approved Phase 1 specification, including P1-P5 refinements in
 [DECISIONS.md](DECISIONS.md). M1-M5 are approved and committed. M6 Responses
 integration and offline readiness are complete. Subsequent focused live checks and
-the final M6 commit/push were explicitly authorized; further live calls need approval.
+the final M6 commit/push were explicitly authorized and are complete. Further live
+calls, commits and pushes need new approval.
 
 JourneyOS demonstrates measurable outcomes from one AI agent operating on
 persistent synthetic property-management data through authorized tools.
@@ -93,19 +94,36 @@ persistent synthetic property-management data through authorized tools.
 
 ## Dashboard acceptance
 
-Use a professional light theme: navy, white, muted blue, subtle gold, and semantic
-status colors with labels/icons. Target WCAG AA contrast, keyboard operation, and
-visible focus. No new graph package is required.
+Use the implemented light and dark themes. Screens are built from solid color blocks and
+white cards on a light grey page; in dark, charcoal cards on a near-black page. The solid
+blocks keep their colors in both themes, and words on them are always near black. Main
+buttons are near black, and yellow on the dark cards. On cases, blue marks leasing, coral
+maintenance and mint finished work; elsewhere the block colors only tell the parts of a
+page apart. Drawings are flat: no photographs, blur or glow. Motion is short and follows
+the reduced-motion setting. Headings and large numbers are set in Bricolage Grotesque,
+other text in Figtree, and record identifiers and saved data in Atkinson Hyperlegible
+Mono; all are served from frontend/app/fonts. The first visit follows the system
+preference and the day and night switch in the menu saves an explicit choice. Keep
+semantic status colors with labels/icons. Target WCAG AA contrast, keyboard operation, and
+visible focus in both themes. Light values live in frontend/app/globals.css and dark
+values in theme.css; other styles use those names. This replaces the look in D3; see D4 in
+[DECISIONS.md](DECISIONS.md).
+An emergency comes first in the lists of work, its title names the danger, such as "Gas
+leak, kitchen", and its safety notice stands at the top of its details.
+Show times in US Eastern, such as "Dec 22, 2:13 PM EST". Saved records, API requests
+and raw technical details stay in UTC.
+No new graph package is required.
 
 | Section | Required content and behavior |
 | --- | --- |
-| Overview | Four KPI cards, property/window filters, actual data, loading/error/empty states |
-| Customer journeys | Filter by workflow/state/property; show customer, state, latest event, drill-down |
-| Detail and replay | Messages, saved evidence, summaries, tools/results, transitions, errors, outcome, timestamps; replay causes no execution |
-| Context graph | Bounded typed nodes/edges, source IDs, truncation indicator, accessible node list alongside SVG |
-| Agent activity | Run status, elapsed time, available usage, tool results, structured failures; no hidden reasoning |
-| Maintenance orders | Priority, escalation, unit, linked reports, status; guarded start/resolve/close controls |
-| Evaluation results | Scenario assertions, pass/fail, fixture version, mock/live mode, saved evidence |
+| Today | Four KPI cards, cases needing a person with their next step, open cases over the period, property/window filters, actual data, loading/error/empty states |
+| Leasing | Prospects with saved requirements, eligible apartments, offers with their expiry; guarded accept/decline/expire controls. Moving the budget slider saves nothing |
+| Maintenance | Priority, escalation, unit, linked reports, status; guarded start/resolve/close controls |
+| Customer cases | Columns by where a case stands; filter by workflow/state/property; show customer, state, latest event, drill-down |
+| Detail and replay | Messages, saved evidence, summaries, tools/results, transitions, errors, outcome, timestamps; replay causes no execution. Routine entries may be folded into the full list, but errors, timeouts and rejected actions stay visible |
+| Connections | Bounded typed records as stops on a line, their relations, source IDs, truncation indicator; every stop works with the keyboard |
+| AI activity | Run status, elapsed time, available usage, tool results, structured failures, whether a run still needs a person; no hidden reasoning |
+| AI performance | Finished runs and runs that still need a person, scenario assertions, pass/fail, fixture version, mock/live mode, saved evidence; clear words that mock checks do not measure live AI |
 
 The interactive runner selects A/B/C, creates an isolated synthetic fixture set,
 shows the input, and runs once per event/idempotency key. Redelivery returns the
@@ -114,7 +132,8 @@ records never contribute to dashboard KPIs. Normal demo seeding is separate.
 Destructive reseeding is not an MVP UI action.
 
 At 1280px, keep navigation and primary content free of page-level horizontal
-scrolling. Collapse navigation on smaller screens; permit table-local scrolling.
+scrolling. Collapse navigation on smaller screens. A table that does not fit gives up
+its spare columns and then becomes a list, instead of scrolling sideways.
 Use compact tables, 25 rows/page (maximum 100), and a wide detail pane. Verify
 keyboard navigation, confirmations, and loading/error/empty/partial states.
 

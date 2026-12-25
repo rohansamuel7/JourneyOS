@@ -7,27 +7,35 @@ eligibility, safety decisions, and business state.
 
 ## Application Screenshots
 
-All screenshots use synthetic demonstration data. AI activity shown in the screenshots was executed in mock mode.
+All screenshots use synthetic demonstration data. AI activity shown in the screenshots was executed in mock mode, which the application calls demo mode. They show the top of each page in the light theme; a dark theme is one click away.
 
-**Dashboard** — Populated operational KPIs and cases needing attention.
+**Today** — The cases that need a person, emergencies first, below four KPIs for the last seven days.
 
-![Dashboard with 66.7% leasing recovery, 1.7-hour resolution time, and three duplicates avoided](docs/screenshots/dashboard.png)
+![Today page with three cases that need a person, four open cases, two of three leasing cases won back, and a kitchen gas leak with its safety guidance](docs/screenshots/today.png)
 
-**Leasing** — A $1,750 customer budget, matching $1,700 apartment, and recorded offer.
+**Leasing** — A customer's $1,750 budget and an available $1,700 apartment that fits it.
 
-![Combined leasing views showing the selected prospect, matching apartment, and offer awaiting a decision](docs/screenshots/leasing.png)
+![Leasing page with three prospects, a budget slider at $1,750, and apartment 102 at $1,700 a month](docs/screenshots/leasing.png)
 
-**Maintenance** — Emergency electrical triage, internal escalation, and work-order details.
+**Maintenance** — A new report by room, and the latest reports with emergencies first.
 
-![Urgent electrical maintenance case with emergency guidance and an open work order](docs/screenshots/maintenance.png)
+![Maintenance page with an illustrated apartment, the new report form, and a kitchen gas leak labeled Emergency at the top of the latest reports](docs/screenshots/maintenance.png)
 
-**Customer cases** — Customer records, workflow statuses, and recent updates.
+**Customer cases** — Every case by where it stands: needs you, under way, or done.
 
-![Customer cases with maintenance and leasing statuses and recent activity](docs/screenshots/customer-cases.png)
+![Customer cases page with three columns, and a kitchen gas leak opened to show its safety guidance](docs/screenshots/customer-cases.png)
 
-**AI activity** — Mock execution details, recorded response, and selected audit records.
+**Connections** — The records behind one case, as stops on a line.
 
-![Combined AI action and audit views preserving the Mock adapter designation](docs/screenshots/ai-activity.png)
+![Connections page with the safety guidance for a kitchen gas leak above a line with four stops: an apartment, a resident, a work order, and the customer's message](docs/screenshots/connections.png)
+
+**AI activity** — What the AI did, and which actions still need a person.
+
+![AI activity page with seven saved actions, one of them labeled Needs you, and a note that all of them ran in demo mode](docs/screenshots/ai-activity.png)
+
+**AI performance** — Finished actions, and saved quality checks that run in demo mode and do not measure live AI.
+
+![AI performance page with 7 of 7 actions finished, one action that still needs a person, and three sample cases whose checks all passed](docs/screenshots/ai-performance.png)
 
 ## Capabilities
 
@@ -35,8 +43,9 @@ All screenshots use synthetic demonstration data. AI activity shown in the scree
   alternative offer. Recovery requires explicit acceptance of a valid offer.
 - **Maintenance:** classify reports, escalate urgent issues before model work,
   prevent duplicate work orders, and record resolution and closure.
-- **Operations:** four database-derived KPIs, customer journeys, context graph,
-  and saved agent/tool activity.
+- **Operations:** a daily list of the cases that need a person, four
+  database-derived KPIs, customer cases, their connected records, and saved
+  agent/tool activity.
 - **Evaluation:** isolated workflow checks and simulated Responses comparisons
   that do not affect operational KPIs.
 - **AI integration:** OpenAI Responses API function calling, validated tool

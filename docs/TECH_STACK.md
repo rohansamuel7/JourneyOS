@@ -21,8 +21,9 @@ live verification is recorded separately in M6_VERIFICATION.md.
 | Layer | Technology | Responsibility |
 | --- | --- | --- |
 | Frontend | Next.js, TypeScript | Dashboard routes, typed UI, backend API client |
-| Styling | Tailwind CSS, shadcn/ui | Light theme, accessible controls and tables |
-| Charts | Recharts | Trends from backend records |
+| Styling | Tailwind CSS, shadcn/ui | Light and dark themes, accessible controls and tables |
+| Typefaces | Bricolage Grotesque, Figtree, Atkinson Hyperlegible Mono | Headings, other text, and record identifiers; served from frontend/app/fonts |
+| Charts | Plain SVG; Recharts is installed but unused | Trends from backend records |
 | Runtime/API | Python 3.11, FastAPI | Single backend process and request lifecycle |
 | Contracts | Pydantic | Strict HTTP, tool, and decision schemas |
 | Persistence | SQLAlchemy, SQLite | Authoritative records, transactions, audit |
@@ -40,7 +41,8 @@ live verification is recorded separately in M6_VERIFICATION.md.
 - Small application-owned loop around the SDK; no orchestration framework.
   Structured outputs constrain shape; Python still validates business authority.
 - Request-scoped NetworkX MultiDiGraph built from authorized rows; no graph cache
-  or graph database. Draw the bounded graph with simple SVG and a node list.
+  or graph database. Show the bounded graph without a graph package, as a line of
+  stops and a list of records.
 - SQLAlchemy metadata plus an explicit schema version for fresh demo stores.
   Reject incompatible schemas; never silently drop/rewrite data. Defer migration
   tooling until persistent schema evolution needs it.

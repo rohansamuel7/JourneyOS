@@ -63,8 +63,9 @@ WorkOrder.details_json using the same transactional, additive compatibility
 extension as M3. Existing rows and seed identity remain unchanged; missing historical
 triage/repair text stays absent. Triage stores severity, canonical urgency/priority,
 category/location/fixture, rule IDs/version, reason, guidance, and match-confidence
-flags. Order details store the most severe escalation reason and explicit repair
-details. Feedback remains immutable Interaction/AuditEvent data, not overwritten text.
+flags. Order details store the most severe escalation reason, explicit repair details
+and when someone last reviewed the open work. Feedback remains immutable
+Interaction/AuditEvent data, not overwritten text.
 
 | Entity | Essential fields and purpose |
 | --- | --- |
