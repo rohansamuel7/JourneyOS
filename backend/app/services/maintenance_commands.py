@@ -4,7 +4,7 @@ from app.models import Interaction, Journey, MaintenanceRequest, Resident
 from app.services.errors import DomainError
 from app.services.interactions import record_interaction
 from app.services.journeys import append_audit, transition_journey
-from app.services.maintenance_records import escalate_order
+from app.services.maintenance_records import escalate_order, set_reviewed
 from app.services.maintenance_results import maintenance_result
 from app.services.work_order_actions import check_versions, create_reviewed_order, work_case
 
@@ -36,6 +36,8 @@ def execute_work_command(store, scope, order_id, body, *, clock):
                 session, scope, order.id, item, reason=body.command.details, severity="HIGH", at=at
             )
             outcome = "ESCALATED" if changed else "ALREADY_ESCALATED"
+        elif action in {"REVIEW_WORK", "UNREVIEW_WORK"}:
+            outcome = set_reviewed(order, journey, at if action == "REVIEW_WORK" else None)
         else:
             target = {
                 "START_WORK": "IN_PROGRESS",

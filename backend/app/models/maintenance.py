@@ -119,6 +119,12 @@ class WorkOrder(OwnedRecord):
     version: Mapped[int] = mapped_column(Integer, default=0)
     details_json: Mapped[dict | None] = mapped_column(JSON)
     journey = relationship("Journey", viewonly=True)
+
+    @property
+    def reviewed_at(self) -> datetime | None:
+        saved = (self.details_json or {}).get("reviewed_at")
+        return datetime.fromisoformat(saved) if saved else None
+
     requests = relationship(
         "MaintenanceRequest",
         foreign_keys=(

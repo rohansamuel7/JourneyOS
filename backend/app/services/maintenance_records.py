@@ -35,6 +35,16 @@ def find_existing_order(session, scope, resident, category, location, triage=Non
     return session.scalar(query.where(WorkOrder.incident_key == category + ":" + location))
 
 
+def set_reviewed(order, journey, at):
+    """Record that someone looked at open work, or take it back. The repair stays as it is."""
+    if order.status not in {"OPEN", "IN_PROGRESS"}:
+        raise DomainError("INVALID_TRANSITION", "Only open work can be reviewed.")
+    order.details_json = {**(order.details_json or {}), "reviewed_at": at and at.isoformat()}
+    order.version += 1
+    journey.version += 1
+    return "REVIEWED" if at else "REVIEW_UNDONE"
+
+
 def escalate_order(session, scope, order_id, interaction, *, reason, severity, at):
     order = scope.get(session, WorkOrder, order_id)
     journey = scope.get(session, Journey, order.journey_id)
@@ -44,7 +54,12 @@ def escalate_order(session, scope, order_id, interaction, *, reason, severity, a
         details = order.details_json or {}
         ranks = {"LOW": 0, "NORMAL": 1, "HIGH": 2, "EMERGENCY": 3}
         if ranks.get(severity, 0) > ranks.get(details.get("severity"), 0):
-            order.details_json = {**details, "severity": severity, "escalation_reason": reason}
+            order.details_json = {
+                **details,
+                "severity": severity,
+                "escalation_reason": reason,
+                "reviewed_at": None,
+            }
             order.version += 1
             journey.version += 1
             append_audit(
@@ -80,6 +95,7 @@ def escalate_order(session, scope, order_id, interaction, *, reason, severity, a
         **(order.details_json or {}),
         "escalation_reason": reason,
         "severity": severity,
+        "reviewed_at": None,
     }
     append_audit(
         session,
@@ -124,7 +140,11 @@ def link_duplicate(
         raise DomainError("INVALID_TIMESTAMP", "Duplicate linkage cannot precede its records.")
     request.work_order_id = order.id
     request.outcome, request.duplicate_prevented_at = "DUPLICATE_PREVENTED", at
+    # A new report is news: someone has to look again, and a step from before it is out of date.
+    order.details_json = {**(order.details_json or {}), "reviewed_at": None}
     journey = scope.get(session, Journey, order.journey_id)
+    order.version += 1
+    journey.version += 1
     append_audit(
         session,
         scope,

@@ -75,7 +75,9 @@ class MaintenanceOrderDetail(StrictContract):
 
 
 class WorkCommand(StrictContract):
-    type: Literal["START_WORK", "RESOLVE_WORK", "CLOSE_WORK", "ESCALATE_WORK"]
+    type: Literal[
+        "START_WORK", "RESOLVE_WORK", "CLOSE_WORK", "ESCALATE_WORK", "REVIEW_WORK", "UNREVIEW_WORK"
+    ]
     details: str | None = Field(default=None, max_length=2000)
 
     @model_validator(mode="after")

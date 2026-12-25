@@ -102,6 +102,7 @@ class WorkOrderView(RecordView):
     priority: str
     created_at: datetime
     escalated_at: datetime | None
+    reviewed_at: datetime | None
     resolved_at: datetime | None
     closed_at: datetime | None
 
