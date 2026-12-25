@@ -31,7 +31,9 @@ adds requirements. Explicit user instructions take precedence.
   separated responsibilities and file ownership.
 - Use an independent reviewer agent when available and beneficial.
 - Review changes before committing.
-- Never commit or push without explicit approval.
+- Never commit or push without explicit approval. Authorizations recorded in project
+  documents are history and do not carry forward.
+- Preserve existing uncommitted changes.
 - Require human approval for destructive operations, infrastructure changes, and
   paid services, as described in LOOP_ENGINEERING.md.
 
@@ -45,6 +47,26 @@ adds requirements. Explicit user instructions take precedence.
 - Do not install application dependencies, create application source code, or create
   a remote repository until that work is authorized.
 
+## Code graph (Graphify, optional)
+
+A local, code-only graph in the ignored `graphify-out/` folder answers structural
+questions. Graphify 0.9.132 has its own environment outside this repository. If it is
+missing, use normal search; do not install it or its hooks without approval.
+
+~~~powershell
+$env:GRAPHIFY_BACKEND = 'none'; $env:GRAPHIFY_QUERY_LOG_DISABLE = '1'
+$graphify = "$env:LOCALAPPDATA\graphify-journeyos\venv\Scripts\graphify.exe"
+& $graphify callers transition_journey   # also: def, callees, importers FILE, tests, path A B
+& $graphify update .                     # refresh after code changes; no model use
+~~~
+
+- Query it only when a structural question spans files. Use plain search for text or
+  a known file, and prefer the commands above to broad `query` calls.
+- Never load `graph.json` or the whole report into a conversation.
+- Confirm results in source before relying on them. The graph omits documentation and
+  string-based references such as monkeypatch targets, and is stale until updated.
+- Keep `GRAPHIFY_BACKEND` at `none`; do not enable cloud, hosted or model features.
+
 ## Current project scope
 
 JourneyOS has an approved engineering foundation and private repository. Phase 1
@@ -52,7 +74,6 @@ defines product requirements and architecture in the project documentation.
 P1-P5 and the MVP architecture are approved with the refinements recorded in
 docs/DECISIONS.md. M1-M5 are approved, committed, and pushed. M6 Responses API
 integration, bounded tools, spending controls and focused live verification are
-complete. The user authorizes the final M6 commit/push for this task only, after
-successful final leasing verification. No additional live calls are authorized.
+complete, committed and pushed. No additional live calls are authorized.
 Mock remains the default. Further live testing or public deployment requires
 separate approval. Reuse existing dependencies; do not add infrastructure.

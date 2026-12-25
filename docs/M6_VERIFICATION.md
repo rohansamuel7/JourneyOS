@@ -211,7 +211,8 @@ maintenance escalation were demonstrated. This small sample does not establish
 broad model quality, reliability or production readiness. Trusted reply rendering,
 synthetic safety rules, local authority and graph/list limits remain demo constraints.
 
-The final user request authorizes committing/pushing M6 after successful verification.
+The final user request authorized committing/pushing M6 after successful verification.
+That was completed; it does not authorize any later commit or push.
 No public deployment occurred. Any backend started for testing was stopped; the
 final isolated leasing harness closed its client and stores without starting a server.
 Deployment still requires separate approval, production authentication/authorization,

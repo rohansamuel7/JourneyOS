@@ -85,6 +85,9 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
+# Local Graphify code graph; regenerate it instead of committing it.
+graphify-out/
+
 # Build artifacts and generated documentation.
 build/
 dist/
