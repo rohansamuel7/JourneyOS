@@ -115,6 +115,10 @@ First startup seeds synthetic SQLite data; subsequent starts preserve changes.
 KPI values depend on saved records and the reporting period. See
 [Development](docs/DEVELOPMENT.md) for setup details and troubleshooting.
 
+To show JourneyOS to others, start the
+[sample data with two properties](docs/DEVELOPMENT.md#sample-data-for-showing-journeyos).
+It is new at every start and never touches other records.
+
 ## Configuration and security
 
 - Use synthetic data only. This is a local single-operator application, not a

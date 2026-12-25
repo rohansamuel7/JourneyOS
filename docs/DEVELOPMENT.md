@@ -158,6 +158,23 @@ The dashboard reads the API and shows loading, error, and empty states. M3 adds
 the database-derived leasing context projection and explicit leasing operations.
 M4 adds the safety preflight and public maintenance event workflow described below.
 
+## Sample data for showing JourneyOS
+
+Two made-up properties with a week of cases. Stop JourneyOS first, because the sample
+data uses the same ports. Then double-click `Start JourneyOS demo.cmd`, which is kept
+outside the repository, or run this in a new terminal and start the frontend as above:
+
+~~~powershell
+Set-Location C:\Projects\JourneyOS\backend
+$env:DATABASE_URL = 'sqlite:///../.cache/sample-data.sqlite3'
+..\.venv\Scripts\python.exe -m app.demo_data ..\.cache\sample-data.sqlite3
+..\.venv\Scripts\python.exe -m uvicorn app.demo_data:demo_app --factory
+~~~
+
+Every start makes the sample data new, so changes from the last time are lost. It has
+its own file and refuses to open or replace any other database, so your own records
+and the normal demo store are never touched.
+
 ## Run the M3 leasing scenario
 
 Start the same two PowerShell scripts above; no new dependency or credential is
