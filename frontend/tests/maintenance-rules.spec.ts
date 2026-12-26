@@ -61,14 +61,19 @@ test("open work starts with emergencies, then what is urgent, then the newest, a
   expect(work.map(({ title, urgency, reports }) => [title, urgency, reports.map(({ id }) => id)])).toEqual([["Gas leak", "EMERGENCY", ["gas-2"]], ["HVAC, hallway", "URGENT", ["cold-4"]],
     ["HVAC, bedroom", "URGENT", ["flagged-3"]], ["Water leak, kitchen", undefined, ["leak-6", "leak-1"]], ["Repair needed", undefined, ["unclear-5"]]]);
   expect([...rooms.map(({ place }) => place), ELSEWHERE].map((place) => work.filter((repair) => isIn(repair, place)).length)).toEqual([1, 0, 1, 0, 3]);
-  expect(headCounts(data)).toEqual({ open: 2, urgent: 1, total: 3, duplicates: 1 });
+  expect(headCounts(data)).toEqual({ open: 2, urgent: 1, total: 3, duplicates: 1, more: false });
+  expect(headCounts({ ...data, orders: { ...data.orders, total: 1041, has_more: true } })).toMatchObject({ open: 2, total: 1041, more: true });
   // Only the work order knows that the team has raised a repair. What was reported as an emergency stays one.
   expect([reportUrgency(report("flagged", 3), repairs.get("flagged")!.order), reportUrgency(report("done", 7, { triage: check("EMERGENCY") }), repairs.get("done")!.order), reportUrgency(report("leak", 1), repairs.get("leak")!.order)])
     .toEqual(["URGENT", "EMERGENCY", "NORMAL"]);
+  // The API saves a report without a clear room or kind of repair as "normal". It has no urgency until somebody gives it a work order.
+  const unclear = report("unclear", 5, { triage: { ...check("NORMAL"), confident: false } });
+  expect([reportUrgency(unclear), reportUrgency(unclear, order("unclear", "OPEN")), reportUrgency(report("flood", 8, { triage: { ...check("EMERGENCY"), confident: false } }))]).toEqual(["REVIEW", "NORMAL", "EMERGENCY"]);
 });
 
 test("the message after a save names the room and the urgency in the answer of the API", () => {
   const told = (triage: Triage | null, outcome = "NEW_ORDER") => savedReport({ triage, outcome } as MaintenanceResult);
+  expect([told({ ...check("NORMAL", "BEDROOM"), confident: false }), told({ ...check("HIGH"), confident: false })]).toEqual(["Report saved: bedroom, needs your review", "Report saved: no room, urgent"]);
   expect([told(check("NORMAL", "KITCHEN")), told(check("EMERGENCY", "LIVING_AREA")), told(check("HIGH")), told(check("NORMAL", "BATHROOM"), "DUPLICATE_PREVENTED"), told(null)]).toEqual(["Report saved: kitchen, normal urgency",
     "Report saved: living room, emergency", "Report saved: no room, urgent", "Report saved: bathroom, normal urgency. Added to the open work order", "Report saved"]);
 });

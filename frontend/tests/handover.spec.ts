@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { caseEntries } from "../lib/case-history";
 import { nextAction, progressSteps, safetyNotice } from "../lib/case-status";
 import { easternTime, label } from "../lib/format";
 import type { JourneyAudit, JourneyDetailData, JourneyHistoryData } from "../lib/journey-api";
 import { actionName, activityLine, sourceName } from "../lib/presentation";
+import { test } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 const at = (second: number) => new Date(Date.UTC(2026, 11, 22, 18, 28, second)).toISOString();
@@ -57,7 +58,7 @@ test("a team action is one step, and a rejected one names what was tried", () =>
 });
 
 test("a request keeps its own words, and only a saved action is said in the past", () => {
-  for (const [kind, asked, saved] of [["START_WORK", "Start work", "Work started"], ["RESOLVE_WORK", "Resolve work", "Repair resolved"], ["CLOSE_WORK", "Close work", "Case closed"],
+  for (const [kind, asked, saved] of [["START_WORK", "Start work", "Work started"], ["RESOLVE_WORK", "Mark resolved", "Repair resolved"], ["CLOSE_WORK", "Close case", "Case closed"],
     ["REVIEW_WORK", "Mark as reviewed", "Marked as reviewed"], ["UNREVIEW_WORK", "Undo review", "Review undone"]]) {
     expect([label(kind), actionName(kind)]).toEqual([asked, saved]);
   }
@@ -107,7 +108,7 @@ async function showCase(browser: Page, total?: number) {
   await browser.route(`**/api/v1/journeys/${id}`, (route) => route.fulfill({ json: { ...saved, journey: { ...saved.journey, state: "ESCALATED" } } }));
   await browser.route(`**/api/v1/journeys/${id}/timeline?*`, (route) => route.fulfill({ json: { interactions: page(messages), events: page(events, total) } }));
   await browser.goto(`/journeys/${id}`);
-  return browser.getByRole("region", { name: "Chronological journey timeline" });
+  return browser.getByRole("region", { name: "Case history" });
 }
 
 test("the case page shows who acted, what went wrong and what is waiting", async ({ page: browser }) => {
@@ -120,7 +121,7 @@ test("the case page shows who acted, what went wrong and what is waiting", async
   await expect(chart.getByRole("link", { name: "Open maintenance" })).toHaveAttribute("href", `/maintenance?case=${browser.url().split("/").pop()}`);
   await chart.getByText("Show all 6 recorded entries").click();
   await expect(chart.getByRole("table").getByRole("row")).toHaveCount(7);
-  await expect(chart.getByRole("table")).toContainText("Issue reported to Issue reviewed");
+  await expect(chart.getByRole("table")).toContainText("Issue reported to Urgency checked");
   // Who and when are read by position on a wide screen, so every step must start exactly under the names of its columns.
   const start = async (part: Locator) => (await part.boundingBox())!.x, names = chart.locator(".step-names > span");
   await expect(names).toHaveText(["What happened", "Who", "When"]);
@@ -140,7 +141,7 @@ test("the case page shows who acted, what went wrong and what is waiting", async
 test("a case keeps its history and its safety notice when other records fail, and each place says what is missing", async ({ page: browser }) => {
   const failing = [/\/api\/v1\/residents\/.+\/context/, /\/api\/v1\/work-orders\//];
   for (const path of failing) await browser.route(path, (route) => route.fulfill({ status: 503, body: "Unavailable" }));
-  const chart = await showCase(browser, 40), steps = chart.locator("ol > li"), records = browser.getByRole("region", { name: "Journey offers and work orders" });
+  const chart = await showCase(browser, 40), steps = chart.locator("ol > li"), records = browser.getByRole("region", { name: "Work order", exact: true });
   await expect(browser.getByRole("region", { name: "Safety guidance" })).toContainText("Contact your local emergency services now.");
   await expect(steps).toHaveCount(4);
   await expect(records.getByRole("alert")).toHaveText("The reports, resolution and feedback could not be loaded. Refresh the case to try again.");
@@ -162,7 +163,7 @@ test("a case keeps its history and its safety notice when other records fail, an
 test("the link from a case opens that same case, not the one its workspace would pick", async ({ page: browser }) => {
   const read = async (path: string) => (await browser.request.get(`${api}/${path}`)).json();
   const [searching] = (await read("journeys?workflow=LEASING&state=ACTIVE")).items, [repairing] = (await read("journeys?workflow=MAINTENANCE&state=IN_PROGRESS")).items;
-  const { subject } = await read(`journeys/${searching.id}`), history = browser.getByRole("region", { name: "Chronological journey timeline" });
+  const { subject } = await read(`journeys/${searching.id}`), history = browser.getByRole("region", { name: "Case history" });
   await browser.goto(`/journeys/${searching.id}`);
   await history.getByRole("link", { name: "Open leasing", exact: true }).click();
   const leasing = browser.getByRole("group", { name: "Selected customer details", exact: true });

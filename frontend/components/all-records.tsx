@@ -19,14 +19,15 @@ type Shown = { loaded: Loaded; old: boolean; listed: Page<JourneyRecord>; filter
 
 /** The tables, what happened lately, and the connection. */
 function Records({ loaded, old, listed, filters, busy, tab, onTab, onReload }: Shown) {
-  // A history closes whenever the records are read again, because it may no longer be complete.
-  const [selected, setSelected] = useState<{ id: string; revision: number }>();
-  const journey = selected?.revision === filters.revision ? selected.id : undefined;
+  // A history closes once the table shows other cases. When the same ones are only read again, so is the history.
+  const { revision, ...chosen } = filters, table = Object.values(chosen).join();
+  const [selected, setSelected] = useState<{ id: string; table: string }>();
+  const journey = selected?.table === table ? selected.id : undefined;
   const opener = useRef<HTMLElement>(null), { ref: historyRef, focus: focusHistory } = useDetailFocus(journey);
 
   function openHistory(id: string, name: HTMLElement) {
     opener.current = name;
-    setSelected({ id, revision: filters.revision });
+    setSelected({ id, table });
     if (id === journey) focusHistory();
   }
   function closeHistory() {
@@ -45,7 +46,7 @@ function Records({ loaded, old, listed, filters, busy, tab, onTab, onReload }: S
     </div>
     <div><RecordTables data={loaded.data} at={loaded.at} journeys={listed} tab={tab} busy={busy} selected={journey} onJourney={openHistory} onPage={(offset) => onReload({ offset })} /></div>
     {journey && <div ref={historyRef} tabIndex={-1} className="scroll-mt-4" role="group" aria-label="Selected case history">
-      <JourneyHistory key={journey} id={journey} onClose={closeHistory} /></div>}
+      <JourneyHistory key={journey} id={journey} revision={revision} onClose={closeHistory} /></div>}
     <div className="columns"><RecentDecisions loaded={loaded} /><CustomerActivity loaded={loaded} /></div>
     <HealthPanel />
   </>;

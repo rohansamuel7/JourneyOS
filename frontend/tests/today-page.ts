@@ -1,10 +1,16 @@
-import { expect, type APIRequestContext, type Page as BrowserPage } from "@playwright/test";
+import { expect, test as base, type APIRequestContext, type Page as BrowserPage } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { Triage } from "../lib/maintenance-types";
 
 const api = "http://127.0.0.1:8000/api/v1";
+
+/** For every test that prepares answers. At its end it waits for those that are still on their way, because one that is cut off would fail it by chance. */
+export const test = base.extend({ page: async ({ page }, run, info) => {
+  await run(page);
+  if (info.status === "passed") await page.unrouteAll({ behavior: "wait" });
+} });
 
 export async function read(request: APIRequestContext, path: string) {
   const response = await request.get(`${api}/${path}`);
@@ -94,6 +100,13 @@ export async function openRecords(page: BrowserPage, table: "Apartments" | "Peop
   await tabs.filter({ hasText: table }).click();
   return { section, rows: section.getByRole("table", { name: table, exact: true }).locator("tbody tr") };
 }
+/** Keeps the answers to these reads back until the function it returns is called. */
+export async function hold(page: BrowserPage, url: RegExp): Promise<() => void> {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(url, async (route) => { await released; await route.continue(); });
+  return () => release();
+}
 /** Waits until nothing on the page says that it is still being read. A save from a test could be refused if it ran into such a read. */
 export const allRead = (page: BrowserPage) => expect(page.getByText(/^(Loading|Connecting)/)).toHaveCount(0);
 /** Waits until the page has asked the API for nothing for half a second. For a page that reads its records again without saying so. */
@@ -103,6 +116,12 @@ export async function quiet(page: BrowserPage) {
   for (const event of ["request", "requestfinished", "requestfailed"] as const) page.on(event as "request", asked);
   await expect.poll(() => Date.now() - last, { intervals: [100] }).toBeGreaterThan(500);
   for (const event of ["request", "requestfinished", "requestfailed"] as const) page.off(event as "request", asked);
+}
+/** Someone comes back to the tab after more than a minute. The page needs `page.clock.install()` before it is opened. */
+export async function comeBack(page: BrowserPage) {
+  await page.clock.fastForward("01:01");
+  await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  await quiet(page);
 }
 /** What the browser made of these styles, on the first element that fits. */
 export const look = (page: BrowserPage, selector: string, ...styles: string[]) => page.locator(selector).first()

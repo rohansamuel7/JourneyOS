@@ -65,8 +65,8 @@ export async function loadDashboard(filters: Filters, signal: AbortSignal): Prom
 export async function loadMenuCounts(): Promise<MenuCounts> {
   const { signal } = new AbortController();
   const [journeys, urgent] = await Promise.allSettled([
-    page("/api/v1/journeys", new URLSearchParams({ limit: "100" }), journeyRecord, signal),
-    page("/api/v1/work-orders", new URLSearchParams({ limit: "100", priority: "URGENT" }), workOrderRecord, signal),
+    everyRecord("/api/v1/journeys", journeyRecord, signal),
+    everyRecord("/api/v1/work-orders", workOrderRecord, signal, { priority: "URGENT" }),
   ]);
   return menuCounts(journeys.status === "fulfilled" ? journeys.value : undefined, urgent.status === "fulfilled" ? urgent.value : undefined);
 }

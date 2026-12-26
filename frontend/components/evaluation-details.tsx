@@ -6,7 +6,7 @@ import { easternTime, label } from "@/lib/format";
 
 function verdict(run: EvaluationDetail): string {
   if (run.status === "RUNNING") return "Checks are still in progress. Choose Refresh to see the latest result.";
-  if (run.status !== "SUCCEEDED" || run.passed < run.total) return "Review needed. Open Technical details to see which checks need attention.";
+  if (run.status !== "SUCCEEDED" || run.passed < run.total) return "Needs review. Open Technical details to see which checks need attention.";
   return checksPassed(run) ? "All recorded checks passed. No failed check was flagged for review." : "No completed checks are available to review.";
 }
 
@@ -32,7 +32,7 @@ export function EvaluationDetails({ data, error }: { data?: EvaluationDetail; er
   return <section className="color-block" data-color={colorOf(data)} aria-label="Check details">
     <div className="card-head"><div className="actions"><h2>{data ? runName(data) : "Check results"}</h2>{data && <StatusLabel value={data.status} />}</div></div>
     <div className="block-card check-card">
-      {error ? <p role="alert" className="data-error">{error}</p> : !data ? <p className="data-loading" aria-live="polite">Loading check results...</p> : <>
+      {error ? <p role="alert" className="data-error">{error}</p> : !data ? <p className="data-loading" aria-live="polite">Loading check results…</p> : <>
         <FactGrid facts={[["Checks passed", data.total ? `${data.passed} of ${data.total}` : "None completed yet"],
           ["Mode", label(data.mode)], ["Started", easternTime(data.started_at)]]} />
         <p role="status">{verdict(data)}</p>

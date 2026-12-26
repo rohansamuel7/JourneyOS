@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ActionOutcome } from "@/components/ui/action-outcome";
-import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/ui/action-button";
 import { Select } from "@/components/ui/fields";
 import { scenarioNames, type EvaluationInput } from "@/lib/evaluation-api";
 
@@ -19,10 +19,11 @@ export function EvaluationRunner({ busy, pending, error, onRun }: {
       <div className="form-line"><div className="field"><label htmlFor="sample-case">Sample case</label>
         <Select id="sample-case" value={scenario} disabled={blocked || comparison} onChange={(event) => setScenario(event.target.value as EvaluationInput["scenario"])}>
           {order.map((value) => <option key={value} value={value}>{scenarioNames[value]}</option>)}</Select></div>
-        <Button disabled={blocked} onClick={() => onRun({ event_id: `evaluation:${crypto.randomUUID()}`, scenario, mode: "MOCK",
-          ...(comparison ? { comparison: "AI_OFFLINE" as const } : {}) })}>{busy ? "Running checks..." : "Run checks"}</Button></div>
+        <ActionButton blocked={blocked} onPress={() => onRun({ event_id: `evaluation:${crypto.randomUUID()}`, scenario, mode: "MOCK",
+          ...(comparison ? { comparison: "AI_OFFLINE" as const } : {}) })}>{busy ? "Running checks…" : "Run checks"}</ActionButton></div>
+      <p className="sr-only" role="status">{busy && "Running checks…"}</p>
       {comparison && <p className="notice">Advanced comparison is selected. It checks simulated AI responses without contacting a live AI service.</p>}
-      <ActionOutcome error={error} retryName="Check same request again" onRetry={pending && !busy ? () => onRun(pending) : undefined} />
+      <ActionOutcome error={error} retryName="Retry last action" onRetry={pending && !busy ? () => onRun(pending) : undefined} />
       <details><summary>Technical details</summary>
         <div className="field"><label htmlFor="evaluation-set">Evaluation set</label>
           <Select id="evaluation-set" value={comparison ? "AI_OFFLINE" : "WORKFLOWS"} disabled={blocked}

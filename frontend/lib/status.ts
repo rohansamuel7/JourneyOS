@@ -18,7 +18,7 @@ const looks: Record<string, StatusLook> = {
   OFFERED: { tone: "info", mark: "waiting" }, ACCEPTED: { tone: "success", mark: "done" },
   REJECTED: { tone: "danger", mark: "stopped" }, EXPIRED: { tone: "danger", mark: "waiting" }, SUPERSEDED: { tone: "neutral", mark: "stopped" },
   RUNNING: { tone: "info", mark: "dot" }, SUCCEEDED: { tone: "success", mark: "done" }, PARTIAL: { tone: "warning", mark: "alert" },
-  FAILED: { tone: "danger", mark: "stopped" }, TIMED_OUT: { tone: "danger", mark: "waiting" }, NEEDS_REVIEW: { tone: "warning", mark: "alert" },
+  FAILED: { tone: "danger", mark: "stopped" }, TIMED_OUT: { tone: "danger", mark: "waiting" }, NEEDS_REVIEW: { tone: "warning", mark: "alert" }, REVIEW: { tone: "warning", mark: "alert" },
   HIGH: { tone: "warning", mark: "alert" }, URGENT: { tone: "danger", mark: "urgent" }, EMERGENCY: { tone: "danger", mark: "urgent" },
   DUPLICATE_PREVENTED: { tone: "neutral", mark: "repeat" },
   PASS: { tone: "success", mark: "done" }, FAIL: { tone: "danger", mark: "stopped" },

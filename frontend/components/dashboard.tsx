@@ -8,17 +8,18 @@ import { TodayRecords } from "@/components/today-records";
 import { TodaySky } from "@/components/today-sky";
 import { TodayTasks } from "@/components/today-tasks";
 import { useOpenCounts } from "@/components/open-cases";
-import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/fields";
 import { RefreshButton } from "@/components/ui/refresh-button";
+import { TryAgain } from "@/components/ui/try-again";
 import { useDetailFocus } from "@/components/ui/use-detail-focus";
 import { useMessage } from "@/components/ui/use-message";
-import { announceRecords, HealthError } from "@/lib/api";
+import { useReturn } from "@/components/ui/use-return";
+import { HealthError } from "@/lib/api";
 import type { Filters } from "@/lib/dashboard-api";
 import { figures, periods } from "@/lib/figures";
 import { easternDay } from "@/lib/format";
 import type { PropertyRecord } from "@/lib/records";
-import { buildingsIn, headline, subline, tasks, windows, type Building, type Kind, type Task } from "@/lib/today";
+import { buildingsIn, emergencies, headline, subline, tasks, windows, type Building, type Kind, type Task } from "@/lib/today";
 import { loadToday, oldRecords, type Loaded } from "@/lib/today-api";
 
 /** `loaded` stays while newer records are read, so the page does not collapse and jump, and also with an `error`, so that nothing that is open is lost. */
@@ -60,6 +61,7 @@ export function Dashboard() {
     setState((before) => ({ busy: true, loaded: before.loaded }));
     setFilters((before) => ({ ...before, ...changes, revision: before.revision + 1 }));
   }
+  useReturn(reload);
   function choose(task: Task) {
     setPicked(task.id);
     showPanel();
@@ -110,14 +112,14 @@ export function Dashboard() {
         <Select aria-label="Reporting period" value={filters.hours} onChange={(event) => reload({ hours: Number(event.target.value), offset: 0 })}>
           {periods.map(({ hours, name }) => <option key={hours} value={hours}>{name}</option>)}</Select></div>
     </TodaySky>
-    {error && <div className="data-error" role="alert">{data ? <p>{oldRecords}</p> : <><h2>We could not load the dashboard</h2><p>{error}</p></>}
-      <Button onClick={() => { announceRecords(); reload(); }}>Try again</Button></div>}
+    {error && <div className="data-error" role="alert">{data ? <p>{oldRecords}</p> : <><h2>Today could not be loaded</h2><p>{error}</p></>}
+      <TryAgain variant="default" onPress={reload} /></div>}
     {!data || !items ? !error && <><FiguresLoading now={now} hours={filters.hours} />
-      <div className="today"><p className="task-list data-loading" aria-live="polite">Loading workspace...</p><div className="task-panel data-loading" /></div></> : <>
+      <div className="today"><p className="task-list data-loading" aria-live="polite">Loading workspace…</p><div className="task-panel data-loading" /></div></> : <>
         <TodayFigures items={items} counts={counts.counts} />
         <FigureNotes items={items} period={data.metrics} onWeek={quiet ? () => reload({ hours: 168, offset: 0 }) : undefined} />
         <section className="today" aria-label="Needs you">
-          <TodayTasks tasks={shown} kind={kind} selected={current?.id} incomplete={data.incomplete} cut={data.cut} more={data.cases.has_more}
+          <TodayTasks tasks={shown} kind={kind} hidden={emergencies(found) - emergencies(shown)} selected={current?.id} incomplete={data.incomplete} cut={data.cut} more={data.cases.has_more}
             onKind={setKind} onChoose={choose} />
           <div className="task-panel" ref={panel} tabIndex={-1} role="group" aria-label="Selected case">{current
             ? <TodayPanel key={current.id} task={current} data={data} old={!!error} onChange={() => reload()} onHold={setHeld} onStep={keepPlace}

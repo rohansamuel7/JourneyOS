@@ -1,33 +1,38 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { TriangleAlert } from "lucide-react";
 import { ReportDesk } from "@/components/maintenance-desk";
 import { LatestReports } from "@/components/maintenance-latest";
 import { MaintenancePanel } from "@/components/maintenance-panel";
 import { AllReports } from "@/components/maintenance-records";
 import { useReportResident } from "@/components/new-report";
 import { TodayMessage, type Message } from "@/components/today-message";
-import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { TryAgain } from "@/components/ui/try-again";
 import { useDetailFocus } from "@/components/ui/use-detail-focus";
 import { useKeptFocus } from "@/components/ui/use-kept-focus";
 import { useMessage } from "@/components/ui/use-message";
-import { announceRecords } from "@/lib/api";
+import { useReturn } from "@/components/ui/use-return";
+import { whatToDo } from "@/lib/api";
 import { loadMaintenanceOverview } from "@/lib/maintenance-api";
 import type { MaintenanceOverview, MaintenanceRequest, MaintenanceResult } from "@/lib/maintenance-types";
 import { headCounts, openWork, repairsIn, savedReport, type Repair } from "@/lib/repairs";
+import { rememberCase } from "@/lib/utils";
 import "./maintenance.css";
 
 /** A case's first report. It says what the case is about, and later ones about the same problem are linked to it. */
 const firstReport = (data: MaintenanceOverview, caseId?: string) => repairsIn(data).get(caseId ?? "")?.reports.at(-1)?.id;
 
 function Counts({ data }: { data: MaintenanceOverview }) {
-  const { open, urgent, total, duplicates } = headCounts(data);
-  return <p className="repair-counts"><strong>{open} open</strong> of {total} work {total === 1 ? "order" : "orders"}, <strong>{urgent} urgent</strong>, {duplicates} {duplicates === 1 ? "duplicate" : "duplicates"} linked</p>;
+  const { open, urgent, total, duplicates, more } = headCounts(data), least = more && "at least ";
+  return <p className="repair-counts"><strong>{least}{open} open</strong> of {total} work {total === 1 ? "order" : "orders"}, <strong>{least}{urgent} urgent</strong>, {least}{duplicates} {duplicates === 1 ? "duplicate" : "duplicates"} linked</p>;
 }
 
-/** `chosen` is a case to open first. */
-export function MaintenanceWorkspace({ chosen }: { chosen?: string }) {
+/** Everything that has to be repaired. The address can name the case to open first. */
+export function MaintenanceWorkspace() {
+  const asked = useSearchParams().get("case") ?? undefined, [linked] = useState(asked);
   const [revision, setRevision] = useState(0), [state, setState] = useState<{ revision: number; data?: MaintenanceOverview; error?: string }>();
   // The report in the panel. Null means that someone closed it. `from` is what opened it in the table below. A `quiet` one has just been saved, and the keyboard stays with the form.
   const [opened, setOpened] = useState<{ id: string; from?: HTMLElement; quiet?: boolean } | null>();
@@ -38,24 +43,28 @@ export function MaintenanceWorkspace({ chosen }: { chosen?: string }) {
     loadMaintenanceOverview(controller.signal).then((data) => {
       if (controller.signal.aborted) return;
       setState({ revision, data });
-      setOpened((current) => { const id = current === undefined && firstReport(data, chosen); return id ? { id } : current; });
+      setOpened((current) => { const id = current === undefined && firstReport(data, linked); return id ? { id } : current; });
     }).catch(() => {
-      if (!controller.signal.aborted) setState((previous) => ({ revision, data: previous?.data, error: "Maintenance records could not be loaded." }));
+      if (!controller.signal.aborted) setState((previous) => ({ revision, data: previous?.data, error: `Maintenance records could not be loaded. ${whatToDo()}` }));
     });
     return () => controller.abort();
-  }, [revision, chosen]);
+  }, [revision, linked]);
 
   const current = state?.revision === revision ? state : undefined, data = state?.data, busy = !current, reload = () => setRevision((value) => value + 1);
+  useReturn(reload);
   const repairs = useMemo(() => data ? repairsIn(data) : new Map<string, Repair>(), [data]), work = openWork(repairs);
   // A report that was just saved can be shown only after the list has been read again.
   const report = data?.requests.items.find(({ id }) => id === opened?.id), repair = report && repairs.get(report.journey_id), shownId = opened?.quiet ? undefined : report?.id;
   const { ref: panel, focus: showPanel } = useDetailFocus(shownId), { handlers, keep, back } = useKeptFocus(".repair-panel, .repair-list, .report-form", panel);
   useEffect(keep);
+  // The address follows the panel, once there was a report in it.
+  const used = opened !== undefined, shownCase = report?.journey_id;
+  useEffect(() => { if (used) rememberCase(shownCase); }, [used, shownCase]);
 
   function saved(result: MaintenanceResult) {
-    const { request_id: id, run_status: status } = result, writing = [...panel.current?.querySelectorAll("textarea") ?? []].some(({ value }) => value.trim());
+    const { request_id: id, run_status: status } = result;
     // A report stays open while a step of it is not confirmed or words in it are not saved. The message leads to the new one.
-    if (id && !held.current && !writing) setOpened({ id, quiet: true });
+    if (id && !held.current) setOpened({ id, quiet: true });
     // The list shows everything again, because the report can be for another room than the one that was tapped.
     if (id && status !== "RUNNING") { tell({ text: savedReport(result), report: id }); setFilter(undefined); }
     reload();
@@ -83,8 +92,10 @@ export function MaintenanceWorkspace({ chosen }: { chosen?: string }) {
   const who = (item: MaintenanceRequest) => [name(item), homes.has(item.apartment_id) && `apartment ${homes.get(item.apartment_id)!.unit_label}`].filter(Boolean).join(", ");
   return <><PageHeader title="What needs fixing?">{data && <Counts data={data} />}</PageHeader>
     <section className="repairs" aria-label="Maintenance workspace" {...handlers}>
-      {current?.error && <div className="data-error" role="alert"><p>{current.error}</p><Button variant="outline" onClick={() => { announceRecords(); reload(); }}>Try again</Button></div>}
-      {!data && !current && <p className="data-loading" aria-live="polite">Loading maintenance...</p>}
+      {current?.error && <div className="data-error" role="alert"><p>{current.error}</p><TryAgain onPress={reload} /></div>}
+      {!data && !current && <p className="data-loading" aria-live="polite">Loading maintenance…</p>}
+      {data && linked && !used && <div className="notice" data-tone="warning" role="alert"><TriangleAlert size={20} aria-hidden="true" /><p><strong>Case not found.</strong>{" "}
+        This address leads to a case that is not among the reports here. Choose a report, or look under Customer cases.</p></div>}
       {data && <>
         <ReportDesk data={data} work={work} resident={person} home={home} onShow={setFilter} onPick={(id) => { setResident(id); setFilter(undefined); }}
           onSaved={saved} onTell={tell} onShown={keep}>
@@ -97,6 +108,6 @@ export function MaintenanceWorkspace({ chosen }: { chosen?: string }) {
         </ReportDesk>
         <AllReports data={data} repairs={repairs} selected={report?.id} busy={busy} onChoose={choose} onRefresh={reload} /></>}
       <TodayMessage message={message} onClose={() => { tell(); back(); }} onOpen={openSaved}
-        onUndone={(last) => { setMessage((now) => now === last ? undefined : now); back(); reload(); }} />
+        onUndone={(last) => { setMessage((now) => now === last ? undefined : now); back(true); reload(); }} />
     </section></>;
 }

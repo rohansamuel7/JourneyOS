@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, Unplug, TriangleAlert } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/ui/action-button";
 import { StatusDot } from "@/components/ui/status-label";
 import { getHealth, HealthError, type HealthResponse } from "@/lib/api";
 import "./dashboard.css";
@@ -32,7 +32,7 @@ export function HealthPanel() {
   }, [attempt]);
   const connected = connection.kind === "connected";
   const loading = connection.kind === "loading";
-  const title = connected ? "Connected" : loading ? "Connecting..."
+  const title = connected ? "Connected" : loading ? "Connecting…"
     : connection.kind === "disconnected" ? "Not connected" : "Connection problem";
   const Icon = connected || loading ? StatusDot : connection.kind === "disconnected" ? Unplug : TriangleAlert;
   function refresh() {
@@ -46,6 +46,6 @@ export function HealthPanel() {
       {(connection.kind === "error" || connection.kind === "disconnected") && <p>{connection.message}</p>}
     </div>
     {connected && <span>{connection.health.model_mode === "mock" ? "Demo mode" : "Live"}</span>}
-    <Button variant="outline" onClick={refresh} disabled={loading}><RefreshCw aria-hidden="true" /> Check connection</Button>
+    <ActionButton variant="outline" blocked={loading} onPress={refresh}><RefreshCw aria-hidden="true" /> Check connection</ActionButton>
   </section>;
 }

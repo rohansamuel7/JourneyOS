@@ -33,7 +33,7 @@ export function AllReports({ data, repairs, selected, busy, onChoose, onRefresh 
   }, [items, repairs, names, search, urgency]);
   const rows = useMemo(() => all ? found : found.slice(0, many), [all, found]), order = (item: MaintenanceRequest) => repairs.get(item.journey_id)?.order;
   const home = (item: MaintenanceRequest) => homes.get(item.apartment_id) ?? "Not listed";
-  return <section ref={ref} className="color-block" data-color="sky" aria-label="Resident reports" aria-busy={busy}>
+  return <section ref={ref} className="color-block" data-color="sky" aria-label="All reports" aria-busy={busy}>
     <h2>All reports <span className="count">{total}</span></h2>
     <div className="toolbar"><SearchField label="Search maintenance reports" placeholder="Search resident or issue" value={search} onChange={setSearch} />
       <ViewFilter label="Urgency" value={urgency} onChange={(event) => setUrgency(event.target.value)}>

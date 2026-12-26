@@ -1,9 +1,9 @@
-import { expect, test, type Page as BrowserPage } from "@playwright/test";
+import { expect, type Page as BrowserPage } from "@playwright/test";
 import { attentionItems, caseMix } from "../lib/attention";
 import { easternTime } from "../lib/format";
 import type { DashboardData, JourneyRecord, Page, WorkOrderRecord } from "../lib/records";
 import { statusLook } from "../lib/status";
-import { allRecords, answerWith } from "./today-page";
+import { allRecords, answerWith, test } from "./today-page";
 
 const page = <T,>(items: T[]): Page<T> => ({ items, total: items.length, limit: 100, offset: 0, has_more: false });
 const person = (id: string, kind: "PROSPECT" | "RESIDENT") => ({ id, kind, display_name: `Demo ${id}`, apartment_id: null, budget_cents: null });
@@ -47,7 +47,7 @@ test("with more cases than the page reads, its counts say that there may be more
   await browser.goto("/");
   await expect(browser.getByRole("heading", { level: 1 })).toHaveText(/^At least \w+ things? needs? you today\.$/);
   await expect(browser.getByRole("region", { name: "Needs you", exact: true })).toContainText("Only the latest 1,000 cases are checked here.");
-  await expect(browser.getByRole("region", { name: "Journey distribution", exact: true }).getByRole("button")).toContainText(["of the latest 1,000 cases", "of the latest 1,000 cases"]);
+  await expect(browser.getByRole("region", { name: "Cases by type", exact: true }).getByRole("button")).toContainText(["of the latest 1,000 cases", "of the latest 1,000 cases"]);
 });
 
 test("choosing a type opens All records with only its cases, and changes neither the counts nor what needs someone", async ({ page: browser }) => {
@@ -56,7 +56,7 @@ test("choosing a type opens All records with only its cases, and changes neither
     await route.fulfill({ response, json: { ...list, items: list.items.map((order: WorkOrderRecord) => ({ ...order, status: "OPEN", priority: "URGENT" })) } });
   });
   await browser.goto("/", { waitUntil: "networkidle" });
-  const waiting = browser.getByRole("region", { name: "Needs you", exact: true }), types = browser.getByRole("region", { name: "Journey distribution", exact: true });
+  const waiting = browser.getByRole("region", { name: "Needs you", exact: true }), types = browser.getByRole("region", { name: "Cases by type", exact: true });
   const leasing = types.getByRole("button", { name: /^Leasing/ }), repairs = types.getByRole("button", { name: /^Maintenance/ }), headline = browser.getByRole("heading", { level: 1 });
   const { toggle } = allRecords(browser), rows = browser.getByRole("table", { name: "Customer cases", exact: true }).locator("tbody tr"), said = await headline.innerText();
   // Both places count the same cases. The list has its own filter, so this choice leaves it alone.

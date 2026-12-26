@@ -54,15 +54,16 @@ export async function loadLatestFullRun(first: Page<EvaluationSummary>, signal: 
   }
 }
 export class UncertainEvaluation extends Error {}
+const unconfirmed = "We could not confirm that the checks were saved. Retry to check it. Nothing is saved twice.";
 export async function runEvaluation(input: EvaluationInput): Promise<EvaluationDetail> {
   let response: Response;
   try {
     response = await postJson("/api/v1/evaluations", input);
-  } catch { throw new UncertainEvaluation("Delivery is uncertain. Retry the same evaluation to retrieve its saved outcome."); }
+  } catch { throw new UncertainEvaluation(unconfirmed); }
   if (!response.ok) {
-    if (response.status >= 500 || response.status === 408) throw new UncertainEvaluation("Evaluation delivery could not be confirmed. Retry the same event.");
-    throw new HealthError("error", `Evaluation returned HTTP ${response.status}.`);
+    if (response.status >= 500 || response.status === 408) throw new UncertainEvaluation(unconfirmed);
+    throw new HealthError("error", `The checks could not be started (error ${response.status}). Try again.`);
   }
   try { return detail(await response.json()); }
-  catch { throw new UncertainEvaluation("The evaluation reply could not be verified. Retry the same event."); }
+  catch { throw new UncertainEvaluation(unconfirmed); }
 }

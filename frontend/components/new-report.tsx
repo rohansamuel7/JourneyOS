@@ -9,10 +9,10 @@ import type { MaintenanceResult } from "@/lib/maintenance-types";
 import { displayMessage } from "@/lib/presentation";
 import type { CustomerRecord } from "@/lib/records";
 import { savedReport } from "@/lib/repairs";
-import { draftProblem, exampleDraft, examples, type Draft } from "@/lib/report-draft";
+import { draftProblem, exampleDraft, examples, isUntouched, type Draft } from "@/lib/report-draft";
 
 type OnSaved = (result: MaintenanceResult) => void;
-/** What every visit to Maintenance starts with. */
+/** What a visit to Maintenance starts with, unless someone has begun a report. */
 const example = exampleDraft(examples[0].message), form = { name: "Open Maintenance", href: "/maintenance" };
 
 /** The report someone is writing, and saving it. `away` means that another page is open. */
@@ -26,10 +26,11 @@ function useReport(away: boolean) {
     if (page.current) page.current(saved);
     else passOn(kept ? { text: savedReport(saved), go: caseLink(saved.journey_id) } : { text: `New report: ${displayMessage(saved.reply)}`, go: form });
   }, (message) => { if (!page.current) passOn({ text: `New report: ${message}`, go: form }); });
-  // Only a report that could not be saved yet waits until someone comes back to it, with its words and the resident it is about.
+  // A report that could not be saved yet waits until someone comes back to it. So do words that someone typed, with the resident they are about.
   const waits = action.blocked || (!!action.error && !!draft.text.trim());
-  if (away && !waits && (draft !== example || problem || resident || action.result || action.error)) {
-    setDraft(example); setProblem(undefined); setResident(undefined); clear();
+  if (away && !waits) {
+    if (action.result || action.error) clear();
+    if (isUntouched(draft) && (draft !== example || problem || resident)) { setDraft(example); setProblem(undefined); setResident(undefined); }
   }
   /** The page is told what was saved for as long as it is open. */
   const listen = useCallback((told: OnSaved) => { page.current = told; return () => { page.current = undefined; }; }, []);

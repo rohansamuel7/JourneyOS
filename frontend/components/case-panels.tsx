@@ -9,6 +9,7 @@ import { getJson } from "@/lib/api";
 import type { ProgressStep } from "@/lib/case-status";
 import type { JourneyDetailData } from "@/lib/journey-api";
 import { easternTime, rent } from "@/lib/format";
+import { offerEnd } from "@/lib/leads";
 import { displayMessage } from "@/lib/presentation";
 import { object } from "@/lib/records";
 
@@ -34,11 +35,11 @@ export function SavedRun({ id, revision }: { id: string; revision: number }) {
     return () => controller.abort();
   }, [id, revision]);
   const { data, error } = state;
-  return <section className="color-block" data-color="blue" aria-label="Saved journey run evidence" ref={section} tabIndex={-1}>
+  return <section className="color-block" data-color="blue" aria-label="Saved AI activity" ref={section} tabIndex={-1}>
     <div className="card-head"><h2>Saved AI activity</h2>
       <Link className="text-link" href={`/activity?run=${encodeURIComponent(id)}`}>View AI activity</Link></div>
     <div className="block-card">{error ? <p className="data-error" role="alert">{error}</p> : !data
-      ? <p className="data-loading" role="status">Loading saved AI activity...</p> : <>
+      ? <p className="data-loading" role="status">Loading saved AI activity…</p> : <>
         <div className="actions"><StatusLabel value={String(data.status)} />{data.error_code ? <span>Error: {String(data.error_code)}</span> : null}</div>
         {typeof data.reply_text === "string" && <p>{displayMessage(data.reply_text)}</p>}
         <details><summary>Technical details</summary>
@@ -52,12 +53,12 @@ export function SavedRun({ id, revision }: { id: string; revision: number }) {
 /** `orderMissing` means that the last load could not read what the work order says beyond the case itself. */
 export function CaseRecords({ detail, issue, order, orderMissing, names, now, notice }: { detail: JourneyDetailData; issue?: string; order?: Record<string, unknown>;
   orderMissing: boolean; now: number; names: (id: string) => string | undefined; notice?: string }) {
-  const { journey, offers, work_order: work } = detail;
+  const { journey, offers, work_order: work } = detail, leasing = journey.workflow === "LEASING", title = leasing ? "Offers" : "Work order";
   // An offer keeps its saved status after its expiry time passes, until someone acts on it.
-  const open = (offer: JourneyDetailData["offers"][number]) => offer.status === "OFFERED" && Date.parse(offer.expires_at) > now;
+  const statusOf = (offer: JourneyDetailData["offers"][number]) => offer.status === "OFFERED" && Date.parse(offer.expires_at) <= now ? "EXPIRED" : offer.status;
   const text = (value: unknown) => typeof value === "string" && displayMessage(value);
-  return <section className="color-block" data-color="pink" aria-label="Journey offers and work orders">
-    <h2>{journey.workflow === "LEASING" ? "Offers" : "Work order"}{offers.length > 1 && <>{" "}<span className="count">{offers.length}{detail.offers_truncated && "+"}</span></>}</h2>
+  return <section className="color-block" data-color="pink" aria-label={title}>
+    <h2>{title}{offers.length > 1 && <>{" "}<span className="count">{offers.length}{detail.offers_truncated && "+"}</span></>}</h2>
     {work && <div className="block-card"><Facts rows={[["Issue", issue], ["Status", <StatusLabel key="status" value={work.status} />],
       ["Priority", <Urgency key="priority" value={work.priority} />],
       ["Reports", object(order?.requests) && typeof order.requests.total === "number" && String(order.requests.total)],
@@ -66,12 +67,12 @@ export function CaseRecords({ detail, issue, order, orderMissing, names, now, no
       {orderMissing && <p className="data-error" role="alert">The {order ? "newest " : ""}reports, resolution and feedback could not be loaded. Refresh the case to try again.</p>}
       {Array.isArray(order?.feedback) && order.feedback.length > 0 && <details><summary>Resident feedback</summary><RawRecord value={order.feedback} /></details>}</div>}
     {offers.map((offer) => <article key={offer.id} className="block-card"><div className="card-head"><h3>{rent(offer.quoted_rent_cents)} a month</h3>
-      <StatusLabel value={offer.status === "OFFERED" && !open(offer) ? "EXPIRED" : offer.status} /></div>
+      <StatusLabel value={statusOf(offer)} /></div>
       <Facts rows={[["Apartment", names(offer.apartment_id)], ["Created", easternTime(offer.created_at)],
-        ["Expires", easternTime(offer.expires_at)], ["Accepted", offer.accepted_at && easternTime(offer.accepted_at)]]} />
-      {open(offer) && <p className="hint">Check the expiry date before accepting. This offer does not reserve the apartment.</p>}
+        [offerEnd[statusOf(offer)], easternTime(offer.expires_at)], ["Accepted", offer.accepted_at && easternTime(offer.accepted_at)]]} />
+      {statusOf(offer) === "OFFERED" && <p className="hint">Check the expiry date before accepting. This offer does not reserve the apartment.</p>}
       <details><summary>Technical details</summary><p>Apartment: {offer.apartment_id}</p></details></article>)}
     {detail.offers_truncated && <p>Only the first 100 saved offers are included.</p>}
-    {!offers.length && !work && <p className="block-card">No offer or work order has been recorded for this case.</p>}
+    {!offers.length && !work && <p className="block-card">No {leasing ? "offer" : "work order"} has been recorded for this case.</p>}
   </section>;
 }

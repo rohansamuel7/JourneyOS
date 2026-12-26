@@ -44,7 +44,7 @@
   /* Below: solid blocks with cards on them. */
   .check-card { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px 20px; }
   .check-table { --edge: 14px; padding: 8px 2px; }
-  @container (min-width: 301px) { .check-table [data-layout="list"] td { grid-template-columns: 116px minmax(0, 1fr); } }
+  @container (min-width: 18.8125rem) { .check-table [data-layout="list"] td { grid-template-columns: 7.25rem minmax(0, 1fr); } }
   .check-chosen, .check-chosen > section { scroll-margin-top: 20px; }
 
   /* Three cards in a row, or one below the other, so none stands alone. */

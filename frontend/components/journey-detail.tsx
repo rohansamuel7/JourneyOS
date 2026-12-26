@@ -8,12 +8,13 @@ import { CaseTimeline } from "@/components/case-timeline";
 import { ConnectionLine } from "@/components/connection-line";
 import { AddressNotFound } from "@/components/not-found";
 import { SafetyGuidance } from "@/components/safety-guidance";
-import { Button } from "@/components/ui/button";
 import { Facts } from "@/components/ui/facts";
 import { RawRecord } from "@/components/ui/raw-record";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { StatusLabel } from "@/components/ui/status-label";
-import { announceRecords, getJson, HealthError } from "@/lib/api";
+import { TryAgain } from "@/components/ui/try-again";
+import { useReturn } from "@/components/ui/use-return";
+import { getJson, isGone } from "@/lib/api";
 import { caseIssue, caseStatus } from "@/lib/case-list";
 import { nextAction, progressSteps, safetyNotice } from "@/lib/case-status";
 import { savedRecord } from "@/lib/connections";
@@ -21,6 +22,7 @@ import { easternTime, label, propertyName } from "@/lib/format";
 import { loadJourneyDetail, loadJourneyHistory, loadJourneyProjection, type JourneyDetailData,
   type JourneyHistoryData, type JourneyProjection } from "@/lib/journey-api";
 import { object } from "@/lib/records";
+import { fit } from "@/lib/utils";
 import "./today.css";
 import "./case.css";
 
@@ -62,7 +64,7 @@ export function JourneyDetail({ id }: { id: string }) {
       });
     }).catch((error) => {
       if (!controller.signal.aborted) setState((previous) => ({ ...(previous?.id === id ? previous : { id, offset: 0, revision: refresh }),
-        error: error instanceof Error ? error.message : "Journey detail could not be loaded.", unknown: error instanceof HealthError && [404, 422].includes(error.status!) }));
+        error: error instanceof Error ? error.message : "Journey detail could not be loaded.", unknown: isGone(error) }));
     });
     return () => controller.abort();
   }, [id, requestedOffset, refresh]);
@@ -78,29 +80,34 @@ export function JourneyDetail({ id }: { id: string }) {
   const status = detail && caseStatus(detail.journey.state, detail.offers_truncated ? undefined : detail.offers, now);
   // The step it is at now says the same as the label, also after an offer has run out. A repair can be marked urgent without ever having that status.
   const steps = detail && progressSteps(detail, events.some((event) => event.to_state === "ESCALATED")).map((step) => step.status === "current" ? { ...step, name: status!.text } : step);
+  const customer = detail?.subject.display_name ?? "Customer case";
   const home = detail && names(detail.work_order?.apartment_id ?? detail.subject.apartment_id ?? ""), property = detail && names(detail.journey.property_id);
   function reload() {
     setState((previous) => previous && { ...previous, error: undefined });
     setRefresh((value) => value + 1);
   }
+  useReturn(reload);
+  // Several cases can be open in tabs beside each other, and only the browser knows which one this is.
+  const title = current?.unknown ? "Case not found" : [customer, issue].filter(Boolean).join(": ");
+  useEffect(() => { document.title = `${title} | JourneyOS`; }, [title]);
   function loadMore() {
     if (current?.error) reload();
     else setRequestedOffset((current?.offset ?? 0) + 25);
   }
-  if (current?.unknown && !detail) return <AddressNotFound title="Case not found" text="No case has this address. Check it for a typing mistake, or choose a case from the list." href="/journeys" action="All customer cases" />;
+  if (current?.unknown) return <AddressNotFound title="Case not found" text="No case has this address. Check it for a typing mistake, or choose a case from the list." href="/journeys" action="All customer cases" />;
   return <>
     <section className="case-head" aria-label="Summary" aria-busy={loading && !forMore}>
       <SafetyGuidance notice={safety} />
       <div className="color-block case-top" data-kind={detail?.journey.workflow}>
         <div className="card-head"><Link className="back-link" href="/journeys"><ChevronLeft size={18} aria-hidden="true" />All customer cases</Link>
           <RefreshButton records="case" onClick={() => { setRequestedOffset(0); reload(); }} /></div>
-        <div className="page-title"><h1>{detail?.subject.display_name ?? "Customer case"}</h1>{status && <StatusLabel value={status.value}>{status.text}</StatusLabel>}</div>
+        <div className="page-title"><h1 style={fit(customer)}>{customer}</h1>{status && <StatusLabel value={status.value}>{status.text}</StatusLabel>}</div>
         {detail && <p><strong>{label(detail.journey.workflow)} case{issue && `: ${issue}`}</strong>{property && <><br />{[home, property].filter(Boolean).join(", ")}</>}</p>}
         {steps && <CaseProgress steps={steps} />}
       </div>
     </section>
     {current?.error && !forMore && <p className="data-error" role="alert">{current.error}</p>}
-    {!detail && !current?.error && <p className="data-loading" role="status">Loading case details...</p>}
+    {!detail && !current?.error && <p className="data-loading" role="status">Loading case details…</p>}
     {detail && history && <>
       <div className="case-columns">
         <CaseTimeline detail={detail} history={history} next={nextAction(detail, now, easternTime)} names={names}
@@ -117,8 +124,8 @@ export function JourneyDetail({ id }: { id: string }) {
       </div>
       {run && <SavedRun key={run.asked} id={run.id} revision={refresh} />}
       {missing?.context && <div className="data-error" role="alert"><p>{context ? "The newest connections could not be loaded. These are the ones from before." : "The connections of this case could not be loaded."}</p>
-        <Button variant="outline" onClick={() => { announceRecords(); reload(); }}>Try again</Button></div>}
-      {context && <ConnectionLine key={detail.journey.id} context={context} issue={issue} title="Customer connections" />}
+        <TryAgain onPress={reload} /></div>}
+      {context && <ConnectionLine key={detail.journey.id} context={context} issue={issue} title="Connections" />}
     </>}
   </>;
 }

@@ -42,11 +42,12 @@ test("the line under the headline says what is urgent, and only names lit window
   const list = (...urgency: Task["urgency"][]) => urgency.map((value) => ({ urgency: value }) as Task);
   expect(subline(list("EMERGENCY", "URGENT", undefined), 2, 3)).toBe("Two are urgent. Start with the lit windows, or work down the list.");
   expect(subline(list("URGENT"), 0, 1)).toBe("One is urgent. Work down the list.");
-  expect(subline(list(undefined), 1, 1)).toBe("Nothing urgent. The lit windows show where the open work is.");
-  expect(subline(list(undefined), 0, 1)).toBe("Nothing urgent. Work down the list.");
-  expect([subline([], 0, 4), subline([], 0, null), subline([], 0, 0)]).toEqual(["Every open case is under way.", "Every open case is under way.", "No case is open right now."]);
-  expect([subline([], 0, 4, "Oak House"), subline([], 0, 0, "Oak House"), subline(list("URGENT"), 0, 1, "Oak House")]).toEqual(["Every open case there is under way. Other properties are not shown.",
-    "No case is open there right now. Other properties are not shown.", "One is urgent. Work down the list."]);
+  expect(subline(list(undefined), 1, 1)).toBe("Nothing is marked urgent. The lit windows show where the open work is.");
+  expect(subline(list(undefined), 0, 1)).toBe("Nothing is marked urgent. Work down the list.");
+  expect([subline([], 0, 4), subline([], 0, null), subline([], 0, 0)]).toEqual(["No open case needs a decision now.", "No open case needs a decision now.", "No case is open right now."]);
+  // An emergency can be open in the property that is not shown, so the line always says that there is one.
+  expect([subline([], 0, 4, "Oak House"), subline([], 0, 0, "Oak House"), subline(list("URGENT"), 0, 1, "Oak House")]).toEqual(["No open case there needs a decision now. Other properties are not shown.",
+    "No case is open there right now. Other properties are not shown.", "One is urgent. Work down the list. Other properties are not shown."]);
 });
 
 test("a row says what is wrong and who it is about, with emergencies first", () => {
@@ -162,8 +163,8 @@ const leasing = (state: string, offer?: { status: string; effective_status: stri
 test("the checklist holds what is saved, and offers only the step that the API allows next", () => {
   const seen = (details: RepairDetails | LeadDetails, finishing?: boolean) => { const { done, next, step } = progress(details, unit, finishing); return [done.join(" / "), next, step]; };
   const marker = report("case", { message: "Synthetic fixture: maintenance:1" });
-  expect(seen(repair("TRIAGED"))).toEqual(["Message received / Issue reviewed", "Create the work order", "ORDER"]);
-  expect(seen(repair("TRIAGED", undefined, []))).toEqual(["Report saved / Issue reviewed", "Look at the full case", "NONE"]);
+  expect(seen(repair("TRIAGED"))).toEqual(["Message received / Urgency checked", "Create the work order", "ORDER"]);
+  expect(seen(repair("TRIAGED", undefined, []))).toEqual(["Report saved / Urgency checked", "Look at the full case", "NONE"]);
   expect(seen(repair("ESCALATED", "OPEN", [report("case"), report("case"), marker]))).toEqual(["Two messages received / Work order opened / Marked urgent", "Start the repair", "START"]);
   // Only a started repair can be reviewed or finished, and nothing else changes when someone has chosen to finish.
   expect(seen(repair("IN_PROGRESS", "IN_PROGRESS"))).toEqual(["Message received / Work order opened / Marked urgent / Work started", "Your review", "REVIEW"]);

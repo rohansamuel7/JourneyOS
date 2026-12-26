@@ -1,7 +1,6 @@
 import { Circle, CircleCheck, CircleX } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { TryAgain } from "@/components/ui/try-again";
 import { When } from "@/components/ui/when";
-import { announceRecords } from "@/lib/api";
 import { sampleCards, type SampleCheck } from "@/lib/ai-performance";
 import type { EvaluationDetail } from "@/lib/evaluation-api";
 import "./performance.css";
@@ -18,7 +17,7 @@ export function QualityChecks({ run, read, busy, failed, onRetry }: { run?: Eval
     <h2>Quality checks</h2>
     <p className="quality-mode"><strong>These checks run in demo mode and do not measure live AI.</strong> They use sample cases, without a real AI model.</p>
     {failed && <div className="data-error" role="alert"><p>{run ? "The newest checks could not be loaded. These are the ones from before." : "The latest checks could not be loaded. Check that the application is running, then try again."}</p>
-      <Button variant="outline" onClick={() => { announceRecords(); onRetry(); }}>Try again</Button></div>}
+      <TryAgain onPress={onRetry} /></div>}
     {!read ? !failed && <p className="data-loading" role="status">Loading the latest checks…</p> : <>
       <ul className="quality-cards">{sampleCards(run).map(({ id, name, color, result, failed: some, checks }) => <li key={id} className="quality-card">
         <span className="quality-tile" data-color={color} aria-hidden="true" />

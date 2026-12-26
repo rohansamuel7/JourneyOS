@@ -6,6 +6,7 @@ import { ArrowDown, Check } from "lucide-react";
 import { TypeIcon } from "@/components/ui/status-label";
 import { When } from "@/components/ui/when";
 import { loadActivity, type RunSummary } from "@/lib/activity-api";
+import { whatDone } from "@/lib/ai-actions";
 import { caseMix } from "@/lib/attention";
 import { label } from "@/lib/format";
 import { mostRecords } from "@/lib/maintenance-api";
@@ -17,7 +18,7 @@ const parts = [["attention", "Needs attention"], ["underWay", "Under way"], ["fi
 
 /** How many cases there are of each kind, and how far they have got, whatever the list below is showing. Choosing a kind shows its cases in that list. `shown` is the kind that is in it now. */
 export function CasesByType({ data: { cases, workOrders }, shown, onShow }: { data: Pick<TodayData, "cases" | "workOrders">; shown: string; onShow: (workflow: string) => void }) {
-  return <section className="mix" aria-label="Journey distribution"><h2 className="sr-only">Cases by type</h2>
+  return <section className="mix" aria-label="Cases by type"><h2 className="sr-only">Cases by type</h2>
     {caseMix({ journeys: cases, workOrders }).map(({ workflow, total, ...group }) =>
       <button key={workflow} type="button" className="mix-type" data-kind={workflow} onClick={() => onShow(workflow)}>
         <span className="mix-name"><TypeIcon workflow={workflow} /><span>{label(workflow)} </span></span>
@@ -48,7 +49,7 @@ export function RecentDecisions({ loaded }: { loaded: Loaded }) {
         : !state.items.length ? <p className="recent-empty">No AI actions yet.</p>
           : <ul className="rows">{state.items.slice(0, 4).map((run) => <li key={run.id}>
             <Link className="row" href={`/activity?run=${run.id}`}><TypeIcon workflow={run.workflow} />
-              <div><strong>{label(run.outcome || run.status)}</strong><p>{label(run.workflow)}, {label(run.status).toLowerCase()}</p></div>
+              <div><strong>{whatDone(run)}</strong><p>{label(run.workflow)}, {label(run.status).toLowerCase()}</p></div>
               <When at={run.started_at} /></Link></li>)}</ul>}
   </section>;
 }

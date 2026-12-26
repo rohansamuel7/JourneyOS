@@ -1,4 +1,4 @@
-import { getJson, HealthError, postJson } from "@/lib/api";
+import { getJson, HealthError, postJson, refusal } from "@/lib/api";
 import { loadLastWords } from "@/lib/journey-api";
 import { ended } from "@/lib/leads";
 import type { Alternatives, Lead, LeasingBundle, LeasingContext, LeasingDetail, LeasingJourney, LeasingOffer,
@@ -120,8 +120,8 @@ export async function mutateLeasing(pending: PendingMutation): Promise<MutationR
     throw new UncertainMutation("We could not confirm that this was saved. Retry to check it. Nothing is saved twice.");
   }
   if (!response.ok) {
-    let message = `Leasing request returned HTTP ${response.status}.`;
-    try { const error: unknown = await response.json(); if (object(error) && string(error.detail)) message = error.detail; } catch { /* HTTP status remains available. */ }
+    let message = `The application answered with error ${response.status}.`;
+    try { message = refusal(await response.json(), message); } catch { /* HTTP status remains available. */ }
     if (response.status >= 500 || response.status === 408) throw new UncertainMutation(`${message} Retry to check it. Nothing is saved twice.`);
     throw new HealthError("error", message);
   }

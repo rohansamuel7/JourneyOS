@@ -89,6 +89,8 @@
   :is(.panel-header, .panel-body) { --edge: 0px; }
   .table-scroll { container-type: inline-size; overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; }
+  /* Safari makes the last column a hair wider than its table, and counts that as a whole pixel. Without this, DataTable would show a list although the columns fit. */
+  .table-scroll:not([data-layout="list"]) table { overflow: hidden; }
   th, td { padding: 0 var(--pad) 0 0; text-align: left; white-space: nowrap; }
   /* On a laptop the columns move closer together before any of them has to go. */
   @container (max-width: 1120px) { th, td { padding-right: 16px; } }
@@ -110,14 +112,14 @@
   [data-layout="list"] :is(table, tbody, tr) { display: block; }
   [data-layout="list"] tbody > tr { padding: 10px var(--edge); border-bottom: 1px solid var(--border); }
   .table-scroll[data-layout="list"]:last-child tbody > tr:last-child { border-bottom: 0; }
-  [data-layout="list"] td { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: baseline; justify-items: start; width: auto; min-width: 0; max-width: none; padding: 5px 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  [data-layout="list"] td { display: grid; grid-template-columns: 7.25rem minmax(0, 1fr); align-items: baseline; justify-items: start; width: auto; min-width: 0; max-width: none; padding: 5px 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
   [data-layout="list"] td::before { content: attr(data-name); color: var(--muted-text); }
   [data-layout="list"] td:first-child { display: block; font-weight: 600; }
   [data-layout="list"] td:first-child::before { content: none; }
-  /* On the narrowest screens, or far zoomed in, each value goes under its column's name. */
-  @container (max-width: 300px) { [data-layout="list"] td { grid-template-columns: minmax(0, 1fr); } }
+  /* On the narrowest screens, or far zoomed in, each value goes under its column's name. These limits grow with the text, because larger letters need the room sooner. */
+  @container (max-width: 18.75rem) { [data-layout="list"] td { grid-template-columns: minmax(0, 1fr); } }
   /* Two of them fit side by side once each half can hold the longest status. */
-  @container (min-width: 660px) {
+  @container (min-width: 41.25rem) {
     [data-layout="list"] tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
     [data-layout="list"] td:first-child { grid-column: 1 / -1; }
   }
@@ -133,7 +135,7 @@
   .light-table .selected-run > td:first-child::before { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--ring); }
   /* There the chosen row has a frame instead, and the shape would cover it. */
   @media (forced-colors: active) { .light-table td:first-child::before { display: none; } }
-  @container (min-width: 301px) { .light-table [data-layout="list"] td { grid-template-columns: 100px minmax(0, 1fr); } }
+  @container (min-width: 18.8125rem) { .light-table [data-layout="list"] td { grid-template-columns: 6.25rem minmax(0, 1fr); } }
 
   .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 60px; padding: 8px var(--edge, 0); }
   .pager > p { margin-right: auto; color: var(--muted-text); }
@@ -150,9 +152,10 @@
   /* Four columns, or two in a narrow panel, so no fact is left alone on a line. Facts in threes get three columns, or one. */
   .fact-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 24px; margin: 0; }
   .fact-grid[data-columns="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @container (max-width: 640px) { .fact-grid:not([data-columns]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @container (max-width: 560px) { .fact-grid[data-columns="3"] { grid-template-columns: repeat(3, auto); } }
-  @container (max-width: 480px) { .fact-grid[data-columns="3"] { grid-template-columns: minmax(0, 1fr); } }
+  @container (max-width: 40rem) { .fact-grid:not([data-columns]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 15rem) { .fact-grid:not([data-columns]) { grid-template-columns: minmax(0, 1fr); } }
+  @container (max-width: 35rem) { .fact-grid[data-columns="3"] { grid-template-columns: repeat(3, auto); } }
+  @container (max-width: 30rem) { .fact-grid[data-columns="3"] { grid-template-columns: minmax(0, 1fr); } }
   .fact-grid > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 2px; }
 
   /* A dated history: when, what, and the detail. Without room for three columns the detail goes under what. */
@@ -164,11 +167,11 @@
   .log > li > div { display: grid; grid-column: 2 / -1; grid-template-columns: subgrid; min-width: 0; }
   .log strong { overflow-wrap: anywhere; }
   .log strong:only-child { grid-column: 1 / -1; }
-  @container (max-width: 640px) {
+  @container (max-width: 40rem) {
     .log { grid-template-columns: max-content minmax(0, 1fr); }
     .log > li > div { grid-column: 2; grid-template-columns: minmax(0, 1fr); }
   }
-  @container (max-width: 400px) { .log { grid-template-columns: minmax(0, 1fr); } .log > li > div { grid-column: 1; } }
+  @container (max-width: 25rem) { .log { grid-template-columns: minmax(0, 1fr); } .log > li > div { grid-column: 1; } }
   .log-text { color: var(--muted-text); overflow-wrap: anywhere; }
   /* A control is taller than its words. This puts the words on the line of the entry. */
   .log-text summary { margin-top: -10px; }

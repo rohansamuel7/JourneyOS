@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import path from "node:path";
-import { saves } from "./today-page";
+import { saves, test } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 
@@ -8,7 +8,7 @@ test("records a routine report, prevents a duplicate, and completes an explicit 
   const beforeOrders = (await (await request.get(`${api}/work-orders`)).json()).total;
   const beforeDuplicates = (await (await request.get(`${api}/metrics`)).json()).metrics.duplicate_maintenance_work_orders_prevented.value;
   await page.goto("/maintenance");
-  const intake = page.getByRole("region", { name: "Maintenance intake", exact: true });
+  const intake = page.getByRole("region", { name: "New report", exact: true });
   await intake.getByLabel(/^Describe it in .+ words$/).fill("The kitchen sink is dripping slowly.");
   await intake.getByRole("button", { name: "Save report and check urgency", exact: true }).click();
   const detail = page.getByRole("region", { name: "Maintenance request detail", exact: true });
@@ -68,7 +68,7 @@ test("records a routine report, prevents a duplicate, and completes an explicit 
 
 test("escalates an emergency internally and displays truthful safety guidance", async ({ page, request }) => {
   await page.goto("/maintenance");
-  const intake = page.getByRole("region", { name: "Maintenance intake", exact: true });
+  const intake = page.getByRole("region", { name: "New report", exact: true });
   await page.getByRole("region", { name: "Example messages", exact: true }).getByRole("button", { name: "Emergency electrical example" }).click();
   await intake.getByRole("button", { name: "Save report and check urgency", exact: true }).click();
   const detail = page.getByRole("region", { name: "Maintenance request detail", exact: true });
@@ -102,7 +102,7 @@ test("keeps an uncertain maintenance event key for replay without repeated effec
     } else await route.continue();
   });
   await page.goto("/maintenance");
-  const intake = page.getByRole("region", { name: "Maintenance intake", exact: true });
+  const intake = page.getByRole("region", { name: "New report", exact: true });
   await intake.getByLabel(/^Describe it in .+ words$/).fill("The bedroom air conditioning is making a rattling noise.");
   await intake.getByRole("button", { name: "Save report and check urgency", exact: true }).click();
   await expect(intake.getByRole("button", { name: "Retry last action" })).toBeVisible();

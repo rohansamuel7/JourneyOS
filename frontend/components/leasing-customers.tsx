@@ -19,14 +19,15 @@ export function LeasingCustomers({ ref, people, more, selected, search, busy, on
     const box = list.current, row = box?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (box && row) box.scrollTop = row.offsetTop - (box.clientHeight - row.offsetHeight) / 2;
   }, [selected]);
-  return <section ref={ref} className="color-block lead-wide" data-color="sky" aria-label="Leasing journeys" aria-busy={busy}>
+  return <section ref={ref} className="color-block lead-wide" data-color="sky" aria-label="All customers" aria-busy={busy}>
     <h2>All customers <span className="count">{people.length}</span></h2>
-    <div className="toolbar"><SearchField label="Search leasing customers" placeholder="Search customers or status" value={search} onChange={onSearch} />
+    <div className="toolbar"><SearchField label="Search leasing customers" placeholder="Search customers" value={search} onChange={onSearch} />
       <RefreshButton records="customers" compact className="px-3" onClick={onRefresh} /></div>
     {shown.length ? <div className="customer-list" ref={list}>{shown.map(({ id, name, state, status, latest }) =>
       <button key={id} type="button" className="block-card leasing-journey" data-testid={`leasing-journey-${state}`} aria-pressed={id === selected} onClick={() => onChoose(id)}>
         <strong>{name}</strong><StatusLabel value={status.value}>{status.text}</StatusLabel><span>{latest}</span></button>)}</div>
       : <p className="block-card">{people.length ? "No customers match. Try a different name or status." : "No leasing customers are available."}</p>}
+    <p className="sr-only" aria-live="polite">{wanted && `${shown.length} of ${people.length} customers match`}</p>
     {more && <p>Showing the first 100 customer cases.</p>}
   </section>;
 }

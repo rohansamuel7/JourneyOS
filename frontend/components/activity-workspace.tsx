@@ -6,8 +6,10 @@ import { flushSync } from "react-dom";
 import { ActivityList, type ActivityFilter } from "@/components/activity-list";
 import { ActivitySummary } from "@/components/activity-summary";
 import { AgentActivity } from "@/components/agent-activity";
+import { AIStatus } from "@/components/ai-status";
 import { RunEvidence } from "@/components/run-evidence";
 import { useDetailFocus } from "@/components/ui/use-detail-focus";
+import { useReturn } from "@/components/ui/use-return";
 import { useShowAll } from "@/components/ui/use-show-all";
 import { loadLatest, resultOf, type LatestActions } from "@/lib/ai-actions";
 import "./activity.css";
@@ -44,10 +46,14 @@ export function ActivityWorkspace() {
     showDetails();
   }
   const refresh = () => setRevision((value) => value + 1);
+  useReturn(refresh);
+  // What stands below the headline is loaded with it but shown after it. Otherwise it would move away from under the mouse.
+  const waiting = !state;
   return <>
     <ActivitySummary data={data} failed={!busy && !!state?.failed} busy={busy} chosen={chosen} onFind={find} onRetry={refresh} />
     {data && runs.length > 0 && <ActivityList ref={list} data={data} filter={filter} all={all} chosen={chosen} onFilter={setFilter} onAll={showAll} onOpen={open} />}
-    {chosen && <div ref={details} className="activity-chosen" tabIndex={-1} role="group" aria-label="Selected action"><RunEvidence key={chosen} id={chosen} revision={revision} /></div>}
-    <AgentActivity revision={revision} chosen={chosen} onOpen={showDetails} onRefresh={refresh} />
+    {chosen && <div ref={details} hidden={waiting} className="activity-chosen" tabIndex={-1} role="group" aria-label="Selected action"><RunEvidence key={chosen} id={chosen} revision={revision} /></div>}
+    <AgentActivity hidden={waiting} revision={revision} chosen={chosen} onOpen={showDetails} onRefresh={refresh} />
+    <AIStatus hidden={waiting} />
   </>;
 }

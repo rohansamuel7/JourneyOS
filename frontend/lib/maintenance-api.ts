@@ -1,4 +1,4 @@
-import { getJson, HealthError, postJson } from "@/lib/api";
+import { getJson, HealthError, postJson, refusal } from "@/lib/api";
 import { propertyName } from "@/lib/format";
 import { apartmentRecord, auditRecord, customerRecord, interactionRecord, journeyRecord, object, propertyRecord,
   workOrderRecord, type Page, type PropertyRecord } from "@/lib/records";
@@ -148,8 +148,8 @@ export async function mutateMaintenance(operation: MaintenanceOperation): Promis
     response = await postJson(operation.path, operation.body);
   } catch { throw new UncertainMaintenanceMutation(unconfirmed); }
   if (!response.ok) {
-    let message = `Maintenance request returned HTTP ${response.status}.`;
-    try { const error: unknown = await response.json(); if (object(error) && string(error.detail)) message = error.detail; } catch { /* Keep the known HTTP status. */ }
+    let message = `The application answered with error ${response.status}.`;
+    try { message = refusal(await response.json(), message); } catch { /* Keep the known HTTP status. */ }
     if (response.status >= 500 || response.status === 408) throw new UncertainMaintenanceMutation(`${message} Retry to check it. Nothing is saved twice.`);
     throw new HealthError("error", message);
   }

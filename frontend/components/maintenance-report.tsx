@@ -16,7 +16,7 @@ export function ReportForm({ report, resident, field, onOther }: {
   const { draft, problem, busy, blocked, result, error, retry } = report, [room] = roomsIn(draft.text);
   const urgent = result?.triage?.priority === "URGENT" ? reportNotice(result.triage) : undefined, ready = !!resident?.apartment_id;
   const hint = !resident ? "There is no resident yet, so nothing can be reported." : !ready ? "This resident has no apartment, so nothing can be reported for them." : blocked ? undefined : draftHint(draft);
-  return <section className="report-form" aria-label="Maintenance intake" tabIndex={-1}><form noValidate onSubmit={(event) => { event.preventDefault(); report.save(); }}>
+  return <section className="report-form" aria-label="New report" tabIndex={-1}><form noValidate onSubmit={(event) => { event.preventDefault(); report.save(); }}>
     <h2>{room ? `New ${room.name.toLowerCase()} report` : "New report"}</h2>
     <label htmlFor="report-words">Describe it in {resident ? `${resident.display_name}'s` : "the resident's"} words</label>
     <textarea ref={field} id="report-words" maxLength={longest} value={draft.text} readOnly={blocked} aria-invalid={!!problem}
@@ -27,7 +27,7 @@ export function ReportForm({ report, resident, field, onOther }: {
     {/* A screen reader has to hear this at once. The short message at the bottom does not have the guidance. */}
     {urgent && <div className="notice" data-tone="danger" role="alert"><ShieldAlert size={20} aria-hidden="true" /><div><strong>Report saved. {urgent.heading}</strong>{urgent.guidance && <p>{urgent.guidance}</p>}</div></div>}
     <ActionOutcome result={result && unclear(result) ? result : undefined} error={error} retryName="Retry last action" onRetry={retry} />
-    <ActionButton type="submit" className="task-go" blocked={blocked || !ready}>{busy ? "Saving report..." : "Save report and check urgency"}</ActionButton>
+    <ActionButton type="submit" className="task-go" blocked={blocked || !ready}>{busy ? "Saving report…" : "Save report and check urgency"}</ActionButton>
     <p>Urgent flags are saved here only. No responder or emergency service is contacted.</p>
     {onOther && <button type="button" className="text-link" onClick={onOther}>Choose another resident</button>}
   </form></section>;

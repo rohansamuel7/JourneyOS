@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { label } from "../lib/format";
+import { test } from "./today-page";
 
 test("journey history retries a failed page without skipping or duplicating records", async ({ page, request }) => {
   const api = "http://127.0.0.1:8000/api/v1";
@@ -26,7 +27,7 @@ test("journey history retries a failed page without skipping or duplicating reco
       body: JSON.stringify({ interactions: envelope(interactions), events: envelope(events) }) });
   });
   await page.goto(`/journeys/${id}`);
-  const history = page.getByRole("region", { name: "Chronological journey timeline" });
+  const history = page.getByRole("region", { name: "Case history" });
   const more = history.getByRole("button", { name: "Load more case history", exact: true });
   await expect(history.locator("ol > li")).toHaveCount(50);
   await expect(history.getByRole("button", { name: /^View saved AI action / })).toHaveCount(25);
@@ -38,10 +39,12 @@ test("journey history retries a failed page without skipping or duplicating reco
   await expect(history.locator("ol > li")).toHaveCount(100);
   await expect(history.getByRole("button", { name: /^View saved AI action / })).toHaveCount(50);
   await expect(page.locator(".data-error[role=alert]")).toHaveCount(0);
-  await more.click();
+  await more.press("Enter");
   await expect(history.locator("ol > li")).toHaveCount(110);
   await expect(history.getByRole("button", { name: /^View saved AI action / })).toHaveCount(55);
   await expect(more).toHaveCount(0);
+  // The button is gone, so the keyboard goes on with the first step that is new.
+  await expect(history.locator("ol > li").filter({ hasText: "History message 050" })).toBeFocused();
   // Development Strict Mode can repeat the initial read before any pagination.
   const firstNextPage = offsets.indexOf(25);
   expect(firstNextPage).toBeGreaterThan(0);

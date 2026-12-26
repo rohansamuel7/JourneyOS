@@ -8,9 +8,10 @@ import { FactGrid } from "@/components/ui/facts";
 import { Pager } from "@/components/ui/pager";
 import { RawRecord } from "@/components/ui/raw-record";
 import { RefreshButton } from "@/components/ui/refresh-button";
-import { StatusLabel } from "@/components/ui/status-label";
+import { StatusLabel, StatusLabels } from "@/components/ui/status-label";
 import { EventLog } from "@/components/ui/when";
 import { loadRunActivity, needsAttention, type RunActivity } from "@/lib/activity-api";
+import { isGone } from "@/lib/api";
 import { actionColor, modeName, resultOf, stillNeeded, whatDone } from "@/lib/ai-actions";
 import { easternTime, label } from "@/lib/format";
 import { actionName, recordedBy } from "@/lib/presentation";
@@ -46,15 +47,17 @@ function TechnicalDetails({ id, data, offset, busy, onOffset }: { id: string; da
 export function RunEvidence({ id, revision: page }: { id: string; revision: number }) {
   const [offset, setOffset] = useState(0);
   const [revision, setRevision] = useState(0);
-  const [state, setState] = useState<{ key: string; data?: RunActivity; needed?: Set<string>; error?: string }>();
+  const [state, setState] = useState<{ key: string; data?: RunActivity; needed?: Set<string>; emergency?: boolean; error?: string; gone?: boolean }>();
   const key = `${id}:${offset}:${page}:${revision}`;
   useEffect(() => {
     const controller = new AbortController();
     loadRunActivity(id, controller.signal, offset).then(async (data) => {
-      const needed = await stillNeeded([data.summary], controller.signal).catch(() => undefined);
-      if (!controller.signal.aborted) setState({ key, data, needed });
+      const needed = await stillNeeded([data.summary], controller.signal).catch(() => undefined), check = data.events.items.find(({ kind }) => kind === "URGENCY_CLASSIFIED")?.result_json;
+      // The check of the report is among the first records, so a later page of them keeps what the first one said.
+      if (!controller.signal.aborted) setState((before) => ({ key, data, needed, emergency: check ? check.severity === "EMERGENCY" : before?.emergency }));
     }).catch((failure: unknown) => {
-      if (!controller.signal.aborted) setState({ key, error: failure instanceof Error ? failure.message : "Saved execution could not be loaded." });
+      if (!controller.signal.aborted) setState(isGone(failure) ? { key, gone: true, error: "No AI action has this address. Choose one from the list." }
+        : { key, error: failure instanceof Error ? failure.message : "Saved execution could not be loaded." });
     });
     return () => controller.abort();
   }, [id, offset, key]);
@@ -62,10 +65,10 @@ export function RunEvidence({ id, revision: page }: { id: string; revision: numb
   const loading = state?.key !== key, data = state?.data, error = loading ? undefined : state?.error, summary = data?.summary;
   const result = summary && resultOf(summary, state?.needed);
   return <section id="action-details" className="color-block activity-details" data-color={summary && result ? actionColor(summary, result.needs) : "yellow"} aria-label="Saved AI action" aria-busy={loading && !!data}>
-    <div className="card-head"><div className="actions"><h2>{summary ? whatDone(summary) : "Action details"}</h2>{result && <StatusLabel value={result.value}>{result.text}</StatusLabel>}</div>
+    <div className="card-head"><div className="actions"><h2>{summary ? whatDone(summary) : state?.gone ? "Action not found" : "Action details"}</h2>{result && <StatusLabels emergency={!!state?.emergency}><StatusLabel value={result.value}>{result.text}</StatusLabel></StatusLabels>}</div>
       <RefreshButton records="details" onClick={() => setRevision((value) => value + 1)} /></div>
     <div className="block-card">
-      {error ? <p className="data-error" role="alert">{error}</p> : !data || !summary || !result ? <p className="data-loading" aria-live="polite">Loading action details...</p> : <>
+      {error ? <p className="data-error" role="alert">{error}</p> : !data || !summary || !result ? <p className="data-loading" aria-live="polite">Loading action details…</p> : <>
         {result.needs && <div className="notice" data-tone="warning"><TriangleAlert size={20} aria-hidden="true" />
           <p><strong>Review this case.</strong> Look at the customer case before taking another action. Some changes may already have been saved.</p></div>}
         <FactGrid facts={[["Area", label(summary.workflow)], ["Started", easternTime(summary.started_at)], ["How it ran", modeName(summary.usage_json)],

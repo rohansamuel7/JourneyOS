@@ -58,6 +58,13 @@ export async function loadLastWords(id: string, signal: AbortSignal): Promise<Wo
   return lastWords(interactions.items);
 }
 
+/** What people wrote for the newest steps of a repair: what was done, why it was urgent or needed a work order, and feedback. */
+export async function loadSavedWords(id: string, signal: AbortSignal): Promise<string[]> {
+  const size = 100, first = await loadJourneyHistory(id, signal, 0, size);
+  const { events } = first.events.has_more ? await loadJourneyHistory(id, signal, first.events.total - size, size) : first;
+  return events.items.flatMap(({ result_json: { details, reason, comment } }) => [details, reason, comment].filter(text));
+}
+
 export async function loadJourneyProjection(detail: JourneyDetailData, signal: AbortSignal): Promise<JourneyProjection> {
   const journey = detail.journey;
   const path = journey.workflow === "LEASING" ? `/api/v1/journeys/${encodeURIComponent(journey.id)}/context`

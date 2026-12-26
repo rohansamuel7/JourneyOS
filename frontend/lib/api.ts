@@ -14,6 +14,9 @@ export class HealthError extends Error {
   }
 }
 
+/** Whether the API has no such record, or one of another kind. Asking for it again does not help. */
+export const isGone = (failure: unknown): boolean => failure instanceof HealthError && [404, 409, 422].includes(failure.status!);
+
 function healthUrl(): string {
   let url: URL;
   try {
@@ -47,6 +50,10 @@ function apiUrl(path: string, query?: URLSearchParams): URL {
     return url;
 }
 
+/** What helps when nobody answers. The API does not answer a page that was opened at "localhost", and the browser then only says that nobody did. */
+export const whatToDo = (it = "the application") => location.hostname === "localhost"
+  ? `If ${it} is running, open ${location.origin.replace("localhost", "127.0.0.1")} instead of localhost.` : `Check that ${it} is running, then try again.`;
+
 async function readJson(path: string, signal: AbortSignal, query?: URLSearchParams): Promise<unknown> {
   try {
     const response = await fetch(apiUrl(path, query), {
@@ -59,8 +66,18 @@ async function readJson(path: string, signal: AbortSignal, query?: URLSearchPara
   } catch (error) {
     if (error instanceof HealthError) throw error;
     if (error instanceof SyntaxError) throw new HealthError("error", "The information could not be read. Try again.");
-    throw new HealthError("disconnected", "The application is not connected. Check that it is running, then try again.");
+    throw new HealthError("disconnected", `The application is not connected. ${whatToDo("it")}`);
   }
+}
+
+/**
+ * Why the API refused to save something, or `otherwise`. For a step from an outdated page the API asks for a refresh,
+ * but the page has then already read the case again.
+ */
+export function refusal(answer: unknown, otherwise: string): string {
+  const { code, detail } = (answer ?? {}) as { code?: unknown; detail?: unknown };
+  if (code === "STALE_VERSION") return "This case changed in the meantime, so your step was not saved. Look at the new state and try again.";
+  return typeof detail === "string" ? detail : otherwise;
 }
 
 /** Sent on the window after every save and refresh, so that numbers outside the page are read again too. */

@@ -1,7 +1,7 @@
-import { expect, test, type Page as BrowserPage } from "@playwright/test";
+import { expect, type Page as BrowserPage } from "@playwright/test";
 import type { MaintenanceRequest } from "../lib/maintenance-types";
 import type { ApartmentRecord, JourneyRecord, Page, WorkOrderRecord } from "../lib/records";
-import { allRecords, answerWith, flooding, openToday, report } from "./today-page";
+import { allRecords, answerWith, flooding, openToday, report, test } from "./today-page";
 
 const lists = { cases: /\/api\/v1\/journeys\?/, orders: /\/api\/v1\/work-orders\?/, homes: /\/api\/v1\/apartments\?/, reports: /\/api\/v1\/maintenance-requests\?/ };
 
@@ -50,7 +50,7 @@ test("with more repairs than the API gives at once no emergency is missed, and n
   for (const row of await rows.all()) await expect(row).toContainText("Emergency");
   await expect(list.getByRole("button", { name: "Show all 13", exact: true })).toBeVisible();
   await expect(list.locator(".task-note")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Journey distribution", exact: true })).toContainText("Needs attention 13");
+  await expect(page.getByRole("region", { name: "Cases by type", exact: true })).toContainText("Needs attention 13");
 });
 
 test("a long list starts with eight cases, every window belongs to a home with work, and a window can open a later case", async ({ page }) => {
@@ -93,7 +93,7 @@ test("details that cannot be read are named, and everything else stays usable", 
 test("when the records cannot be loaded, the connection can be checked on the page itself", async ({ page }) => {
   await page.route(lists.cases, (route) => route.fulfill({ status: 503, body: "Unavailable" }));
   await page.goto("/");
-  await expect(page.getByRole("alert").filter({ hasText: "We could not load the dashboard" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Today could not be loaded" })).toBeVisible();
   const health = page.getByRole("region", { name: "Service health", exact: true });
   await expect(health.getByRole("status")).toContainText("Connected");
   await expect(health.getByRole("button", { name: "Check connection", exact: true })).toBeEnabled();
@@ -145,7 +145,7 @@ for (const [width, height] of [[1280, 720], [1920, 1080], [768, 1024], [390, 844
     const places = () => page.locator(".sky h1, .figures, .figure-notes, .today").evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().top)));
     // The page is built in advance and shows for a moment before it starts. Only then does it know the date.
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("Loading workspace...", { exact: true })).toBeVisible();
+    await expect(page.getByText("Loading workspace…", { exact: true })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const built = await places();
     expect(built).toHaveLength(4);

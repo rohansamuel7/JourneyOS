@@ -1,16 +1,8 @@
-import { expect, test, type APIRequestContext, type Page, type Request } from "@playwright/test";
-import { allRecords, openRecords, read, report } from "./today-page";
+import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
+import { allRecords, hold, openRecords, read, report, test } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 const saveReport = "Save report and check urgency";
-
-/** Keeps the page waiting for these answers until the returned function is called. */
-async function hold(page: Page, url: RegExp): Promise<() => void> {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => { release = resolve; });
-  await page.route(url, async (route) => { await released; await route.continue(); });
-  return () => release();
-}
 
 /** Asks for a work order for a new report, beside the list on Today, while the chart's counts are still loading. */
 async function orderWhileReading(page: Page, request: APIRequestContext, message: string) {
@@ -42,7 +34,7 @@ test("a save waits until the page has finished reading, because the API refuses 
   expect(reading.size, "reads under way when the step was saved").toBeGreaterThan(0);
   expect(readsDuringSave).toEqual([]);
   answer();
-  await expect(page.locator(".toast")).toContainText("Work order created: Report ready for a work order");
+  await expect(page.locator(".toast")).toContainText("Work order created: Repair needed");
   expect(readsDuringSave).toEqual([0]);
   // The rest of the page follows, down to its table of work orders.
   await expect(rows).toHaveCount(before + 1);
@@ -80,12 +72,12 @@ test("records asked for during a save wait until it is answered", async ({ page 
     await route.fulfill({ response });
   });
   await page.goto("/maintenance");
-  const reports = page.getByRole("region", { name: "Resident reports", exact: true }), rows = reports.locator("tbody tr");
+  const reports = page.getByRole("region", { name: "All reports", exact: true }), rows = reports.locator("tbody tr");
   await expect(rows.first()).toBeVisible();
   const before = await rows.count(), sent = page.waitForRequest((request) => request.method() === "POST");
   await page.getByLabel(/^Describe it in .+ words$/).fill("The balcony door sticks when it rains.");
   await page.getByRole("button", { name: saveReport, exact: true }).click();
-  await expect(page.getByRole("button", { name: "Saving report...", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Saving report…", exact: true })).toBeVisible();
   await sent;
   await reports.getByRole("button", { name: "Refresh maintenance records" }).click();
   await expect(reports).toHaveAttribute("aria-busy", "true");
@@ -116,7 +108,7 @@ test("details stay on screen while they load again, but nothing can be saved fro
 test("a case stays on screen while it loads again, also when that fails", async ({ page, request }) => {
   const { id } = (await (await request.get(`${api}/journeys?workflow=LEASING`)).json()).items[0];
   await page.goto(`/journeys/${id}`);
-  const history = page.getByRole("region", { name: "Chronological journey timeline", exact: true }), steps = history.locator("ol > li");
+  const history = page.getByRole("region", { name: "Case history", exact: true }), steps = history.locator("ol > li");
   const refresh = page.getByRole("button", { name: "Refresh case", exact: true }), record = history.getByRole("table", { name: "Recorded entries", exact: true });
   await history.getByText(/^Show all \d+ recorded entries$/).click();
   const before = await steps.count();
@@ -148,7 +140,7 @@ test("a customer list that fails to load offers another try, and a later failure
   failing = false;
   const answer = await hold(page, /\/api\/v1\/interactions\?/);
   await again.click();
-  await expect(page.getByText("Loading customers...", { exact: true })).toBeVisible();
+  await expect(page.getByText("Loading customers…", { exact: true })).toBeVisible();
   answer();
   await expect(customers.first()).toBeVisible();
   await expect(again).toHaveCount(0);
@@ -181,7 +173,7 @@ test("a list keeps its rows, unfaded, until the filtered ones arrive", async ({ 
 
 test("a type block on Today lists its own cases at once, and no others while the API is still answering", async ({ page, request }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  const { section, toggle } = allRecords(page), blocks = page.getByRole("region", { name: "Journey distribution", exact: true }), kinds = section.locator('td[data-name="Case type"]');
+  const { section, toggle } = allRecords(page), blocks = page.getByRole("region", { name: "Cases by type", exact: true }), kinds = section.locator('td[data-name="Case type"]');
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   // Every kind of case that is on screen in any frame.
   await page.evaluate(() => {
@@ -194,7 +186,7 @@ test("a type block on Today lists its own cases at once, and no others while the
     await block.click();
     // The API has not answered yet.
     await expect(kinds).toHaveText(Array(listed).fill(kind));
-    await expect(section).toContainText(`Showing ${listed} of ${total} cases`);
+    await expect(section).toContainText(total > listed ? `Cases 1 to ${listed} of ${total}` : `${total} cases`);
     await expect(block).toContainText("Shown below");
     if (kind === "Leasing") expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(["Leasing"]);
     const early = await section.locator("tbody tr").allInnerTexts();
@@ -228,7 +220,7 @@ test("paging waits for the filter that was just chosen, and does not move the pa
   await page.keyboard.press("Enter");
   await expect(next).toBeFocused();
   answer();
-  await expect(page.getByRole("region", { name: "Journey explorer", exact: true })).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByRole("region", { name: "All cases", exact: true })).toHaveAttribute("aria-busy", "false");
   expect([...new Set(asked)]).toEqual(["every type from 0", "LEASING from 0"]);
 
   const before = await page.evaluate(() => scrollY);

@@ -25,10 +25,10 @@ export function LeasingEvidence({ history }: { history: LeasingHistory }) {
   }, [selected]);
   if (!runs.length) return null;
   const current = state?.id === selected ? state : undefined, data = current?.data;
-  return <section className="part" aria-label="Saved leasing evidence"><h3>AI action records</h3>
+  return <section className="part" aria-label="AI action records"><h3>AI action records</h3>
     <div className="actions">{runs.map((id, index) => <Button variant="outline" key={id} aria-pressed={selected === id}
       onClick={() => setSelected(id)}>View saved action {index + 1}</Button>)}</div>
-    {selected && (!current ? <p className="hint" aria-live="polite">Loading saved evidence...</p>
+    {selected && (!current ? <p className="hint" aria-live="polite">Loading saved evidence…</p>
       : current.error ? <p className="data-error" role="alert">{current.error}</p> : data && <>
         <div><StatusLabel value={data.status} /></div>
         <ContextGraph context={data.context} saved />

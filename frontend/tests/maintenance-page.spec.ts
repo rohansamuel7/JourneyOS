@@ -1,12 +1,12 @@
-import { expect, test, type APIRequestContext, type Page as BrowserPage } from "@playwright/test";
+import { expect, type APIRequestContext, type Page as BrowserPage } from "@playwright/test";
 import type { MaintenanceRequest } from "../lib/maintenance-types";
 import type { WorkOrderRecord } from "../lib/records";
-import { finish, flooding, read, report, save as send, saves } from "./today-page";
+import { finish, flooding, read, report, save as send, saves, test } from "./today-page";
 
 /** Opens Maintenance and names its parts. */
 async function openMaintenance(page: BrowserPage) {
   await page.goto("/maintenance", { waitUntil: "networkidle" });
-  const form = page.getByRole("region", { name: "Maintenance intake", exact: true }), list = page.getByRole("region", { name: "Latest reports", exact: true });
+  const form = page.getByRole("region", { name: "New report", exact: true }), list = page.getByRole("region", { name: "Latest reports", exact: true });
   const panel = page.getByRole("group", { name: "Selected maintenance details", exact: true });
   return { form, list, panel, field: form.getByRole("textbox"), save: form.getByRole("button", { name: "Save report and check urgency", exact: true }), rows: list.locator(".task"),
     room: (name: string) => page.getByRole("button", { name: new RegExp(`^${name}, \\d+ open$`) }), message: page.locator(".toast"), notice: panel.getByRole("region", { name: "Safety guidance", exact: true }),
@@ -118,10 +118,13 @@ test("a report without a room waits for review, and gets its work order and its 
   await room("Somewhere else").click();
   await expect(field).toHaveValue(words);
   await save.click();
-  await expect(message).toContainText("Report saved: no room, normal urgency");
-  await expect(form).toContainText("Review needed");
+  // Nobody has looked at it yet, so nothing may call it normal.
+  await expect(message).toContainText("Report saved: no room, needs your review");
+  await expect(form).toContainText("Needs review");
   await message.getByRole("button", { name: "Open report", exact: true }).click();
   await expect(panel.locator("blockquote")).toHaveText(words);
+  await expect(panel.getByTestId("maintenance-severity")).toHaveText("Needs your review");
+  await expect(panel.getByRole("region", { name: "Urgency check", exact: true })).toContainText("The room or the kind of repair is not clear.");
   await expect(row).toContainText("Needs review");
   await press("Create work order");
   await expect(panel.getByRole("alert")).toHaveText("Write the reason first.");
@@ -222,7 +225,7 @@ test("the page tells what was really saved, also when the list cannot be read or
   await save.click();
   await expect(page.getByRole("alert").filter({ hasText: "Maintenance records could not be loaded." })).toBeVisible();
   await open.click();
-  await expect(message).toContainText("Report saved: no room, normal urgency");
+  await expect(message).toContainText("Report saved: no room, needs your review");
   await page.unroute(/\/api\/v1\/maintenance-requests\?/);
   await open.click();
   await expect(panel).toBeFocused();

@@ -22,7 +22,7 @@ export function Urgency({ value, ...props }: ComponentProps<"span"> & { value: s
   return value === "NORMAL" || value === "LOW" ? <span {...props}>{label(value)}</span> : <StatusLabel value={value} {...props} />;
 }
 
-/** The status of a case in a table, and before it the word that must not be missed when the case is an open emergency. */
+/** The status of a case or an action, and before it the word that must not be missed when it is about an emergency. */
 export function StatusLabels({ emergency, children }: { emergency: boolean; children: ReactNode }) {
   return emergency ? <span className="flex flex-wrap gap-x-4 gap-y-2"><StatusLabel value="EMERGENCY" /> {children}</span> : children;
 }

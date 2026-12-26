@@ -23,7 +23,7 @@ export function TodaySky({ day, title, line, buildings, busy, onChoose, children
   return <section className="sky" aria-label="Summary" aria-busy={busy}>
     <div className="sky-words">
       <div className="sky-top">{day && <p>{day}</p>}{children}</div>
-      <h1>{title}</h1>
+      <h1 aria-live="polite">{title}</h1>
       {/* Two empty lines, as long as the usual words, so the headline does not move when they arrive. */}
       <p className="sky-line">{line ?? <>&nbsp;<br />&nbsp;</>}</p>
     </div>

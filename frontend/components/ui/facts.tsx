@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { longestWord } from "@/lib/utils";
 
 type Fact = [name: string, value: ReactNode];
 
@@ -8,9 +9,10 @@ export function Facts({ rows }: { rows: Fact[] }) {
     ? <div key={name}><dt>{name}</dt><dd>{value}</dd></div> : null)}</dl>;
 }
 
-/** A few short facts side by side, each under its name. */
+/** A few short facts side by side, each under its name. `data-long` says that a word in them needs more than half of a phone. */
 export function FactGrid({ facts }: { facts: Fact[] }) {
-  return <dl className="fact-grid" data-columns={facts.length % 3 ? undefined : 3}>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
+  const long = facts.some(([, value]) => typeof value === "string" && longestWord(value) > 12.5);
+  return <dl className="fact-grid" data-columns={facts.length % 3 ? undefined : 3} data-long={long || undefined}>{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
 /** One share out of a whole, from 0 to 1. The words beside it always say the same thing. */

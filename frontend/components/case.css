@@ -7,6 +7,7 @@
   .case-top { gap: 10px; padding: 18px 32px 26px; border-radius: 0; background: var(--pink); }
   .case-top[data-kind="MAINTENANCE"] { background: var(--coral); }
   .case-top[data-kind="LEASING"] { background: var(--blue); }
+  .case-top h1 { font-size: clamp(1.5rem, var(--fit), var(--text-page)); }
   .case-top .back-link { margin: 0 0 0 -4px; color: inherit; }
   .case-top .back-link:hover { text-decoration: underline 2px; text-underline-offset: 4px; }
 
@@ -62,8 +63,8 @@
   .case-record [data-layout="list"] .entry { min-width: 0; }
   .case-record .step-note { display: block; }
 
-  @media (max-width: 1240px) { .case-columns { grid-template-columns: minmax(0, 1fr); } .case-columns > .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
-  @media (max-width: 900px) { .case-columns > .stack { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 77.5rem) { .case-columns { grid-template-columns: minmax(0, 1fr); } .case-columns > .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+  @media (max-width: 56.25rem) { .case-columns > .stack { grid-template-columns: minmax(0, 1fr); } }
   @container page (max-width: 700px) {
     .case-progress { grid-auto-flow: row; gap: 0; }
     .case-progress li { padding: 0 0 12px 28px; }

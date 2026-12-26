@@ -16,6 +16,6 @@ export function newOfferRequests({ detail, offers }: Pick<LeasingBundle, "detail
     create: request(`/api/v1/journeys/${id}/offers`, { expected_journey_version: old ? version + 1 : version, apartment_id: home }) };
 }
 
-/** What the customer said. The API then offers them the best match. */
+/** What the customer said. The API then offers them the best match, unless the case has changed since it was shown. */
 export const messageRequest = ({ journey, subject }: LeasingDetail, message: string): PendingMutation =>
-  request("/api/v1/events", { customer: { kind: "PROSPECT", id: subject.id }, workflow: "LEASING", journey_id: journey.id, message });
+  request("/api/v1/events", { customer: { kind: "PROSPECT", id: subject.id }, workflow: "LEASING", journey_id: journey.id, expected_journey_version: journey.version, message });

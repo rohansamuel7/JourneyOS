@@ -1,6 +1,6 @@
-﻿import { expect, test } from "@playwright/test";
+﻿import { expect } from "@playwright/test";
 import { duration } from "../lib/figures";
-import { allRead, allRecords, openRecords } from "./today-page";
+import { allRead, allRecords, openRecords, test } from "./today-page";
 
 const routes = ["/", "/journeys", "/leasing", "/maintenance", "/context", "/activity", "/evaluations"];
 const navigation = ["Today", "Leasing", "Maintenance", "Customer cases", "Connections", "AI activity", "AI performance"];
@@ -201,7 +201,7 @@ test("every page names itself in the browser tab, and a wrong address leads back
   // The heading of Today is its news, so it changes with the records.
   const today = /things? needs? you today\.$|^Nothing needs you\. Go get a coffee\.$/;
   for (const [path, name, heading = name] of [["/", "Today", today], ["/journeys", "Customer cases", "Everyone, and where they stand."], ["/leasing", "Leasing", "Find them a home they'll say yes to."], ["/maintenance", "Maintenance", "What needs fixing?"],
-    ["/context", "Customer connections", "Every case is a line. Follow it."], ["/activity", "AI activity", /^The AI /], ["/evaluations", "AI performance"]] as [string, string, (string | RegExp)?][]) {
+    ["/context", "Connections", "Every case is a line. Follow it."], ["/activity", "AI activity", /^The AI /], ["/evaluations", "AI performance"]] as [string, string, (string | RegExp)?][]) {
     await page.goto(path);
     await expect(page).toHaveTitle(`${name} | JourneyOS`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
@@ -213,6 +213,7 @@ test("every page names itself in the browser tab, and a wrong address leads back
   // The address of a case that does not exist leads back to the cases.
   await page.goto("/journeys/no-such-case");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Case not found");
+  await expect(page).toHaveTitle("Case not found | JourneyOS");
   await page.getByRole("link", { name: "All customer cases", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Everyone, and where they stand.");
 });

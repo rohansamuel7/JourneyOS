@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { command, read, report, save, saves } from "./today-page";
+import { command, read, report, save, saves, test } from "./today-page";
 
 // These save cases, so they have to run after dashboard.spec.ts, which counts the records of a new database. The files run in the order of their names.
 
@@ -80,7 +80,7 @@ test("AI activity shows the latest 24 actions at most, and says where the older 
     return route.fulfill({ json: { items: all.slice(offset, offset + limit), total: all.length, limit, offset, has_more: offset + limit < all.length } });
   });
   await page.goto("/activity");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The AI did 60 things. None of the latest 24 needs you now.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The AI did 60 things. None of the latest 24 needs your review now.");
   await expect(page.locator(".action-block")).toHaveCount(24);
   const list = page.getByRole("region", { name: "What happened", exact: true }), rows = list.locator(".action-row");
   await expect(rows).toHaveCount(12);

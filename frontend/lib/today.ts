@@ -77,10 +77,11 @@ function repair({ journeyId: id, status }: AttentionItem, data: TodayData, peopl
   const order = data.workOrders.items.find((work) => work.journey_id === id), saved = data.cases.items.find((item) => item.id === id);
   const reports = data.reports.filter((report) => report.journey_id === id), about = order ?? reports[0];
   const apartmentId = order?.apartment_id ?? reports[0]?.apartment_id, home = data.apartments.items.find((item) => item.id === apartmentId);
-  const known = about && (about.category !== "OTHER" || about.location !== "UNKNOWN");
-  const title = known ? issueTitle(about.category, about.location) : status === "TRIAGED" ? "Report ready for a work order" : "Urgent repair";
+  const known = about && (about.category !== "OTHER" || about.location !== "UNKNOWN"), ready = !known && status === "TRIAGED";
+  const title = known ? issueTitle(about.category, about.location) : ready ? "Report ready for a work order" : "Urgent repair";
   const name = listed([people.get(saved?.resident_id ?? reports[0]?.resident_id ?? ""), home && `apartment ${home.unit_label}`]) || "maintenance case";
-  return { id, kind: "MAINTENANCE", title, about: title, apartmentId, meta: capital(name),
+  // Once the work order is there, a message about it cannot say that the report is ready for one.
+  return { id, kind: "MAINTENANCE", title, about: ready ? issues.OTHER : title, apartmentId, meta: capital(name),
     urgency: status === "TRIAGED" ? undefined : "URGENT", ...asEmergency(reports) };
 }
 
@@ -101,6 +102,9 @@ export function tasks(data: TodayData, now: number): Task[] {
   return found.sort((a, b) => Number(b.urgency === "EMERGENCY") - Number(a.urgency === "EMERGENCY"));
 }
 
+/** How many of these cases are open emergencies. */
+export const emergencies = (found: Pick<Task, "urgency">[]): number => found.filter(({ urgency }) => urgency === "EMERGENCY").length;
+
 /** `more` means that not every case was read, so the number is only the least it can be. `place` is the one property that is shown, if only one is. */
 export function headline(count: number, more: boolean, place?: string): string {
   const there = place ? ` at ${place}` : "";
@@ -109,12 +113,13 @@ export function headline(count: number, more: boolean, place?: string): string {
   return more ? `At least ${counted(count).toLowerCase()} ${rest}` : `${counted(count)} ${rest}`;
 }
 
-/** `lit` is how many windows are lit, and `open` how many cases are open, also those that need nobody now. With a `place`, an emergency can be open in another property. */
+/** `lit` is how many windows are lit, and `open` how many cases are open, also those that need nobody now. With a `place`, an emergency can be open in another property, so it always says that. */
 export function subline(found: Task[], lit: number, open: number | null, place?: string): string {
   const urgent = found.filter((task) => task.urgency).length, there = place ? " there" : "", rest = place ? " Other properties are not shown." : "";
-  if (!found.length) return (open === 0 ? `No case is open${there} right now.` : `Every open case${there} is under way.`) + rest;
-  if (!urgent) return lit ? "Nothing urgent. The lit windows show where the open work is." : "Nothing urgent. Work down the list.";
-  return `${counted(urgent)} ${urgent === 1 ? "is" : "are"} urgent. ${lit ? "Start with the lit windows, or work down the list." : "Work down the list."}`;
+  if (!found.length) return (open === 0 ? `No case is open${there} right now.` : `No open case${there} needs a decision now.`) + rest;
+  // The check can miss a danger, so this only says what is known.
+  if (!urgent) return `Nothing is marked urgent. ${lit ? "The lit windows show where the open work is." : "Work down the list."}${rest}`;
+  return `${counted(urgent)} ${urgent === 1 ? "is" : "are"} urgent. ${lit ? "Start with the lit windows, or work down the list." : "Work down the list."}${rest}`;
 }
 
 const floors = 3;

@@ -1,6 +1,7 @@
-import { expect, test, type APIRequestContext, type Page as BrowserPage } from "@playwright/test";
+import { expect, type APIRequestContext, type Page as BrowserPage } from "@playwright/test";
 import { menuCounts } from "../lib/attention";
 import type { JourneyRecord, Page, WorkOrderRecord } from "../lib/records";
+import { test } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 const caseList = /\/api\/v1\/journeys\?/, orderList = /\/api\/v1\/work-orders\?/;
@@ -69,8 +70,8 @@ test("the menu shows the counts that the saved records give, on every page", asy
     await expect(menu(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
     await expectCounts(page, saved);
   }
-  // Only the menu asks for 100 cases. This page has a list of its own.
-  await page.route(/\/api\/v1\/journeys\?limit=100$/, async (route) => {
+  // Only the menu asks for every case. This page has a list of its own.
+  await page.route(/\/api\/v1\/journeys\?limit=100&/, async (route) => {
     const response = await route.fetch(), list = await response.json();
     await route.fulfill({ response, json: { ...list, has_more: true } });
   });
@@ -178,4 +179,9 @@ test("on a phone the menu opens from its button in two columns, with the counts 
   await expect(page.getByRole("heading", { level: 1, name: "What needs fixing?", exact: true })).toBeVisible();
   await expect(menu(page)).toBeHidden();
   await expect(button).toHaveAttribute("aria-expanded", "false");
+  // Escape closes it too, and the keyboard is back at the button.
+  await button.press("Enter");
+  await menu(page).getByRole("link", { name: "Leasing", exact: true }).press("Escape");
+  await expect(menu(page)).toBeHidden();
+  await expect(button).toBeFocused();
 });

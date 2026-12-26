@@ -3,8 +3,8 @@
   .leasing, .lead-records { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
   .page-header:has(+ .leasing) { padding-inline: 12px; }
 
-  /* One card for each customer. Its tile has the color of the panel that it opens. */
-  .prospects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; }
+  /* One card for each customer, with room for the longest word of a name. Its tile has the color of the panel that it opens. */
+  .prospects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(max(240px, 0.6rem * var(--longest) + 108px), 100%), 1fr)); gap: 14px; }
   .prospect { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 84px; padding: 14px 18px; border: 3px solid transparent; border-radius: var(--radius); background: var(--surface); line-height: normal; text-align: left; }
   .prospect[aria-pressed="true"] { border-color: var(--foreground); }
   .prospect-tile { display: grid; flex: none; place-items: center; width: 52px; height: 52px; border-radius: 18px; background: var(--muted); font-family: var(--font-heading); font-size: 1.0625rem; font-weight: 700; }
@@ -81,15 +81,19 @@
   .leasing-rejection > textarea { flex: 1 0 auto; }
   /* A little more than four customers, so it shows that there are more. */
   .customer-list { position: relative; display: grid; gap: 10px; max-height: 398px; margin: -7px; padding: 7px; overflow-y: auto; }
-  .leasing-journey { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; border: 2px solid transparent; text-align: left; }
+  .leasing-journey { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; border: 2px solid transparent; text-align: left; }
   .leasing-journey:hover { background: var(--accent-soft); }
   .leasing-journey[aria-pressed="true"] { border-color: var(--foreground); }
-  .leasing-journey > strong { overflow-wrap: anywhere; }
-  .leasing-journey > span:last-child { grid-column: 1 / -1; overflow: hidden; color: var(--muted-text); text-overflow: ellipsis; white-space: nowrap; }
+  /* The status goes under the name when a long word needs its place. */
+  .leasing-journey > strong { flex: 1 1 min-content; min-width: 0; overflow-wrap: break-word; }
+  .leasing-journey > span:last-child { flex: 1 1 100%; min-width: 0; overflow: hidden; color: var(--muted-text); text-overflow: ellipsis; white-space: nowrap; }
   .lead-technical { padding: 8px var(--pad); border-radius: var(--radius); background: var(--surface); }
 
   @media (max-width: 600px) {
     .lead { min-height: 320px; }
+    /* This Refresh button is only an icon, so it stays beside the search. */
+    .lead-wide > .toolbar > .search { flex: 1 1 0; }
+    .lead-wide > .toolbar > button { flex: none; }
     /* Leaves more room for the words, because a real message is longer than the one in the design. */
     .lead-panel { padding: 32px 24px; }
     .lead-panel > .lead-quote { padding: 18px 22px; font-size: 1.75rem; }

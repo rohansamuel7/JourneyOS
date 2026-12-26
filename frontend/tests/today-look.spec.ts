@@ -1,5 +1,5 @@
-import { expect, test, type Page as BrowserPage } from "@playwright/test";
-import { allRead, look, openRecords, openToday, read } from "./today-page";
+import { expect, type Page as BrowserPage } from "@playwright/test";
+import { allRead, look, openRecords, openToday, read, test } from "./today-page";
 
 const ink = "rgb(21, 22, 28)";
 

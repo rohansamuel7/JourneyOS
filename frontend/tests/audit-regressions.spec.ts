@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { openRecords } from "./today-page";
+import { expect } from "@playwright/test";
+import { openRecords, test } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 

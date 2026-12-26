@@ -5,7 +5,8 @@ export type Check = Record<string, unknown> | null | undefined;
 export type SafetyNotice = { heading: string; guidance: string };
 
 /** The rules of the API that make a report an emergency, in its order, each with the danger it stands for. */
-const dangers = [["IMMEDIATE_FIRE_SMOKE", "Fire or smoke"], ["IMMEDIATE_GAS", "Gas leak"], ["IMMEDIATE_ELECTRICAL", "Electrical sparks"], ["IMMEDIATE_FLOODING", "Flooding"]];
+const dangers = [["IMMEDIATE_FIRE_SMOKE", "Fire or smoke"], ["IMMEDIATE_GAS", "Gas leak"], ["IMMEDIATE_CARBON_MONOXIDE", "Carbon monoxide"], ["IMMEDIATE_ELECTRICAL", "Electrical sparks"],
+  ["IMMEDIATE_SHOCK", "Electric shock"], ["IMMEDIATE_FLOODING", "Flooding"], ["IMMEDIATE_ALARM", "Alarm going off"], ["IMMEDIATE_POSSIBLE_DANGER", "Possible danger"]];
 /** "Gas leak, electrical sparks and flooding" */
 const list = new Intl.ListFormat("en-GB");
 

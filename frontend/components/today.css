@@ -38,8 +38,8 @@
   .building-name { grid-column: 1 / -1; margin-inline: -9px; color: var(--block-text); font-size: min(0.875rem, 14px); font-weight: 700; line-height: 20px; text-align: center; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
   .building-door { position: absolute; left: calc(50% - 18px); bottom: 0; width: 36px; height: 34px; border-radius: 18px 18px 0 0; background: var(--block-text); }
   .window { position: relative; display: grid; place-items: center; min-width: 0; border-radius: 8px; background: var(--coral-shade); color: var(--block-surface); font-size: 0.875rem; font-weight: 700; line-height: normal; text-align: center; }
-  /* The grid keeps a number whole and in the middle, also when it is too long, and a name with a space still takes two rows. Larger letters grow only as far as a window has room. */
-  .window > span { display: grid; justify-content: center; max-width: calc(100% + 4px); margin-inline: -2px; font-size: min(1em, 22px); overflow: hidden; }
+  /* The grid keeps a number whole and in the middle, and one that is too long keeps its beginning. A name with a space still takes two rows. Larger letters grow only as far as a window has room. */
+  .window > span { display: grid; justify-content: safe center; max-width: calc(100% + 4px); margin-inline: -2px; font-size: min(1em, 22px); overflow: hidden; }
   button.window { border: 3px solid var(--block-text); background: var(--yellow); color: var(--block-text); transition: scale 160ms ease-out; }
 
   /* On a screen more than 1600 pixels wide the sky is a sixth smaller all round, so more of the list below it shows. The words stay large enough to read, and a lit window is still 44px to press.
@@ -105,8 +105,15 @@
   .task-chip { flex: none; padding: 6px 12px; border-radius: 14px; background: var(--danger-surface); color: var(--danger-text); font-size: 0.8125rem; font-weight: 700; }
   /* The same two colors the other way round. It stands out from the urgent ones, and the word says it as well. */
   .task-chip[data-urgency="EMERGENCY"] { background: var(--danger-text); color: var(--danger-surface); }
+  /* Beside a long name the label goes under the words, so the name stays in one piece. */
+  .task-list .task { flex-wrap: wrap; row-gap: 8px; }
+  .task-list .task-words { flex-basis: min-content; overflow-wrap: break-word; }
+  .task-list .task-chip { margin-left: auto; }
   .task-note { display: flex; gap: 8px; padding: 0 14px 10px; color: var(--muted-text); font-size: 0.875rem; }
   .task-note > svg { flex: none; color: var(--warning-text); }
+  /* An emergency that a filter leaves out. */
+  .task-note[data-tone="danger"] { color: var(--foreground); }
+  .task-note[data-tone="danger"] > svg { color: var(--danger-text); }
   ul + .task-note, .task-more + .task-note { padding: 10px 14px 0; }
   .task-more { min-height: var(--control); padding: 0 14px; border-radius: 16px; color: var(--muted-text); font-size: 0.875rem; font-weight: 600; }
   .task-more:hover { background: var(--background); }
@@ -211,8 +218,7 @@
     .metric-long, .metric-none { font-size: 1.375rem; }
     .task-head .segments button { padding-inline: 12px; }
     /* Beside a label "Electrical" would break in two, so the label goes under the words. */
-    .task { flex-wrap: wrap; row-gap: 8px; }
-    .task-words { flex-basis: calc(100% - 58px); }
-    .task-chip { margin-left: 58px; }
+    .task-list .task-words { flex-basis: calc(100% - 58px); }
+    .task-list .task-chip { margin-left: 58px; }
   }
 }

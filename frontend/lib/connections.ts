@@ -1,6 +1,6 @@
 import { caseStatus } from "./case-list";
 import { dangerIn } from "./emergency";
-import { easternTime, inSentence, label, propertyName, rent } from "./format";
+import { easternTime, inSentence, label, propertyName, rent, within } from "./format";
 import type { JourneyProjection } from "./journey-api";
 import { homeLine } from "./leads";
 import { actionName, customerWords, displayMessage, sourceName, teamActions } from "./presentation";
@@ -19,6 +19,7 @@ const terms: Record<string, string> = {
   HAS_AUDIT_EVENT: "Recorded action", BELONGS_TO: "Property connection", RESIDES_IN: "Resident's apartment",
   CONCERNS_APARTMENT: "Related apartment", FOR_APARTMENT: "Related apartment", REPORTED_BY: "Reported by",
   REPORTED_ISSUE: "Reported issue", INTERESTED_IN: "Apartment of interest", OFFERED_ALTERNATIVE: "Apartment offer",
+  unit_label: "Apartment number", event_type: "Kind", from_state: "Status before", to_state: "Status after",
 };
 /** The API sends no more of a message than this. */
 const excerptLimit = 300;
@@ -54,7 +55,7 @@ function issue({ id, kind, fields }: ContextNode, { nodes, roots, issue: known }
   const checks = nodes.filter((node) => node.id === id || node.fields.work_order_id === id).map((node) => object(node.fields.triage) ? node.fields.triage : undefined);
   return repairTitle(text(fields.category), text(fields.location), dangerIn(checks));
 }
-const named = (home?: ContextNode) => home && home.label.charAt(0).toLowerCase() + home.label.slice(1);
+const named = (home?: ContextNode) => home && within(home.label);
 /** The records on the other side of this one's connections, with the kind of each connection. */
 function linksOf({ nodes, edges }: JourneyProjection, id: string): Map<string, string[]> {
   const found = new Map<string, string[]>(), record = nodes.find((node) => node.id === id);
@@ -132,7 +133,13 @@ export function stopsOn(context: Connections, id: string, now: number): Stop[] {
 export function lineTitle(node: ContextNode, context: Connections, now: number): string {
   const name = nameOf(node, context, now), relation = relationOf(node, []);
   if (emergencyName(node, context)) return `${name} (${inSentence(stateOf(node, context, now))})`;
-  return shared.has(node.kind) ? name : node.kind === "Interaction" ? relation : `${relation}, ${inSentence(name)}`;
+  return shared.has(node.kind) ? name : node.kind === "Interaction" ? relation : `${relation}, ${within(name)}`;
+}
+
+/** What is not on a line. The API reads only the newest messages and actions, and for a repair those of everyone in the apartment. */
+export function leftOut({ truncated, omitted_counts: omitted }: JourneyProjection): string | undefined {
+  if (omitted.interactions || omitted.audit_events) return "Only the newest messages and actions are read here, so some from this case can be missing. The case history has all of them.";
+  return truncated ? "Some connections are not included in this view." : undefined;
 }
 
 const shared = new Set(["Resident", "Prospect", "Apartment", "Property"]);
@@ -149,6 +156,7 @@ function factText(key: string, value: unknown): string {
   if (key.endsWith("_cents") && typeof value === "number") return rent(value);
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (key === "name") return propertyName(String(value));
+  if (key === "kind") return actionName(String(value));
   return typeof value === "string" && /^[A-Z_]+$/.test(value) ? label(value) : displayMessage(String(value));
 }
 /** What is saved about a record, and how it is connected to the one whose line it is on. Ids and versions mean nothing here, and a message is already the heading, so those stay under the technical details. */
@@ -166,7 +174,7 @@ export const leadsOn = (context: JourneyProjection, id: string, from: string): b
 
 const progress: Record<string, string> = { OPEN: "A work order exists and the repair has not started yet.", IN_PROGRESS: "The repair has started and is not finished yet.",
   RESOLVED: "The repair is finished. The case is not closed yet.", CLOSED: "The repair is finished and the case is closed." };
-const checks: Record<string, string> = { URGENT: "The check found it urgent.", NORMAL: "The check found nothing urgent.", REVIEW: "The check could not tell how urgent it is." };
+const checks: Record<string, string> = { URGENT: "The check found it urgent.", NORMAL: "The check found nothing urgent.", REVIEW: "The check could not tell the room or the kind of repair." };
 const results: Record<string, string> = { NEW_ORDER: "A work order was created.", DUPLICATE_PREVENTED: "It was linked to a work order that already existed.", NEEDS_REVIEW: "It was left for a person to review." };
 const outcomes: Record<string, string> = { ACCEPTED: "The prospect accepted it. This does not reserve the apartment.", REJECTED: "The prospect declined it.",
   SUPERSEDED: "A newer offer replaced it." };

@@ -1,5 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
-import { allRead, allRecords, look, openRecords, openToday, quiet, read, report } from "./today-page";
+import { expect, type Locator } from "@playwright/test";
+import { allRead, allRecords, look, openRecords, openToday, quiet, read, report, test } from "./today-page";
 
 const names = ["Apartments", "People", "Work orders", "Customer cases"];
 
@@ -39,7 +39,7 @@ test("All records starts closed, says what it holds, and asks for nothing more u
 test("All records opens, changes its table and closes with the keyboard alone", async ({ page }) => {
   await openToday(page);
   const { section, toggle, tabs } = allRecords(page);
-  await page.getByRole("region", { name: "Journey distribution", exact: true }).getByRole("button").last().focus();
+  await page.getByRole("region", { name: "Cases by type", exact: true }).getByRole("button").last().focus();
   await page.keyboard.press("Tab");
   await expect(toggle).toBeFocused();
   // The ring goes around the whole bar.
@@ -83,7 +83,7 @@ test("the keyboard's ring has room around the chart, both blocks, the All record
       expect(bottom, `the lower edge around ${of}`).toBeLessThanOrEqual(end);
     }
   }
-  const blocks = page.getByRole("region", { name: "Journey distribution", exact: true }).getByRole("button");
+  const blocks = page.getByRole("region", { name: "Cases by type", exact: true }).getByRole("button");
   const chart = page.getByRole("slider", { name: "Point on the open cases chart", exact: true }), history = section.getByRole("region", { name: "Case history", exact: true });
   await page.locator(".task-panel :is(a, button):visible").last().focus();
   await walk("Tab", [chart, blocks.first(), blocks.last(), toggle]);
@@ -124,7 +124,7 @@ test("All records stays open and follows when the records are read again", async
   // The table holds one page, and the cases of other tests may have filled it.
   const listed = Math.min(before + 1, 25);
   await expect(rows).toHaveCount(listed);
-  await expect(section).toContainText(`Showing ${listed} of ${before + 1} cases`);
+  await expect(section).toContainText(before + 1 > listed ? `Cases 1 to ${listed} of ${before + 1}` : `${before + 1} cases`);
   await expect(section).toContainText(`${before + 1} customer cases`);
   await expect(section.getByRole("region", { name: "Recent AI actions", exact: true }).locator(`a[href="/activity?run=${run}"]`)).toBeVisible();
   await expect(section.getByRole("region", { name: "Recent customer activity", exact: true })).toContainText(message);
@@ -146,7 +146,7 @@ test("the table says when an offer has expired, as Customer cases does", async (
   const status = page.getByRole("table", { name: "Customer cases", exact: true }).getByRole("row").filter({ hasText: name }).first().locator('td[data-name="Status"]');
   const refresh = () => page.getByRole("button", { name: "Refresh data", exact: true }).click();
   await openToday(page);
-  await page.getByRole("region", { name: "Journey distribution", exact: true }).getByRole("button", { name: /^Leasing/ }).click();
+  await page.getByRole("region", { name: "Cases by type", exact: true }).getByRole("button", { name: /^Leasing/ }).click();
   await quiet(page);
   await expect(status).toHaveText("Offer expired");
   expires = "2099-12-22T12:00:00Z";
@@ -171,7 +171,7 @@ for (const [width, height] of [[1360, 860], [375, 812]]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
     await openToday(page);
-    const { section, toggle } = allRecords(page), types = page.getByRole("region", { name: "Journey distribution", exact: true });
+    const { section, toggle } = allRecords(page), types = page.getByRole("region", { name: "Cases by type", exact: true });
     for (const kind of ["Leasing", "Maintenance"]) {
       const { total } = await read(request, `journeys?workflow=${kind.toUpperCase()}`), block = types.getByRole("button", { name: new RegExp(`^${kind}`) });
       await expect(block).toContainText(new RegExp(`^${kind} ${total} cases? Needs attention \\d+ Under way \\d+ Finished \\d+ Show these cases $`));

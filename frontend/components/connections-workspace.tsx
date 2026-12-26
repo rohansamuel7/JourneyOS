@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { ConnectionLine } from "@/components/connection-line";
@@ -12,13 +13,16 @@ import { PageHeader } from "@/components/ui/page-header";
 import { RawRecord } from "@/components/ui/raw-record";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { StatusLabel } from "@/components/ui/status-label";
-import { announceRecords } from "@/lib/api";
+import { TryAgain } from "@/components/ui/try-again";
+import { useReturn } from "@/components/ui/use-return";
+import { whatToDo } from "@/lib/api";
 import { caseNames, loadCases, type CaseItem, type CaseList } from "@/lib/case-list";
 import { savedRecord } from "@/lib/connections";
 import { partOfReports } from "@/lib/emergency";
 import { easternTime, label } from "@/lib/format";
 import { loadJourneyDetail, loadJourneyProjection, type JourneyProjection } from "@/lib/journey-api";
 import { propertyIn } from "@/lib/leads";
+import { rememberCase } from "@/lib/utils";
 
 type Loaded<T> = { key: string; data?: T; failed?: boolean };
 
@@ -35,7 +39,8 @@ function ThisCase({ item, context, onRefresh }: { item: CaseItem; context: Journ
 
 /** Any case as a line of the records connected to it. */
 export function ConnectionsWorkspace() {
-  const [revision, setRevision] = useState(0), [picked, setPicked] = useState(""), [list, setList] = useState<Loaded<CaseList>>(), [line, setLine] = useState<Loaded<JourneyProjection> & { id: string }>();
+  const asked = useSearchParams().get("case") ?? "", [picked, setPicked] = useState(asked);
+  const [revision, setRevision] = useState(0), [list, setList] = useState<Loaded<CaseList>>(), [line, setLine] = useState<Loaded<JourneyProjection> & { id: string }>();
   const cases = list?.data?.cases, item = cases?.find(({ id }) => id === picked) ?? cases?.[0], id = item?.id, key = `${id}:${revision}`;
   useEffect(() => {
     const controller = new AbortController();
@@ -54,15 +59,18 @@ export function ConnectionsWorkspace() {
   // What is on screen stays until newer records arrive, so the page does not collapse and jump.
   const listBusy = list?.key !== String(revision), lineBusy = !!id && line?.key !== key, context = line?.id === id ? line?.data : undefined;
   const names = cases && caseNames(cases), failed = (!listBusy && list?.failed) || (!lineBusy && line?.failed), reload = () => setRevision((value) => value + 1);
+  useReturn(reload);
   return <>
     <PageHeader title="Every case is a line. Follow it.">
-      {names && id && <ViewFilter label="Choose a case" value={id} onChange={(event) => setPicked(event.target.value)}>
+      {names && id && <ViewFilter label="Choose a case" value={id} onChange={({ target: { value } }) => { setPicked(value); rememberCase(value); }}>
         {[...names].map(([value, name]) => <option key={value} value={value}>{name}</option>)}</ViewFilter>}
     </PageHeader>
     <div className="line-page" aria-busy={!!context && (listBusy || lineBusy)}>
       {failed && <div className="data-error" role="alert"><p>{context ? "The newest records could not be loaded. These are the ones from before."
-        : `The ${cases ? "connections of this case" : "cases"} could not be loaded. Check that the application is running, then try again.`}</p>
-        <Button variant="outline" onClick={() => { announceRecords(); reload(); }}>Try again</Button></div>}
+        : `The ${cases ? "connections of this case" : "cases"} could not be loaded. ${whatToDo()}`}</p>
+        <TryAgain onPress={reload} /></div>}
+      {cases && picked && item?.id !== picked && <div className="notice" data-tone="warning" role="alert"><TriangleAlert size={20} aria-hidden="true" /><p><strong>Case not found.</strong>{" "}
+        This address leads to a case that is not in the list.{item && " Another one is shown instead."}</p></div>}
       {list?.data?.cut && <div className="notice" data-tone="warning" role="alert"><TriangleAlert size={20} aria-hidden="true" /><p>{partOfReports}</p></div>}
       <SafetyGuidance notice={item?.safety} />
       {cases && !cases.length && <p className="color-block" data-color="mint">No cases are available.</p>}

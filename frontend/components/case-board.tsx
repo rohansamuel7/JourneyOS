@@ -27,10 +27,13 @@ function CaseMore({ item: { id, kind, safety }, revision }: { item: CaseItem; re
   }, [id, revision, attempt]);
   return <div className="rise">
     <SafetyGuidance notice={safety} />
-    <div className="board-more">
+    <div className="board-more" tabIndex={-1}>
       <div className="board-latest" aria-live="polite">{!latest ? <p className="task-loading">Loading the latest update…</p>
         : latest === "NONE" ? <p>No updates recorded.</p>
-        : latest === "FAILED" ? <p>The latest update could not be loaded. <button type="button" className="text-link" onClick={() => { setLatest(undefined); setAttempt((value) => value + 1); }}>Try again</button></p>
+        : latest === "FAILED" ? <p>The latest update could not be loaded. <button type="button" className="text-link" onClick={({ currentTarget }) => {
+          // The button goes away, and the keyboard stays in the card.
+          currentTarget.closest<HTMLElement>(".board-more")!.focus({ preventScroll: true });
+          setLatest(undefined); setAttempt((value) => value + 1); }}>Try again</button></p>
         : <><p>Latest update: {latest.title}</p><p className="board-time"><When at={latest.at} /></p></>}</div>
       <div className="actions"><Button asChild className="board-go"><Link href={`/${where}?case=${id}`}>Open in {where}</Link></Button>
         <Link className="text-link" href={`/journeys/${id}`}>View full case</Link></div></div>

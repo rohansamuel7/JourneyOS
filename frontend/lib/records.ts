@@ -10,7 +10,7 @@ export type WorkOrderRecord = { id: string; journey_id: string; apartment_id: st
   category: string; location: string; status: string; priority: string; reviewed_at?: string | null };
 export type InteractionRecord = { id: string; message: string | null; event_type: string; received_at: string };
 export type AuditRecord = { id: string; sequence: number; kind: string; actor_kind: string; from_state: string | null;
-  to_state: string | null; occurred_at: string; run_id?: string | null };
+  to_state: string | null; occurred_at: string; run_id?: string | null; result_json?: Record<string, unknown> };
 export type Page<T> = { items: T[]; total: number; limit: number; offset: number; has_more: boolean };
 export type Metric = { value: number | null; unit: string; numerator: number;
   denominator: number | null; applicable_states: string[]; no_data_reason: string | null };
@@ -56,4 +56,4 @@ export const auditRecord = (x: unknown): x is AuditRecord =>
   object(x) && typeof x.id === "string" && nonnegativeInteger(x.sequence) && typeof x.kind === "string"
   && typeof x.actor_kind === "string"
   && nullableString(x.from_state) && nullableString(x.to_state) && timestamp(x.occurred_at)
-  && (x.run_id === undefined || nullableString(x.run_id));
+  && (x.run_id === undefined || nullableString(x.run_id)) && (x.result_json === undefined || object(x.result_json));

@@ -14,11 +14,13 @@
   .board-column { gap: 10px; padding: 18px 14px 14px; }
   .board-column > h2 { padding: 0 8px 4px; font-size: 1.625rem; letter-spacing: -0.015em; line-height: normal; }
   .board-card { min-width: 0; border-radius: 18px; background: var(--surface); color: var(--foreground); overflow: clip; }
-  .board-button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 12px 14px; border-radius: 18px; line-height: normal; text-align: left; }
+  .board-button { position: relative; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 8px 14px; width: 100%; min-height: 68px; padding: 12px 14px 12px 40px; border-radius: 18px; line-height: normal; text-align: left; }
   .board-button:hover { background: var(--accent-soft); }
   /* A card cuts what reaches over its edge, so the ring runs inside it. */
   .board-button:focus-visible { outline-offset: -3px; }
-  .board-strip { flex: none; width: 12px; height: 40px; border-radius: 6px; background: var(--coral-strong); }
+  /* It has no place in the row, so a label that finds no room beside a long word starts under the words. */
+  .board-button > .task-words { flex-basis: min-content; overflow-wrap: break-word; }
+  .board-strip { position: absolute; left: 14px; top: calc(50% - 20px); width: 12px; height: 40px; border-radius: 6px; background: var(--coral-strong); }
   .board-strip[data-kind="LEASING"] { background: var(--blue); }
   .board-more { padding: 0 16px 16px 40px; font-size: 0.9375rem; line-height: 1.45; overflow-wrap: anywhere; }
   .task-safety + .board-more { padding-top: 14px; }
@@ -32,8 +34,10 @@
 
   /* The table below. */
   .case-table { --edge: 14px; padding: 8px 2px; }
+  /* Room for the longest name of a last update, "Work-order link confirmed". The table becomes a list before it cuts one. */
+  .case-table .table-scroll:not([data-layout="list"]) td.wide { min-width: 12.75rem; }
   /* On the narrowest phone with room for a name and its value side by side, the longest name needs 100px and the longest status 168px. */
-  @container (min-width: 301px) { .case-table [data-layout="list"] td { grid-template-columns: 108px minmax(0, 1fr); } }
+  @container (min-width: 18.8125rem) { .case-table [data-layout="list"] td { grid-template-columns: 6.75rem minmax(0, 1fr); } }
   @media (max-width: 600px) { .color-block:has(> .case-table) { padding-inline: 14px; } .case-table { --edge: 12px; } }
 }
 /* Windows high contrast removes fills. The cards get an outline, and the color of a strip stays. */

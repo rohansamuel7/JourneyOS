@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { allRead, flooding, openRecords } from "./today-page";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { allRead, flooding, openRecords, test } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 const pages = ["/", "/journeys", "/leasing", "/maintenance", "/context", "/activity", "/evaluations"];
@@ -119,10 +119,17 @@ test("a table gives up columns before it hides any value sideways or cuts it sho
     Object.assign(list.items[0], { journey_id: "a-case-of-its-own", category: "OTHER", location: "LIVING_AREA", urgency: "URGENT", outcome: "DUPLICATE_PREVENTED", triage, work_order_id: null, received_at: "2026-12-22T04:06:00Z" });
     await route.fulfill({ response, json: list });
   });
+  // The longest name that the last update of a case can have.
+  await page.route(/\/timeline\?/, async (route) => {
+    const response = await route.fetch(), history = await response.json();
+    Object.assign(history.events.items.at(-1), { kind: "WORK_ORDER_ASSOCIATED", to_state: null });
+    await route.fulfill({ response, json: history });
+  });
   for (const each of tables) {
     const [path, name] = each, table = await openTable(page, each, 1440), box = table.locator("..");
     await expect(box).toHaveAttribute("data-layout", "columns");
-    if (path === "/maintenance") await expect(table.getByRole("row").filter({ hasText: "Fire or smoke, gas leak, electrical sparks and flooding, living room" })).toContainText(/Emergency.*Duplicate avoided.*Review needed/);
+    if (path === "/journeys") await expect(table).toContainText("Work-order link confirmed");
+    if (path === "/maintenance") await expect(table.getByRole("row").filter({ hasText: "Fire or smoke, gas leak, electrical sparks and flooding, living room" })).toContainText(/Emergency.*Duplicate avoided.*Needs review/);
     for (const width of [1366, 1280, 1240, 1200, 1024, 820, 768, 600, 375, 320, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => box.evaluate((element) => element.scrollWidth - element.clientWidth), `${path} ${name} at ${width}px`).toBe(0);

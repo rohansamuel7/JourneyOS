@@ -1,13 +1,15 @@
 import { dangerIn } from "./emergency";
 import { label, rent } from "./format";
-import { actionName, displayMessage, teamActions } from "./presentation";
+import { actionName, displayMessage, isDemoRecord, sourceOf, teamActions } from "./presentation";
 import type { JourneyAudit, JourneyDetailData, JourneyHistoryData } from "./journey-api";
-import type { InteractionRecord } from "./records";
+import type { AuditRecord, InteractionRecord } from "./records";
 import { repairTitle } from "./repairs";
 
 export type Lane = "customer" | "rules" | "ai" | "team";
 export type CaseEntry = {
   id: string; at: string; lane: Lane; title: string; detail: string; quoted: boolean;
+  /** Left by the demo's own records, so nobody wrote it. */
+  demo?: boolean;
   /** An error, timeout, rejection or request for review. Never folded away. */
   problem: boolean;
   /** Bookkeeping, or a repeat of the entry beside it. Listed in the full record only. */
@@ -48,6 +50,14 @@ function problemReason(kind: string, result: Record<string, unknown>): string | 
   return /(REJECTED|TIMED_OUT|FAILED|ERROR)$/.test(kind) ? "No reason was saved" : null;
 }
 
+/** Bookkeeping that went as expected. A short history leaves it out, and the full record of the case has it. */
+export const isBookkeeping = ({ kind, result_json: result = {} }: AuditRecord): boolean => routineKinds.has(kind) && problemReason(kind, result) === null;
+/** What a saved entry says it did. A step that failed, or that was left for a person, was not carried out. */
+export function eventName({ kind, result_json: result = {} }: AuditRecord): string {
+  if (!routineKinds.has(kind) || problemReason(kind, result) === null) return actionName(kind);
+  return result.outcome === "NEEDS_REVIEW" ? label("NEEDS_REVIEW") : "Step not completed";
+}
+
 /** `check` is what the safety rules had found by then. */
 function wording(event: JourneyAudit, detail: JourneyDetailData, names: Names, check?: Record<string, unknown>): [title: string, detail?: string] {
   const result = event.result_json, order = detail.work_order;
@@ -57,35 +67,31 @@ function wording(event: JourneyAudit, detail: JourneyDetailData, names: Names, c
     case "URGENCY_CLASSIFIED": {
       const severity = label(said(result.severity)), priority = label(said(result.priority));
       if (!severity) return ["Urgency checked", sentence(result.reason)];
-      return [result.urgency === "REVIEW" ? "Urgency unclear" : severity === priority ? `${severity} urgency`
+      return [result.urgency === "REVIEW" ? label("NEEDS_REVIEW") : severity === priority ? `${severity} urgency`
         : `${severity}, ${priority.toLowerCase()}`, sentence(result.reason)];
     }
     case "SAFETY_SEVERITY_RAISED": return [`Raised to ${label(said(result.severity)).toLowerCase()}`, sentence(result.reason)];
     case "WORK_ORDER_ESCALATED": return ["Urgent review", result.delivery === "INTERNAL_ONLY" ? "Flagged here only" : ""];
     case "DUPLICATE_PREVENTED": return ["Duplicate avoided", "Linked to the existing work order"];
-    case "REVIEWED_ORDER_CREATED": return ["Work order created", sentence(result.reason)];
-    case "WORK_ORDER_ASSOCIATED": return ["Work-order link confirmed"];
+    case "REVIEWED_ORDER_CREATED": return [actionName(event.kind), sentence(result.reason)];
     case "RESOLVE_WORK": case "ESCALATE_WORK": return [actionName(event.kind), sentence(result.details)];
-    case "RESIDENT_FEEDBACK": return ["Feedback saved", typeof result.rating === "number" ? `Rated ${result.rating} of 5` : ""];
-    case "REJECTION_RECEIVED": return ["Needs attention", "Rejection recorded"];
-    case "OFFER_SUPERSEDED": return ["Earlier offer ended", label(said(result.status))];
-    case "MATCHING_EXECUTED": return ["Matching apartments checked", typeof result.total !== "number" ? ""
+    case "RESIDENT_FEEDBACK": return [actionName(event.kind), typeof result.rating === "number" ? `Rated ${result.rating} of 5` : ""];
+    case "REJECTION_RECEIVED": return ["Needs attention", actionName(event.kind)];
+    case "OFFER_SUPERSEDED": return [actionName(event.kind), label(said(result.status))];
+    case "MATCHING_EXECUTED": return [actionName(event.kind), typeof result.total !== "number" ? ""
       : result.total ? `${result.total} ${result.total === 1 ? "match" : "matches"}` : "No match"];
-    case "OFFER_GENERATED": return [event.actor_kind === "AGENT" ? "Offer generated" : "Offer written without AI"];
+    case "OFFER_GENERATED": return [event.actor_kind === "AGENT" ? actionName(event.kind) : "Offer written without AI"];
     case "OFFER_DELIVERED": {
       const offer = detail.offers.find((item) => item.id === result.offer_id);
-      return ["Offer ready", offer ? [names(offer.apartment_id), `${rent(offer.quoted_rent_cents)} a month`].filter(Boolean).join(", ") : ""];
+      return [actionName(event.kind), offer ? [names(offer.apartment_id), `${rent(offer.quoted_rent_cents)} a month`].filter(Boolean).join(", ") : ""];
     }
-    case "INTENT_EXTRACTED": return ["Message understood", label(said(result.intent))];
-    case "COMMAND_REJECTED": return ["Action rejected"];
-    case "MAINTENANCE_RUN_TIMED_OUT": case "LEASING_RUN_TIMED_OUT": return ["AI action timed out"];
+    case "INTENT_EXTRACTED": return [actionName(event.kind), label(said(result.intent))];
     case "MAINTENANCE_RUN_FINISHED": case "LEASING_RUN_FINISHED": {
       if (problemReason(event.kind, result)) return [`AI action ${label(said(result.status) || "not finished").toLowerCase()}`];
       return ["Reply saved", said(result.outcome) ? label(said(result.outcome)) : ""];
     }
-    case "TOOL_EXECUTED": return result.outcome === "NEEDS_REVIEW" ? ["Review needed", result.work_order_id ? "" : "No work order was created"]
-      : [problemReason(event.kind, result) ? "Step not completed" : label(event.kind)];
-    default: return [actionName(event.kind), event.to_state ? label(event.to_state) : ""];
+    case "TOOL_EXECUTED": return [eventName(event), result.outcome === "NEEDS_REVIEW" && !result.work_order_id ? "No work order was created" : ""];
+    default: return [eventName(event), event.to_state ? label(event.to_state) : ""];
   }
 }
 
@@ -130,10 +136,11 @@ export function caseEntries(history: JourneyHistoryData, detail: JourneyDetailDa
   const entries = saved.map((item, index): CaseEntry => {
     const routine = isRoutine(saved, index);
     if (item.message) {
-      const { message, event_type } = item.message, title = displayMessage(message, event_type), next = saved[index + 1]?.event;
-      return { id: item.message.id, at: item.at, title, detail: title !== message && next?.to_state && next.from_state === null ? "Case opened" : "",
-        lane: teamActions.has(event_type) ? "team" : "customer", quoted: !!message && title === message, problem: false, routine,
-        recordedBy: label(teamActions.has(event_type) ? "OPERATOR" : detail.subject.kind), change: "", result: null, runId: null };
+      const { message, event_type } = item.message, words = displayMessage(message, event_type), next = saved[index + 1]?.event, demo = isDemoRecord(item.message);
+      const title = demo && words === label(event_type) ? sourceOf(item.message) : words;
+      return { id: item.message.id, at: item.at, title, detail: words !== message && next?.to_state && next.from_state === null ? "Case opened" : "",
+        lane: teamActions.has(event_type) ? "team" : "customer", quoted: !!message && words === message, demo, problem: false, routine,
+        recordedBy: demo ? sourceOf(item.message) : label(teamActions.has(event_type) ? "OPERATOR" : detail.subject.kind), change: "", result: null, runId: null };
     }
     const { event } = item, reason = problemReason(event.kind, event.result_json), [title, note = ""] = wording(event, detail, names, checkBefore(saved, index));
     // Say why, unless the title already does.

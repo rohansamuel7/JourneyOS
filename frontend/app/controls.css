@@ -90,6 +90,9 @@
   .toast button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
   .toast .toast-close { display: grid; place-items: center; width: var(--control); margin-left: -8px; padding: 0; background: none; color: inherit; }
   .toast .toast-close:hover { background: var(--toast-button); }
+  /* While it is there, what has the keyboard is brought up from behind it. The page ends lower, so that this also works for its last button. */
+  html:has(.toast) { scroll-padding-bottom: 9rem; }
+  html:has(.toast) main { padding-bottom: 9rem; }
   /* On a phone a longer message takes the whole width, with its buttons below it. */
   @media (max-width: 600px) { .toast { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; } .toast > span { padding-right: 12px; } }
   .data-loading { display: grid; place-items: center; min-height: 160px; border-radius: var(--radius); background: var(--muted); color: var(--muted-text); animation: loading-pulse 900ms ease-in-out infinite alternate; }

@@ -1,5 +1,5 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
-import { command, finish, openToday, quiet, report, saves, started } from "./today-page";
+import { expect, type Page, type Route } from "@playwright/test";
+import { command, finish, openToday, quiet, report, saves, started, test } from "./today-page";
 
 const commands = "**/api/v1/work-orders/*/commands", refused = (route: Route) => route.fulfill({ status: 409, json: { detail: "Case changed." } }), lost = (route: Route) => route.abort("connectionreset");
 const menu = (page: Page, name: string) => page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name, exact: true });
@@ -63,7 +63,7 @@ test("a review or a finished repair waits for a report that was not on screen ye
   await quiet(page);
   // The lost try was never saved. It was chosen before the last report, so the API refuses it, and the review is chosen once more.
   await again.click();
-  await expect(detail.getByRole("alert")).toContainText("Case changed");
+  await expect(detail.getByRole("alert")).toContainText("This case changed in the meantime, so your step was not saved.");
   await expect(again).toHaveCount(0);
   expect(sent).toHaveLength(3);
   expect(sent[2]).toEqual(sent[1]);
@@ -86,7 +86,7 @@ test("a refused step keeps its case open with the reason and the words, also onc
   await press("Mark resolved");
   await expect(rows.filter({ hasText: title })).toHaveCount(0);
   await expect(heading).toHaveText(title);
-  await expect(panel.getByRole("alert")).toContainText("Case changed");
+  await expect(panel.getByRole("alert")).toContainText("This case changed in the meantime, so your step was not saved.");
   await expect(note).toHaveValue(words);
   // Somebody else has finished it as well, so these words have no place any more.
   await quiet(page);
@@ -193,7 +193,7 @@ test("an unconfirmed step is told once another case is chosen, and what was said
   await quiet(page);
   await request.post(`http://127.0.0.1:8000/api/v1/maintenance-requests/${asked}/work-order`, { headers: { Origin: "http://127.0.0.1:3000" }, data: { event_id: `faster:${asked}`, expected_journey_version: version, reason: "It is loose." } });
   await press("Create work order");
-  await expect(message).toContainText("Report ready for a work order: This report already had a work order, so your reason was not saved.");
+  await expect(message).toContainText("Repair needed: This report already had a work order, so your reason was not saved.");
   await quiet(page);
   for (const order of [first.work_order_id, id]) await finish(request, order);
 });

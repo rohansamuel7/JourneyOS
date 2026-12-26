@@ -1,6 +1,6 @@
-import { expect, test, type Page as BrowserPage } from "@playwright/test";
+import { expect, type Page as BrowserPage } from "@playwright/test";
 import { counted } from "../lib/today";
-import { command, openToday, quiet, read, report, saves, started } from "./today-page";
+import { command, openToday, quiet, read, report, saves, started, test } from "./today-page";
 
 const place = (path: string) => `**/api/v1/work-orders/${path}`;
 /** Cuts off the answer to the next step of this repair. The API has saved it by then. */
@@ -60,7 +60,7 @@ test("a reviewed case stays in Maintenance with its history, and the message clo
   const listed = page.getByRole("table", { name: "Maintenance reports", exact: true }).getByRole("row").filter({ hasText: "HVAC, bedroom" }).first();
   await expect(listed).toContainText("In progress");
   await expect(listed).toContainText("High");
-  const detail = page.getByRole("region", { name: "Maintenance request detail", exact: true }), history = detail.getByRole("region", { name: "Maintenance journey timeline", exact: true });
+  const detail = page.getByRole("region", { name: "Maintenance request detail", exact: true }), history = detail.getByRole("region", { name: "Repair history", exact: true });
   await expect(detail.getByTestId("maintenance-current-state")).toHaveText("In progress");
   await expect(history).toContainText("Marked as reviewed");
   await command(request, id, "UNREVIEW_WORK");
@@ -102,7 +102,7 @@ test("a report that comes in while a step is already on its way is not missed", 
   const pressTooEarly = async (name: string, news: string) => {
     await page.route(place(`${id}/commands`), async (route) => { await report(request, news); await route.continue(); }, { times: 1 });
     await press(name);
-    await expect(panel.getByRole("alert")).toContainText("Case changed");
+    await expect(panel.getByRole("alert")).toContainText("This case changed in the meantime, so your step was not saved.");
     await expect(panel.getByRole("blockquote")).toHaveText(news);
     await quiet(page);
   };

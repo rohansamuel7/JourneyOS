@@ -40,7 +40,7 @@ const getServerSnapshot = (): Theme => "light";
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const next = theme === "dark" ? "light" : "dark";
-  return <button type="button" className="theme-toggle" aria-pressed={theme === "dark"}
+  return <button type="button" className="theme-toggle"
     onClick={() => {
       try { localStorage.setItem(preferenceKey, next); } catch { /* Retain the selected theme in the current document. */ }
       document.documentElement.dataset.theme = next;

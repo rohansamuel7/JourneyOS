@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import path from "node:path";
+import { test } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 
@@ -56,6 +57,8 @@ test("runs pricing rejection through an actual offer and explicit recovery", asy
   await expect(state).toHaveText("Offer ready");
   await expect(offers).toHaveCount(1);
   await expect(offers).toContainText("$1,700");
+  // Left there, the same words could be saved twice, and the new offer would count as declined.
+  await expect(work.getByLabel("Customer concern")).toHaveValue("");
   await expect(top.getByRole("button", { name: "They accepted", exact: true })).toBeEnabled();
   await top.getByRole("button", { name: "They accepted", exact: true }).click();
   await top.getByRole("button", { name: "Yes, they accepted", exact: true }).click();
@@ -127,7 +130,7 @@ test("an expired offer says so, and the new one can be tried again when its own 
   await expect(alert).toContainText("We could not confirm that the new offer was created.");
   // Until it is known what became of that request, nothing else can be sent.
   await expect(top.getByRole("button", { name: "Prepare a new offer", exact: true })).toHaveAttribute("aria-disabled", "true");
-  await alert.getByRole("button", { name: "Retry same request", exact: true }).click();
+  await alert.getByRole("button", { name: "Retry last action", exact: true }).click();
   await expect(state).toHaveText("Offer ready");
   await expect(page.locator(".toast")).toContainText("Offer created");
   await expect(top.getByRole("button", { name: "They accepted", exact: true })).toBeVisible();
@@ -194,13 +197,13 @@ test("retries an uncertain rejection with the same event and no repeated effect"
   await declined.click();
   expect(payloads).toEqual([]);
   await top.getByRole("button", { name: "Yes, they declined", exact: true }).click();
-  await expect(top.getByRole("button", { name: "Retry same request" })).toBeVisible();
-  await expect(top.getByRole("alert")).toHaveText(/could not confirm that this was saved.*Retry same request$/);
+  await expect(top.getByRole("button", { name: "Retry last action" })).toBeVisible();
+  await expect(top.getByRole("alert")).toHaveText(/could not confirm that this was saved.*Retry last action$/);
   expect(JSON.parse(payloads[0]).event_id).toBeTruthy();
   const listing = await request.get(`${api}/journeys?workflow=LEASING&state=AT_RISK`);
   const id = (await listing.json()).items[0].id;
   const before = await (await request.get(`${api}/journeys/${id}/timeline?limit=100`)).json();
-  await top.getByRole("button", { name: "Retry same request" }).click();
+  await top.getByRole("button", { name: "Retry last action" }).click();
   await expect(state).toHaveText("Offer declined");
   const after = await (await request.get(`${api}/journeys/${id}/timeline?limit=100`)).json();
   expect(payloads).toHaveLength(2);

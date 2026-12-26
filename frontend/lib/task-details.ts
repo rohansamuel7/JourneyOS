@@ -17,7 +17,7 @@ export type Progress = { done: string[]; next: string; step: Step };
 
 function repairProgress({ state, order, reports }: RepairDetails, finishing?: boolean): Progress {
   const messages = reports.filter((report) => customerWords(report.message)).length;
-  const done = [messages > 1 ? `${counted(messages)} messages received` : messages ? "Message received" : "Report saved", order ? "Work order opened" : "Issue reviewed"];
+  const done = [messages > 1 ? `${counted(messages)} messages received` : messages ? "Message received" : "Report saved", order ? "Work order opened" : "Urgency checked"];
   if (!order) return state === "TRIAGED" && reports.length ? { done, next: "Create the work order", step: "ORDER" } : { done, next: "Look at the full case", step: "NONE" };
   if (order.priority === "URGENT") done.push("Marked urgent");
   if (order.status === "OPEN") return { done, next: "Start the repair", step: "START" };

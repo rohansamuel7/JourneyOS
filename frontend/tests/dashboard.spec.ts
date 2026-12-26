@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { openRecords } from "./today-page";
+import { expect } from "@playwright/test";
+import { openRecords, test } from "./today-page";
 
 test("shows the four database KPIs and persisted records", async ({ page, request }) => {
   const response = await request.get("http://127.0.0.1:8000/api/v1/metrics");
@@ -35,7 +35,7 @@ test("shows the four database KPIs and persisted records", async ({ page, reques
 test("shows an error rather than invented metrics when the API fails", async ({ page }) => {
   await page.route("**/api/v1/metrics?*", (route) => route.fulfill({ status: 503, body: "Unavailable" }));
   await page.goto("/");
-  await expect(page.getByRole("alert").filter({ hasText: "We could not load the dashboard" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Today could not be loaded" })).toBeVisible();
   await expect(page.locator(".metric-card")).toHaveCount(0);
 });
 
@@ -43,7 +43,7 @@ test("rejects malformed metric data", async ({ page }) => {
   await page.route("**/api/v1/metrics?*", (route) => route.fulfill({ status: 200,
     contentType: "application/json", body: JSON.stringify({ metrics: { active_journeys: 999 } }) }));
   await page.goto("/");
-  await expect(page.getByRole("alert").filter({ hasText: "We could not load the dashboard" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Today could not be loaded" })).toBeVisible();
   await expect(page.locator(".metric-card")).toHaveCount(0);
 });
 
@@ -61,6 +61,6 @@ test("rejects a malformed record before rendering", async ({ page }) => {
     contentType: "application/json", body: JSON.stringify({ items: [{ id: "bad", category: "HVAC",
       status: "OPEN", priority: "NORMAL" }], total: 1, limit: 100, offset: 0, has_more: false }) }));
   await page.goto("/");
-  await expect(page.getByRole("alert").filter({ hasText: "We could not load the dashboard" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Today could not be loaded" })).toBeVisible();
   await expect(page.locator(".metric-card")).toHaveCount(0);
 });

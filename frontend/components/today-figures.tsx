@@ -61,7 +61,7 @@ export function TodayFigures({ items, counts }: { items: Figure[]; counts?: Open
 }
 
 const Period = ({ start, end }: { start: ReactNode; end: ReactNode }) =>
-  <p className="metric-period">Reporting period: {start} to {end}. The lists show current records.</p>;
+  <p className="metric-period">Reporting period: {start} to {end}. The lists show what was saved by then.</p>;
 
 /**
  * Stands in for the cards and the line below them while they load, so nothing moves when they arrive. Nobody sees or hears it.

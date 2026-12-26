@@ -1,8 +1,9 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { duration } from "../lib/figures";
 import { metricNames } from "../lib/records";
 import { displayMessage } from "../lib/presentation";
+import { test } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 
@@ -32,11 +33,11 @@ test("unified navigation, journey replay and interactive graphs are read-only an
   const actual = await (await request.get(`${api}${href}`)).json();
   await first.click();
   await expect(page.getByRole("heading", { name: actual.subject.display_name, exact: true })).toBeVisible();
-  const history = page.getByRole("region", { name: "Chronological journey timeline" });
+  const history = page.getByRole("region", { name: "Case history" });
   await expect(history).toBeVisible();
   const timeline = await (await request.get(`${api}${href}/timeline?limit=25`)).json();
   for (const item of timeline.interactions.items) if (item.message) await expect(history).toContainText(displayMessage(item.message, item.event_type));
-  await expect(page.getByRole("region", { name: "Journey offers and work orders" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Work order", exact: true })).toBeVisible();
   await nav.getByRole("link", { name: "Connections", exact: true }).click();
   // The full case has such a line as well, and stays on screen until the next page is ready.
   await expect(page.getByRole("heading", { name: "Every case is a line. Follow it.", exact: true })).toBeVisible();
@@ -48,7 +49,7 @@ test("unified navigation, journey replay and interactive graphs are read-only an
   await nav.getByRole("link", { name: "Leasing", exact: true }).click();
   await expect(page.getByRole("region", { name: "Leasing workspace" })).toBeVisible();
   await nav.getByRole("link", { name: "Maintenance", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Maintenance intake", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "New report", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(nav.getByRole("link", { name: "AI activity", exact: true })).toBeVisible();
@@ -147,9 +148,9 @@ test("evaluation uncertain delivery retries the same event without creating anot
   await page.goto("/evaluations");
   await page.getByRole("combobox", { name: "Sample case", exact: true }).selectOption("C");
   await page.getByRole("button", { name: "Run checks", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Sample case checks" }).getByRole("alert")).toContainText("Delivery is uncertain");
+  await expect(page.getByRole("region", { name: "Sample case checks" }).getByRole("alert")).toContainText("We could not confirm that the checks were saved.");
   await expect(page.getByRole("button", { name: "Run checks", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Check same request again", exact: true }).click();
+  await page.getByRole("button", { name: "Retry last action", exact: true }).click();
   await expect(page.getByRole("region", { name: "Check details" })).toContainText("Completed");
   await expect(page.getByRole("group", { name: "Selected check details", exact: true })).toBeFocused();
   expect(payloads).toHaveLength(2); expect(payloads[0]).toBe(payloads[1]);
@@ -159,7 +160,7 @@ test("evaluation uncertain delivery retries the same event without creating anot
 test("new pages show visible service errors without invented records", async ({ page }) => {
   await page.route("**/api/v1/agent-runs?*", (route) => route.fulfill({ status: 503, body: "Unavailable" }));
   await page.goto("/activity");
-  await expect(page.getByRole("region", { name: "AI activity records" }).getByRole("alert")).toContainText("503");
+  await expect(page.getByRole("region", { name: "All actions" }).getByRole("alert")).toContainText("503");
   await expect(page.locator("tbody tr")).toHaveCount(0);
   await page.route("**/api/v1/evaluations?*", (route) => route.fulfill({ status: 200, contentType: "application/json", body: '{"items":[{"status":"SUCCEEDED"}]}' }));
   await page.goto("/evaluations");

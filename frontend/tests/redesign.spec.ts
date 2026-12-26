@@ -15,7 +15,7 @@ test("overview journey distribution filters persisted records and can be reset",
   const table = page.getByRole("table", { name: "Customer cases", exact: true });
   await openRecords(page, "Customer cases");
   await expect(table.locator("tbody tr")).toHaveCount(all.items.length);
-  await page.getByRole("region", { name: "Journey distribution" }).getByRole("button", { name: /^Leasing/ }).click();
+  await page.getByRole("region", { name: "Cases by type" }).getByRole("button", { name: /^Leasing/ }).click();
   await expect(page.getByRole("combobox", { name: "Case type", exact: true })).toHaveValue("LEASING");
   await expect(table.locator("tbody tr")).toHaveCount(leasing.items.length);
   for (const row of await table.locator("tbody tr").all()) {
@@ -32,7 +32,7 @@ test("journey page search finds a real journey and handles no results", async ({
   expect(journeys.items.length).toBeGreaterThan(0);
   const journey = journeys.items[0];
   await page.goto("/journeys");
-  const records = page.getByRole("region", { name: "Journey explorer" });
+  const records = page.getByRole("region", { name: "All cases" });
   await expect(records.locator("tbody tr")).toHaveCount(journeys.items.length);
   const search = page.getByRole("textbox", { name: "Search cases on this page" });
   await search.fill(journey.id);

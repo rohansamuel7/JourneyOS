@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { openRecords } from "./today-page";
+import { expect } from "@playwright/test";
+import { openRecords, test } from "./today-page";
 
 const healthRoute = "http://127.0.0.1:8000/api/v1/health";
 
@@ -28,7 +28,7 @@ test("shows loading until a response arrives", async ({ page }) => {
   await page.route(healthRoute, async (route) => { await wait; await route.continue(); });
   await page.goto("/");
   await openRecords(page);
-  await expect(page.getByRole("status")).toContainText("Connecting...");
+  await expect(page.getByRole("status")).toContainText("Connecting…");
   await expect(page.getByRole("button", { name: "Check connection" })).toBeDisabled();
   release();
   await expect(page.getByRole("status")).toContainText("Connected");
@@ -43,6 +43,15 @@ test("shows disconnected and can recover with a real retry", async ({ page }) =>
   disconnected = false;
   await page.getByRole("button", { name: "Check connection" }).click();
   await expect(page.getByRole("status")).toContainText("Connected");
+});
+
+test("a page opened at localhost says which address to open instead", async ({ page }) => {
+  await page.goto("http://localhost:3000");
+  await expect(page.getByRole("alert").filter({ hasText: "not connected" })).toContainText("If it is running, open http://127.0.0.1:3000 instead of localhost.");
+  for (const path of ["/leasing", "/maintenance", "/journeys", "/context", "/activity", "/evaluations"]) {
+    await page.goto(`http://localhost:3000${path}`);
+    await expect(page.getByRole("alert").filter({ hasText: "is running, open http://127.0.0.1:3000 instead of localhost." }).first(), path).toBeVisible();
+  }
 });
 
 test("shows an error for an unsuccessful backend response", async ({ page }) => {
@@ -68,4 +77,6 @@ test("turns an unresponsive service into a disconnected state", async ({ page })
   await page.goto("/");
   await openRecords(page);
   await expect(page.getByRole("status")).toContainText("Not connected", { timeout: 7000 });
+  // Its request never gets an answer, so the end of the test must not wait for one.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

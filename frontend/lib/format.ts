@@ -1,3 +1,5 @@
+import type { Page } from "./records";
+
 const clock: Intl.DateTimeFormatOptions = { timeZone: "America/New_York", month: "short", day: "numeric",
   hour: "numeric", minute: "2-digit", timeZoneName: "short" };
 const thisYear = new Intl.DateTimeFormat("en-US", clock);
@@ -22,30 +24,39 @@ export function easternTimeWithSeconds(value: string): string {
 
 export function rent(cents: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD",
-    minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(cents / 100);
+    minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 }
 
 /** "Juniper Court". The saved name ends in "(synthetic)", which only the raw records show. */
 export const propertyName = (saved: string): string => saved.replace(/ \(synthetic\)$/, "");
+
+/** What a table shows: "54 cases", or "Cases 26 to 50 of 54" when it has more than one page. `noun` is the word for several of them. */
+export function shownOf(noun: string, { items, offset, total }: Pick<Page<unknown>, "items" | "offset" | "total">): string {
+  if (items.length && items.length < total) return `${label(noun)} ${offset + 1} to ${offset + items.length} of ${total}`;
+  return `${total} ${total === 1 ? noun.slice(0, -1) : noun}`;
+}
 
 /** "1 bedroom", "2 bedrooms" or "studio". */
 export const bedrooms = (count: number): string => count ? `${count} ${count === 1 ? "bedroom" : "bedrooms"}` : "studio";
 
 const everydayLabels: Record<string, string> = {
   NEW: "New", ACTIVE: "Active", AT_RISK: "Needs attention", ALTERNATIVE_OFFERED: "Offer ready",
-  RECOVERED: "Offer accepted", LOST: "Search ended", REPORTED: "Issue reported", TRIAGED: "Issue reviewed",
+  RECOVERED: "Offer accepted", LOST: "Search ended", REPORTED: "Issue reported", TRIAGED: "Urgency checked",
   WORK_ORDER_CREATED: "Work order created", ESCALATED: "Urgent review", IN_PROGRESS: "In progress",
   RESOLVED: "Resolved", CLOSED: "Closed", OFFERED: "Awaiting a decision", ACCEPTED: "Accepted",
   REJECTED: "Declined", EXPIRED: "Expired", SUCCEEDED: "Completed", FAILED: "Failed",
   PARTIAL: "Partly completed", TIMED_OUT: "Timed out", RUNNING: "In progress",
-  DUPLICATE_PREVENTED: "Duplicate avoided", NEW_ORDER: "Work order created", NEEDS_REVIEW: "Review needed",
+  DUPLICATE_PREVENTED: "Duplicate avoided", NEW_ORDER: "Work order created", NEEDS_REVIEW: "Needs review",
   MOCK: "Demo", LIVE: "Live", SUITE: "All scenarios", PROSPECT: "Prospect", RESIDENT: "Resident",
   LEASING: "Leasing", MAINTENANCE: "Maintenance", URGENT: "Urgent", NORMAL: "Normal",
   HVAC: "HVAC", PLUMBING_OTHER: "Plumbing", LEASED: "Leased", AVAILABLE: "Available", LIVING_AREA: "Living room",
   STATE_TRANSITION: "Status changed", LEASING_RUN_STARTED: "AI action started",
   LEASING_RUN_FINISHED: "AI action finished", MAINTENANCE_RUN_FINISHED: "AI action finished",
   LEASING_RUN_TIMED_OUT: "AI action timed out", MAINTENANCE_RUN_TIMED_OUT: "AI action timed out",
-  POLICY: "Rules", AGENT: "AI", OPERATOR: "Your team", REVIEW_WORK: "Mark as reviewed", UNREVIEW_WORK: "Undo review",
+  POLICY: "Rules", AGENT: "AI", OPERATOR: "Your team", REVIEW: "Not set yet",
+  // What someone asks for, in the words of its button.
+  RESOLVE_WORK: "Mark resolved", CLOSE_WORK: "Close case", ESCALATE_WORK: "Flag for urgent review", REVIEW_WORK: "Mark as reviewed", UNREVIEW_WORK: "Undo review",
+  REJECT_OFFER: "Decline offer",
 };
 
 export function label(value: string): string {
@@ -54,11 +65,10 @@ export function label(value: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
 }
 
-/** A label inside a sentence: "electrical", but still "HVAC". */
-export function inSentence(value: string): string {
-  const words = label(value);
-  return /^[A-Z]{2}/.test(words) ? words : words.charAt(0).toLowerCase() + words.slice(1);
-}
+/** A finished name inside a sentence: "water leak, kitchen", but still "HVAC, bedroom". */
+export const within = (words: string): string => /^[A-Z]{2}/.test(words) ? words : words.charAt(0).toLowerCase() + words.slice(1);
+/** The same for a saved code: "electrical", but still "HVAC". */
+export const inSentence = (value: string): string => within(label(value));
 
 const places: Record<string, string> = { UNKNOWN: "no location", OTHER: "other area" };
 export const placeName = (location: string): string => places[location] ?? inSentence(location);

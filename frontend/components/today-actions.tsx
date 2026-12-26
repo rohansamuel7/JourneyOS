@@ -19,7 +19,7 @@ function formFor(step: Exclude<Step, "NONE">, details: TaskDetails, unit: (apart
     case "REVIEW": return { button: "Mark as reviewed", other: "Finish the repair",
       hint: "The case leaves this list but stays open in Maintenance. A new report about it brings it back." };
     case "RESOLVE": return { button: "Mark resolved", other: "Back", field: { name: "What was repaired?", missing: "Describe the repair first." },
-      hint: "The case stays open until you close it." };
+      hint: "The repair then counts as finished. You can close the case in Maintenance." };
     case "ORDER": return { button: "Create work order", field: { name: "Why is a new work order needed?", missing: "Write the reason first." },
       hint: "This report stays separate from other issues." };
     case "RENEW": return { button: "Prepare a new offer", hint: "First, this marks the old offer expired." };
@@ -53,8 +53,10 @@ export function TodayAction({ id, step, details, unit, saving, blocked, answer, 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (blocked) return;
-    if (!field || answer.trim()) return onSubmit(answer.trim());
-    setTried(step);
+    const ready = !field || !!answer.trim();
+    // Once it is saved the field is empty again, and nothing is missing then.
+    setTried(ready ? undefined : step);
+    if (ready) return onSubmit(answer.trim());
     event.currentTarget.querySelector<HTMLElement>("textarea, input")?.focus();
   }
   const told = { "aria-describedby": [missing && `${name}-missing`, hint && `${name}-hint`].filter(Boolean).join(" ") || undefined };
@@ -63,8 +65,8 @@ export function TodayAction({ id, step, details, unit, saving, blocked, answer, 
       ? <fieldset {...told}><legend>{field.name}</legend>{field.options.map(([value, text]) => <label key={value} className="check">
         <input type="radio" name={name} value={value} checked={answer === value} onChange={() => onAnswer(value)} />{text}</label>)}</fieldset>
       : <div className="field"><label htmlFor={name}>{field.name}</label>
-        {/* Someone just chose to finish the repair, so they can start writing at once. */}
-        <textarea key={step} id={name} rows={2} maxLength={2000} value={answer} autoFocus={step === "RESOLVE"} onChange={(event) => onAnswer(event.target.value)} aria-invalid={missing} {...told} /></div>)}
+        {/* Without words, someone just chose to finish the repair, so they can start writing at once. */}
+        <textarea key={step} id={name} rows={2} maxLength={2000} value={answer} autoFocus={step === "RESOLVE" && !answer} onChange={(event) => onAnswer(event.target.value)} aria-invalid={missing} {...told} /></div>)}
     {missing && <p id={`${name}-missing`} className="task-missing" role="alert">{field?.missing}</p>}
     {hint && <p id={`${name}-hint`} className="task-hint">{hint}</p>}
     {other && <Button type="button" variant="outline" className="task-go" aria-disabled={blocked || undefined} onClick={() => { if (!blocked) onOther(); }}>{other}</Button>}

@@ -63,8 +63,6 @@
   .repair-chips { display: flex; flex-wrap: wrap; gap: 8px 14px; }
   .task-chip[data-state] { background: var(--info-surface); color: var(--info-text); }
   .repair-none { padding: 22px 14px; color: var(--muted-text); }
-  .task-note.repair-hidden { color: var(--foreground); }
-  .task-note.repair-hidden > svg { color: var(--danger-text); }
   .repair-panel { flex: 3 1 440px; align-self: flex-start; min-width: 0; border-radius: var(--radius-block); background: var(--surface); overflow: clip; scroll-margin-top: 20px; }
   .repair-row:has(> .repair-panel) > .repair-list { flex-grow: 2; }
   /* The chosen report is much longer than the list, so the list stays in view beside it. Only its rows scroll, so a note about an emergency stays too. Their edge of 7px has room for the focus ring. */
@@ -105,7 +103,7 @@
   .repair-slim > .select > select { border-color: var(--block-text); color: var(--foreground); }
   :is(.plan-other, .repair-example, .repair-slim select):focus-visible { box-shadow: 0 0 0 2px var(--block-surface), 0 0 0 7px var(--block-text); }
 
-  @media (max-width: 700px) {
+  @media (max-width: 43.75rem) {
     .room > .room-count { top: auto; right: auto; bottom: 10px; left: 10px; }
   }
   @media (max-width: 600px) {

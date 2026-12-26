@@ -3,10 +3,10 @@
   .page-header:has(+ .line-page) { align-items: center; gap: 14px 28px; padding-inline: 12px; }
   .page-header:has(+ .line-page) > .page-heading { flex: 0 1 auto; }
   .page-header:has(+ .line-page) > .page-actions { min-width: 0; max-width: 100%; }
-  /* The picker stays beside the title as long as there is room for most of a name. */
+  /* The picker stays beside the title as long as there is room for most of a name. With wide letters it gets a line of its own. */
   @container page (min-width: 63rem) {
-    .page-header:has(+ .line-page) { flex-wrap: nowrap; }
     .page-header:has(+ .line-page) > .page-heading { flex-shrink: 0; }
+    .page-header:has(+ .line-page) > .page-actions { flex: 1 1 16rem; justify-content: flex-end; }
   }
   .line-page { display: grid; gap: var(--gap); }
   .line-page > * { min-width: 0; }
@@ -22,16 +22,16 @@
   .line-switch > input:checked::before { translate: 22px; background: var(--yellow); }
 
   /* Every stop draws its own piece of the line. Each reaches a pixel into the next, because a seam would show between them while the page is zoomed with two fingers. */
-  .line-stops { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 24px 0; margin: 0; padding: 0; list-style: none; }
+  .line-stops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(max(150px, 0.62 * 0.875rem * var(--longest) + 44px), 100%), 1fr)); gap: 24px 0; margin: 0; padding: 0; list-style: none; }
   .line-stops > li { display: flex; min-width: 0; }
   .line-stop { display: flex; flex: 1; flex-direction: column; gap: 14px; min-width: 0; line-height: normal; text-align: left; }
   .line-track { position: relative; height: 28px; }
   .line-track::before { content: ""; position: absolute; inset: 9px -1px 9px 0; background: var(--block-text); }
   .line-track::after { content: ""; position: absolute; left: 12px; top: 0; width: 28px; height: 28px; border: 6px solid var(--block-text); border-radius: 50%; background: var(--block-surface); transition: background-color 160ms ease-out; }
   .line-stop[aria-pressed="true"] > .line-track::after { background: var(--coral-strong); }
-  .line-tile { display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 124px; margin-right: 12px; padding: 16px; border-radius: 20px; background: var(--block-surface); color: var(--block-text); font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; transition: translate 180ms ease-out; }
-  /* The name stands at the bottom. A long message ends after a few lines, and all of it is in the description. */
-  .line-tile > strong { display: -webkit-box; margin-top: auto; font-family: var(--font-heading); font-size: 1.25rem; letter-spacing: -0.01em; line-height: 1.12; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
+  .line-tile { container-type: inline-size; display: flex; flex: 1; flex-direction: column; gap: 10px; min-height: 124px; margin-right: 12px; padding: 16px; border-radius: 20px; background: var(--block-surface); color: var(--block-text); font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; transition: translate 180ms ease-out; }
+  /* The name stands at the bottom. A long message ends after a few lines, and all of it is in the description. A long word gets smaller before it would break. */
+  .line-tile > strong { display: -webkit-box; margin-top: auto; font-family: var(--font-heading); font-size: clamp(0.875rem, var(--fit), 1.25rem); letter-spacing: -0.01em; line-height: 1.12; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
   .line-tile > strong + span { margin-top: -6px; }
   .line-stop[aria-pressed="true"] > .line-tile { box-shadow: 0 0 0 4px var(--block-text); }
   /* The ring goes around the tile. Around the piece of line above it, it would touch the next stop. */
@@ -44,9 +44,9 @@
   :is(.line-tile, .line-name)[data-color="sky"] { background: var(--sky); }
 
   .line-record { display: flex; flex-wrap: wrap; min-height: 270px; border-radius: var(--radius-block); background: var(--surface); overflow: hidden; }
-  .line-name { display: flex; flex: 1 1 260px; flex-direction: column; justify-content: space-between; gap: 28px; min-width: 0; padding: 28px 32px; color: var(--block-text); line-height: normal; overflow-wrap: anywhere; }
+  .line-name { container-type: inline-size; display: flex; flex: 1 1 260px; flex-direction: column; justify-content: space-between; gap: 28px; min-width: 0; padding: 28px 32px; color: var(--block-text); line-height: normal; overflow-wrap: anywhere; }
   .line-name > p { font-size: 0.9375rem; font-weight: 700; }
-  .line-name > h3 { font-size: 2.125rem; letter-spacing: -0.02em; line-height: 1.06; }
+  .line-name > h3 { font-size: clamp(1.25rem, var(--fit), 2.125rem); letter-spacing: -0.02em; line-height: 1.06; }
   .line-name > h3[data-long] { font-size: 1.375rem; letter-spacing: -0.01em; line-height: 1.2; }
   .line-about { display: flex; flex: 2 1 340px; flex-direction: column; align-items: flex-start; gap: 16px; min-width: 0; padding: 28px 32px; }
   .line-about > p:first-child { max-width: 520px; font-size: 1.125rem; }
@@ -66,7 +66,9 @@
     .line-switch { margin-left: 0; }
   }
   /* Two short facts always fit side by side here. */
-  @container (max-width: 560px) { .line-facts > .fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 35rem) { .line-facts > .fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 23.75rem) { .line-facts > .fact-grid[data-long] { grid-template-columns: minmax(0, 1fr); } }
+  @container (max-width: 15rem) { .line-facts > .fact-grid { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 600px) {
     /* A name needs all the room there is, and what is in the picker shows what it is for. */
     .page-header:has(+ .line-page) .view-filter > :first-child { display: none; }

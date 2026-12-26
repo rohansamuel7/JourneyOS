@@ -1,9 +1,9 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import path from "node:path";
-import { allRead, allRecords, openRecords, openToday } from "./today-page";
+import { allRead, allRecords, openRecords, openToday, test } from "./today-page";
 
 // The other tests share records with one property. These read the sample data for demos, which has two, from a file and a server of their own.
 const python = path.resolve("../.venv/Scripts/python.exe"), backend = path.resolve("../backend");
@@ -53,7 +53,7 @@ test("with all properties each has a building with its name, and equal apartment
   const { section, rows: homes } = await openRecords(page, "Apartments");
   await expect(homes).toHaveCount(11);
   for (const name of ["Apartment 201, Juniper Court", "Apartment 201, Larkwick Hall"]) await expect(homes.getByRole("cell", { name, exact: true })).toHaveCount(1);
-  await expect(actions(section)).toHaveText(["Offer created", "Work order created", "Work order created", "Review needed"]);
+  await expect(actions(section)).toHaveText(["Offer created", "Work order created", "Work order created", "Asked for your review"]);
   await expect(page.locator("body")).not.toContainText("synthetic");
 });
 
@@ -61,7 +61,7 @@ const properties = [
   { name: "Juniper Court", color: coral, title: "Three things at Juniper Court need you today.", lit: ["301", "201"], figures: ["6", "1 of 2", "18 hr", "1"],
     records: "6 apartments, 5 people, 6 work orders, 8 customer cases", ai: Array(4).fill("Work order created") },
   { name: "Larkwick Hall", color: blue, title: "Four things at Larkwick Hall need you today.", lit: ["301", "202", "102"], figures: ["4", "0 of 2", "4.3 hr", "0"],
-    records: "5 apartments, 5 people, 3 work orders, 6 customer cases", ai: ["Offer created", "Work order created", "Review needed", "Offer created"] },
+    records: "5 apartments, 5 people, 3 work orders, 6 customer cases", ai: ["Offer created", "Work order created", "Asked for your review", "Offer created"] },
 ];
 test("the chosen property decides the headline, the building, the cards, the list and all records", async ({ page }) => {
   const { sky, rows, cards } = await openToday(page), { section, tabs } = allRecords(page), menu = page.getByRole("navigation", { name: "Main navigation" });
@@ -114,7 +114,7 @@ test("Maintenance, Leasing and Customer cases name the property too", async ({ p
   await expect(page.getByRole("region", { name: "Matching apartments", exact: true })).toContainText("Larkwick Hall");
 
   await page.goto("/journeys", { waitUntil: "networkidle" });
-  const cases = page.getByRole("region", { name: "Journey explorer", exact: true }), property = cases.getByLabel("Property", { exact: true });
+  const cases = page.getByRole("region", { name: "All cases", exact: true }), property = cases.getByLabel("Property", { exact: true });
   await expect(property.getByRole("option")).toHaveText(["All", "Juniper Court", "Larkwick Hall"]);
   await property.selectOption({ label: "Larkwick Hall" });
   await expect(cases.locator("tbody tr")).toHaveCount(6);

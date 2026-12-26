@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { easternDay } from "../lib/format";
 import { counted } from "../lib/today";
-import { finish, openToday, quiet, read, report, save, saves } from "./today-page";
+import { finish, openToday, quiet, read, report, save, saves, test } from "./today-page";
 
 test("the headline, the list, the lit windows and the menu agree, under today's date and the page's own controls", async ({ page, request }) => {
   await report(request, "The living room heating is not working.");
@@ -115,7 +115,7 @@ test("a report without a work order gets one beside the list, with the reason th
   expect(sent).toEqual([]);
   await panel.getByLabel("Why is a new work order needed?", { exact: true }).fill("Nobody has looked at it.");
   await press("Create work order");
-  await expect(message).toContainText("Work order created: Report ready for a work order");
+  await expect(message).toContainText("Work order created: Repair needed");
   await expect(rows).toHaveCount(before - 1);
   expect(sent).toMatchObject([{ reason: "Nobody has looked at it." }]);
   expect((await read(request, `journeys/${id}`)).journey.state).toBe("WORK_ORDER_CREATED");
@@ -203,7 +203,7 @@ test("a refused save shows the case as it is now, and a lost answer is checked a
   const { work_order: order, journey } = await read(request, `work-orders/${id}`);
   await save(request, `work-orders/${id}/commands`, { expected_work_order_version: order.version, expected_journey_version: journey.version, command: { type: "START_WORK" } });
   await press("Start work");
-  await expect(panel.getByRole("alert")).toContainText("Case changed");
+  await expect(panel.getByRole("alert")).toContainText("This case changed in the meantime, so your step was not saved.");
   await press("Finish the repair");
   await panel.getByLabel("What was repaired?", { exact: true }).fill("Replaced the fuse.");
   let lost = false;

@@ -58,6 +58,8 @@ export function shortName(name: string): string {
 
 /** The offer that has run out but is still saved as open. The API creates no other one until it is marked expired. */
 export const runOut = (offers: LeasingOffer[]) => offers.find((offer) => offer.status === "OFFERED" && offer.effective_status === "EXPIRED");
+/** How long an offer could be answered, in words that suit what became of it. */
+export const offerEnd: Record<string, string> = { OFFERED: "Expires", EXPIRED: "Expired", REJECTED: "Open until", ACCEPTED: "Open until" };
 export const openOffer = (offers: LeasingOffer[]) => offers.find((offer) => offer.effective_status === "OFFERED");
 /** Whether an offer for one home can be created now. A customer who is only looking gets their first one by a saved message. */
 export const canOffer = (state: string, offers: LeasingOffer[]): boolean => state === "AT_RISK" || (state === "ALTERNATIVE_OFFERED" && !!runOut(offers));

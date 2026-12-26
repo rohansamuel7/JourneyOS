@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { announceRecords } from "@/lib/api";
+import { TryAgain } from "@/components/ui/try-again";
 import { howTheyRan } from "@/lib/ai-actions";
 import { finishedOf, finishedSentence, loadPerformance, whereToLook, type Performance } from "@/lib/ai-performance";
 import "./performance.css";
@@ -29,7 +29,7 @@ export function PerformanceNumbers({ revision, onRetry }: { revision: number; on
 
   const busy = state?.revision !== revision, data = state?.data, failed = !busy && !!state?.failed;
   const runs = data?.runs.items ?? [], finished = finishedOf(runs), waiting = data?.waiting, count = waiting?.items.length ?? 0, ran = howTheyRan(runs);
-  const retry = <Button variant="outline" onClick={() => { announceRecords(); onRetry(); }}>Try again</Button>;
+  const retry = <TryAgain onPress={onRetry} />;
   return <section className="numbers" aria-label="Summary" aria-busy={!!data && busy}>
     <div className="number-block" data-color="yellow" role="group" aria-label="Finished actions">
       <div className="number-words"><h2>Actions finished</h2>
@@ -44,8 +44,9 @@ export function PerformanceNumbers({ revision, onRetry }: { revision: number; on
     <div className="number-block" data-color="pink" role="group" aria-label="Actions that need a person">
       <div><h2>{count === 1 ? "Still needs a person" : "Still need a person"}</h2>
         <p className="number">{waiting ? `${figure(count)}${waiting.more ? "+" : ""}` : "\u00a0"}</p>
+        {failed && !data && <p>This could not be counted.</p>}
         {data && !waiting && <div role="alert"><p>This could not be counted, because the cases could not be loaded.</p>{retry}</div>}
-        {waiting && !count && <p>{runs.length ? "No action is waiting for you now." : "Nothing is waiting for you."}</p>}</div>
+        {waiting && !count && <p>No action needs your review now.</p>}</div>
       {waiting && <Button asChild><Link href={count ? whereToLook(waiting.items, runs) : "/activity"}>{count ? `See which ${count === 1 ? "one" : "ones"}` : "Open AI activity"}</Link></Button>}
     </div>
   </section>;

@@ -12,7 +12,7 @@ type Status = { mode: "mock" | "live"; model: string; spending_limit_usd: string
   max_model_requests: number; max_tool_attempts: number; max_mutating_attempts: number;
   spending: Record<string, unknown> | null };
 
-export function AIStatus() {
+export function AIStatus({ hidden }: { hidden: boolean }) {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{ revision: number; data?: Status; error?: string }>();
   useEffect(() => {
@@ -27,12 +27,13 @@ export function AIStatus() {
     });
     return () => controller.abort();
   }, [revision]);
-  const { data, error } = state?.revision === revision ? state : {};
-  return <section className="color-block" data-color="pink" aria-label="AI settings">
+  // The last answer stays until the next one, so refreshing does not close what was opened.
+  const busy = state?.revision !== revision, data = state?.data, error = busy ? undefined : state.error;
+  return <section hidden={hidden} className="color-block" data-color="pink" aria-label="AI settings" aria-busy={busy}>
     <div className="card-head"><h2>AI settings</h2>
       <RefreshButton records="AI status" onClick={() => setRevision((value) => value + 1)} /></div>
     <div className="block-card">
-      {error ? <p role="alert" className="data-error">{error}</p> : !data ? <p className="hint" aria-live="polite">Checking AI settings...</p> : <>
+      {error ? <p role="alert" className="data-error">{error}</p> : !data ? <p className="hint" aria-live="polite">Checking AI settings…</p> : <>
         <p>{data.mode === "mock" ? "Demo mode is active. No paid AI requests are made." : "Live AI is enabled by the backend configuration."}</p>
         <details><summary>Technical details</summary>
           <div className="field"><label htmlFor="execution-mode">Execution mode</label><Select id="execution-mode" value={data.mode} disabled>

@@ -57,6 +57,6 @@ export function LeasingPanel({ customer, data, blocked, saving, outcome, onDecid
 
 /** The same shapes without words, for the moment before a customer's details arrive. Nothing is said unless it takes longer. */
 export function LeasingPanelLoading({ view }: { view?: LeadView }) {
-  const wait = <p className="lead-wait" aria-live="polite">Loading customer details...</p>;
+  const wait = <p className="lead-wait" aria-live="polite">Loading customer details…</p>;
   return view === "BUDGET" ? <><div className="budget-fit">{wait}</div><div className="home-card" /></> : <div className="lead-panel" data-view={view}>{wait}</div>;
 }

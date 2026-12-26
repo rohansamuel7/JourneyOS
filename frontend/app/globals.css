@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
 @theme inline {
   --color-background: var(--background);
@@ -83,6 +82,8 @@
   --font-record: var(--font-identifier), Consolas, monospace;
 }
 @media (max-width: 600px) { :root { --gutter: 12px; --pad: 16px; --text-figure: 2.25rem; } }
+/* The width of a page zoomed to 400%. "performance" has to fit in one line of a title. */
+@media (max-width: 340px) { :root { --text-page: 2.5rem; } }
 
 @layer base {
   /* Room for the scrollbar also on a short page. Without it everything moves sideways when a page fills up. */

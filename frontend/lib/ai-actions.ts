@@ -2,14 +2,18 @@ import { loadActivity, needsAttention, type RunSummary } from "./activity-api";
 import { needsSomeone } from "./attention";
 import { label } from "./format";
 import { loadJourneyDetail } from "./journey-api";
+import { loadReports } from "./maintenance-api";
 import type { Page } from "./records";
 import { counted } from "./today";
 
 /** The page starts with this many at most, one block for each. */
 export const latest = 24;
 
-/** `needed` holds the ones that still need someone. It is missing when one of their cases could not be read. */
-export type AiActions = { page: Page<RunSummary>; needed?: Set<string> };
+/**
+ * `needed` holds the ones that still need someone. It is missing when one of their cases could not be read.
+ * `emergencies` holds the ones about a report that was an emergency. It is missing when the reports could not be read, and with `cut` some were not.
+ */
+export type AiActions = { page: Page<RunSummary>; needed?: Set<string>; emergencies?: Set<string>; cut?: boolean };
 
 /** Asking for someone is saved for good, so an action counts only while its case waits for someone too. */
 export async function stillNeeded(runs: RunSummary[], signal: AbortSignal): Promise<Set<string>> {
@@ -22,9 +26,18 @@ export async function stillNeeded(runs: RunSummary[], signal: AbortSignal): Prom
   return new Set(asked.filter(({ journey_id }) => waiting.has(journey_id)).map(({ id }) => id));
 }
 
+/** An action says nothing about its report. The two belong to the same case and were saved with the same time. */
+async function aboutEmergencies(runs: RunSummary[], signal: AbortSignal): Promise<Pick<AiActions, "emergencies" | "cut">> {
+  if (!runs.some(({ workflow }) => workflow === "MAINTENANCE")) return { emergencies: new Set() };
+  const { items, has_more: cut } = await loadReports("", signal), key = (id: string, at: string) => `${id} ${Date.parse(at)}`;
+  const reports = new Set(items.flatMap(({ triage, journey_id: id, received_at: at }) => triage?.severity === "EMERGENCY" ? [key(id, at)] : []));
+  return { emergencies: new Set(runs.filter(({ journey_id: id, started_at: at }) => reports.has(key(id, at))).map(({ id }) => id)), cut };
+}
+
 export async function loadActions(signal: AbortSignal, status: string, offset: number, limit?: number): Promise<AiActions> {
   const page = await loadActivity(signal, status, offset, limit);
-  return { page, needed: await stillNeeded(page.items, signal).catch(() => undefined) };
+  const [needed, reports] = await Promise.all([stillNeeded(page.items, signal).catch(() => undefined), aboutEmergencies(page.items, signal).catch(() => undefined)]);
+  return { page, needed, ...reports };
 }
 
 /** `finished` counts every action, also those before the latest ones. */
@@ -56,15 +69,15 @@ export const actionColor = ({ status, workflow }: RunSummary, needs: boolean): A
 
 const inWords = (count: number) => counted(count).toLowerCase();
 
-/** "The AI did eight things. One needs you." Without `needed` nothing is said about that. */
+/** "The AI did eight things. One needs you." Without `needed` nothing is said about that. A case can need someone also when none of these actions does. */
 export function headline(total: number, finished: number, shown: number, needed?: number): string {
   if (!total) return "The AI has not done anything yet.";
   const things = `${inWords(total)} ${total === 1 ? "thing" : "things"}`;
   const did = finished >= total ? `The AI did ${things}.` : finished ? `The AI finished ${inWords(finished)} of ${things}.` : `The AI started ${things} and finished none.`;
   if (needed === undefined) return did;
-  if (total === 1) return `${did} It ${needed ? "needs you" : "does not need you now"}.`;
+  if (total === 1) return `${did} It ${needed ? "needs you" : "does not need your review now"}.`;
   const those = shown < total ? `of the latest ${shown} ` : "";
-  if (!needed) return `${did} ${those ? `None ${those}needs` : "Nothing needs"} you now.`;
+  if (!needed) return `${did} None ${those || "of them "}needs your review now.`;
   return `${did} ${counted(needed)} ${those}${needed === 1 ? "needs" : "need"} you.`;
 }
 

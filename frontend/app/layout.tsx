@@ -23,7 +23,7 @@ const identifierFont = localFont({
 
 export const metadata: Metadata = {
   title: { template: "%s | JourneyOS", default: "JourneyOS" },
-  description: "A local workspace for contextual customer journey operations.",
+  description: "A local demo workspace for leasing and repair cases.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

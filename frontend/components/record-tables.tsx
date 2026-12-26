@@ -5,7 +5,7 @@ import { Pager } from "@/components/ui/pager";
 import { When } from "@/components/ui/when";
 import { caseStatus } from "@/lib/case-list";
 import { dangerIn } from "@/lib/emergency";
-import { issueName, label, rent } from "@/lib/format";
+import { issueName, label, rent, shownOf } from "@/lib/format";
 import type { JourneyRecord, Page } from "@/lib/records";
 import { repairsIn, repairTitle } from "@/lib/repairs";
 import { homeName, sharedNames, shortNeeds, type TodayData } from "@/lib/today";
@@ -34,7 +34,7 @@ export function RecordTables({ data, at, journeys, tab, busy, selected, onJourne
   // The offers came with the list of what needs someone. A list of offers that was cut could miss the open one.
   const status = ({ id, state }: JourneyRecord) => { const detail = data.leasing.get(id); return caseStatus(state, detail?.offers_truncated ? undefined : detail?.offers, at); };
   const shown = (count: number, more: boolean) =>
-    <div className="pager"><p>Showing {count} records.{more ? " More records are available." : ""}</p></div>;
+    <div className="pager"><p>Showing {count} {count === 1 ? "record" : "records"}.{more ? " More records are available." : ""}</p></div>;
   switch (tab) {
     case "Apartments": return <>
       <DataTable label={tab} rows={apartments.items} empty={empty} columns={[
@@ -70,6 +70,6 @@ export function RecordTables({ data, at, journeys, tab, busy, selected, onJourne
         { name: "Status", cell: (item) => { const { value, text } = status(item); return <StatusLabels emergency={emergency(item.id)}><StatusLabel value={value}>{text}</StatusLabel></StatusLabels>; } },
         { name: "Opened", cell: (item) => <When at={item.created_at} /> }]} />
       <div className="records-foot"><Pager noun="cases" offset={journeys.offset} size={journeys.limit} more={journeys.has_more} busy={busy} onOffset={onPage}>
-        Showing {journeys.items.length} of {journeys.total} cases</Pager><Link className="text-link" href="/journeys">View all cases</Link></div></>;
+        {shownOf("cases", journeys)}</Pager><Link className="text-link" href="/journeys">View all cases</Link></div></>;
   }
 }
