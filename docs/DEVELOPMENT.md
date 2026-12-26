@@ -167,9 +167,12 @@ M4 adds the safety preflight and public maintenance event workflow described bel
 
 ## Sample data for showing JourneyOS
 
-Two made-up properties with a week of cases. Stop JourneyOS first, because the sample
-data uses the same ports. Then run this in a new PowerShell window in the `JourneyOS`
-folder, start the frontend as above, and open http://127.0.0.1:3000:
+Two made-up buildings with a week of cases. If JourneyOS is running, press Ctrl+C in both
+windows first.
+
+Open a new PowerShell window and go to the `JourneyOS` folder. If you followed the
+[README](../README.md#start-it-on-your-computer), type `cd ~\JourneyOS`. Then run these
+lines and leave the window open:
 
 ~~~powershell
 Set-Location backend
@@ -178,12 +181,13 @@ $env:DATABASE_URL = 'sqlite:///../.cache/sample-data.sqlite3'
 ..\.venv\Scripts\python.exe -m uvicorn app.demo_data:demo_app --factory
 ~~~
 
-Close this window when you are done. `DATABASE_URL` stays set in it, so a normal start
-from the same window would not open your own records.
+Then do steps 3 and 4 from the README.
 
-Every start makes the sample data new, so changes from the last time are lost. It has
-its own file and refuses to open or replace any other database, so your own records
-and the normal demo store are never touched.
+When you are done, close both windows. For a normal start, open new ones. The first window
+would not open your own records.
+
+The sample data is new at every start, so changes from the last time are lost. It has its
+own file and refuses to open any other, so your own records are never touched.
 
 ## Run the M3 leasing scenario
 

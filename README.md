@@ -1,181 +1,143 @@
 # JourneyOS
 
-JourneyOS is a demo of a workspace for a team that looks after rental apartments. It
-runs on your own computer with made-up people and buildings. It brings customer
-messages, apartment offers and repairs together and keeps a record of every step. The AI
-can ask for an action; fixed rules written in Python decide what is allowed and check
-every repair report for emergencies.
+JourneyOS is a demo app for a team that looks after rental apartments. A lot can go wrong in
+that work. A gas leak has to wait because a sticking door was reported first. The same
+dripping ceiling is reported twice and becomes two jobs. A customer gives up because the
+rent is too high, even though there is a cheaper apartment in the same building.
 
-> **This is a demo, and it can't be relied on to detect emergencies.** Its check can miss
-> a danger, and it contacts nobody. In a real emergency, call your local emergency
-> services.
+The team types in what people tell them. Every repair and every apartment search has its own
+case, and JourneyOS shows which ones need someone now. Fixed rules in the code decide which
+repairs are urgent, which apartments fit and what may be saved. An AI can help, but it isn't
+in charge. For now there is no real AI in the app, only a stand-in with ready-made answers.
+Everything runs on your own computer, and all people and buildings are made up.
 
-## Application Screenshots
+> **This is a demo. It can't be relied on to detect emergencies.** It can miss a danger, and
+> it does not call anyone. In a real emergency, call your local emergency services.
 
-All screenshots show the made-up [sample data with two properties](docs/DEVELOPMENT.md#sample-data-for-showing-journeyos). No real AI model was used: the AI actions ran in mock mode, which the application calls demo mode. Each screenshot shows the top of a page: first all seven pages by day, then night mode and phone size.
+The [full guide](docs/GUIDE.md) goes through every page and explains how the rules work. You
+can also [start JourneyOS on your own computer](#start-it-on-your-computer).
 
-**Today** — The cases that need a person, emergencies first, below four key figures for the last seven days.
+## One week in two made-up buildings
 
-![Today page with a building for each of two properties, seven cases that need a person, ten open cases, one of four leasing cases won back, and a kitchen gas leak with its safety guidance](docs/screenshots/today.png)
+![Today page with the headline "Seven things need you today", two drawn buildings with five lit windows, four cards with numbers, and a list that starts with a gas leak in a kitchen, marked Emergency](docs/screenshots/today.png)
 
-**Leasing** — A customer's $1,800 budget and an available $1,740 apartment that fits it.
+Wren Applecart wrote that the living room ceiling was dripping, and a day later that it was
+still dripping. JourneyOS noticed that both messages were about the same problem and added
+the second one to the repair that was already open. Then Wren wrote that the kitchen smelled
+of gas. The rules marked this as an emergency, so it went straight to the top of the Today
+page.
 
-![Leasing page with four prospects, a budget slider at $1,800, and apartment 202 at $1,740 a month](docs/screenshots/leasing.png)
+Pia Fernglow can pay $1,800 a month, but the apartment Pia wanted costs $1,900. The rules
+went through the rest of the building and found two empty apartments that Pia can afford.
+Pia was offered the cheaper one and said no, so the Leasing page now suggests the other one.
 
-**Maintenance** — A new report by room, and the latest reports with emergencies first.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/leasing.png" alt="Leasing page with four customers. Pia Fernglow is chosen, with a budget of $1,800 a month, and beside it is apartment 202 for $1,740 a month"><br><b>Leasing</b> finds another apartment when the first one doesn't work out.</td>
+    <td width="50%"><img src="docs/screenshots/maintenance.png" alt="Maintenance page with a drawing of an apartment with four rooms, a form for a new report, and the latest reports, which start with the gas leak"><br><b>Maintenance</b> turns a message into a repair job and shows what is urgent.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/customer-cases.png" alt="Customer cases page with three columns. Needs you has seven cases, Under way has three and Done has four"><br><b>Customer cases</b> shows which cases need someone, which are under way and which are done.</td>
+    <td width="50%"><img src="docs/screenshots/connections.png" alt="Connections page with the gas leak as a line with four stops, which are apartment 201, Wren Applecart, the work order and the message"><br><b>Connections</b> shows which person, apartment, message and repair belong together.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/ai-activity.png" alt="AI activity page with 15 blocks, one of them yellow with an exclamation mark, and a list of what happened"><br><b>AI activity</b> lists every task the AI got and what came of it.</td>
+    <td width="50%"><img src="docs/screenshots/ai-performance.png" alt="AI performance page with 15 of 15 actions finished and three sample cases that have passed all their checks"><br><b>AI performance</b> counts the finished tasks and checks three sample cases.</td>
+  </tr>
+</table>
 
-![Maintenance page with an illustrated apartment, the new report form, and a kitchen gas leak labeled Emergency at the top of the latest reports](docs/screenshots/maintenance.png)
-
-**Customer cases** — Every case by where it stands: needs you, under way, or done.
-
-![Customer cases page with three columns, and a kitchen gas leak opened to show its safety guidance](docs/screenshots/customer-cases.png)
-
-**Connections** — The records behind one case, as stops on a line.
-
-![Connections page with the safety guidance for a kitchen gas leak above a line with four stops: an apartment, a resident, a work order, and the customer's message](docs/screenshots/connections.png)
-
-**AI activity** — What the AI did, which reports were emergencies, and which actions still need a person.
-
-![AI activity page with 15 saved actions, one labeled Emergency and one labeled Needs you, and a note that all of them ran in demo mode](docs/screenshots/ai-activity.png)
-
-**AI performance** — Finished actions, and quality checks that run in demo mode and do not measure live AI. In new sample data the checks are empty until you choose "Run checks" on this page.
-
-![AI performance page with 15 of 15 actions finished, one action that still needs a person, and three sample cases whose checks all passed](docs/screenshots/ai-performance.png)
-
-**Night mode** — Every page has a dark version, one click away with "Switch to night" in the menu.
-
-![Today page in night mode, with the two buildings under a dark blue sky with a moon, the four key figures, and a kitchen gas leak at the top of the list](docs/screenshots/today-night.png)
-
-**Phone size** — Today and Maintenance by day, and Connections in night mode, in a window as narrow as a phone. A Menu button takes the place of the side menu.
+Every page has a night mode and fits a window as narrow as a phone.
 
 <p>
-  <img src="docs/screenshots/today-phone.png" width="32%" alt="Today page in phone size, with a Menu button, the two buildings, and the first key figures">
-  <img src="docs/screenshots/maintenance-phone.png" width="32%" alt="Maintenance page in phone size, with an illustrated apartment to choose the room with the problem">
-  <img src="docs/screenshots/connections-phone-night.png" width="32%" alt="Connections page in phone size and night mode, with the safety guidance for a kitchen gas leak above a line that runs down the page">
+  <img src="docs/screenshots/today-night.png" width="74%" alt="Today page in night mode, with the two buildings under a dark blue sky with a moon">
+  <img src="docs/screenshots/today-phone.png" width="23%" alt="Today page in a narrow window, with a Menu button, the headline and the two buildings">
 </p>
 
-## Capabilities
+## Start it on your computer
 
-- **Leasing:** write down why an apartment does not suit a customer, find one that fits
-  their saved needs, and save an offer for it. A case counts as won back only when the
-  customer accepts a valid offer.
-- **Maintenance:** check every report for urgency before any AI is asked, link repeated
-  reports to the same work order, and record the repair until the case is closed.
-- **Daily work:** a list of the cases that need a person, four key figures, all customer
-  cases with their connected records, and everything the AI did.
-- **Quality checks:** sample cases that run apart from your records and never change the
-  key figures.
-- **AI:** a built-in stand-in answers (mock mode), and no AI service is contacted.
-  JourneyOS can also use the OpenAI Responses API, with checked tool calls and a fixed
-  spending limit, but that is [switched off at the moment](#configuration-and-security).
+You need Windows and about 2 GB of free space, but no AI account. First install these three
+programs with their standard settings.
 
-## Technology stack
+- [Git](https://git-scm.com/download/win)
+- [Python](https://www.python.org/downloads/) 3.11 or newer, but not 3.14.1. Choose the
+  "standalone installer" and tick "Add python.exe to PATH".
+- [Node.js](https://nodejs.org/en/download) 20.9 or newer. Choose the Windows Installer
+  (.msi).
 
-Next.js 16, React, and TypeScript; Python/FastAPI and Pydantic; SQLAlchemy with
-SQLite; NetworkX for the graph of connected records; the official OpenAI Python SDK.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    UI[Next.js frontend] --> API[FastAPI]
-    API --> Rules[Python workflow rules]
-    API --> Runner[Bounded agent runner]
-    Runner --> Model[Mock / OpenAI Responses]
-    Model --> Tools[Validated tools]
-    Tools --> Rules
-    Rules --> DB[(SQLite)]
-    Runner --> Context[Graph of connected records]
-    Context --> DB
-    Runner --> Evidence[Saved run and audit evidence]
-    Evidence --> DB
-    Runner --> Ledger[(Live spending ledger)]
-```
-
-All cases and their records are in one SQLite database; the quality checks and the count
-of AI spending have files of their own. The graph of connected records is built when it
-is needed and holds at most 50 of them. Python checks every requested change again before
-it is saved. See [Architecture](docs/ARCHITECTURE.md) for details.
-
-## Local setup
-
-These steps are for Windows. Install [Git](https://git-scm.com/download/win),
-[Python](https://www.python.org/downloads/windows/) 3.11 or newer, except 3.14.1 (tested
-with 3.11 and 3.14), and [Node.js](https://nodejs.org/en/download) 20.9 or newer first,
-and let the Python installer add Python to PATH. You need about 1 GB of free disk space,
-but no API key and no `.env` file.
-
-**1. Download and install.** Open PowerShell in the folder where you keep projects and
-run these lines once. The last two download packages and take a few minutes each.
+**Step 1: Download JourneyOS.** Open PowerShell from the Start menu, paste these lines and
+press Enter. If Windows warns you, choose "Paste anyway". This takes a few minutes. It is
+finished when the last line ends with `JourneyOS>` and nothing new appears.
 
 ```powershell
+cd ~
 git clone https://github.com/rohansamuel7/JourneyOS.git
-Set-Location JourneyOS
+cd JourneyOS
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 npm.cmd --prefix frontend ci --no-fund
 ```
 
-**2. Start the backend** in the same window, and leave the window open:
+**Step 2: Start the backend.** Run these lines and leave the window open. The backend is
+ready when you see `Uvicorn running on http://127.0.0.1:8000`.
 
 ```powershell
+cd ~\JourneyOS
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-Backend.ps1
 ```
 
-**3. Start the frontend** in a second PowerShell window, in the same `JourneyOS` folder:
+**Step 3: Start the frontend.** Run these lines in a second PowerShell window and leave it
+open too. The frontend is ready when you see `Ready in` and a time.
 
 ```powershell
+cd ~\JourneyOS
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-Frontend.ps1
 ```
 
-Windows does not run script files until someone allows it. `-ExecutionPolicy Bypass`
-allows only this one start and changes no setting.
+**Step 4: Open http://127.0.0.1:3000 in your browser.** Use exactly this address, because
+`localhost` shows no data. The first page can take a minute.
 
-**4. Open http://127.0.0.1:3000.** The first page can take a minute. Use exactly this
-address: with `localhost` the page opens but shows no data. To stop, press Ctrl+C in
-both windows and answer `Y` if Windows asks. Next time, open two windows in the
-`JourneyOS` folder and do only steps 2 to 4.
+To stop, press Ctrl+C in both windows. If Windows asks a question, type `Y` and press Enter.
+Next time, do only steps 2 to 4.
 
-The first start creates one made-up property with a few cases, so the pages show less
-than the pictures above. Your changes are saved. For a fuller example, start the
-[sample data with two properties](docs/DEVELOPMENT.md#sample-data-for-showing-journeyos).
-It is new at every start and never touches other records.
+At first you see only a few cases. For the ones in the pictures, use the
+[sample data](docs/DEVELOPMENT.md#sample-data-for-showing-journeyos). If something goes
+wrong, there is [help in the guide](docs/GUIDE.md#if-it-does-not-start).
 
-JourneyOS uses ports 3000 and 8000. If a window says `address already in use` or
-`[Errno 10048]`, another program has the port: close that program and start again, or
-[use other ports](docs/DEVELOPMENT.md#safe-configuration).
+## How it is built
 
-Only this computer can open the page. http://127.0.0.1:8000/api/v1/health shows
-`"model_mode":"mock"` and `"live_model_enabled":false`: no AI service is contacted.
-See [Development](docs/DEVELOPMENT.md) for details and troubleshooting.
+I directed the design and decisions and built JourneyOS with AI coding tools, including
+Claude.
 
-## Configuration and security
+Two programs run side by side. The frontend draws the pages in your browser. The backend
+applies the rules, and only the backend can open the saved records. So even a page with a
+mistake in it can't save something that breaks a rule. A repair report and its urgency are
+saved before the AI gets its task, because the AI may answer late or not at all.
 
-- Use made-up data only. JourneyOS is for one person on one computer, has no login and
-  is not ready for real customers or the internet.
-- The emergency check only looks for words. When it is unsure, it treats a report as an
-  emergency, so some harmless reports get that label too. It can still miss a danger: it
-  is part of the demo, not a safety system.
-- Keep `.env`, credentials, and local databases out of Git. Never place secrets
-  in `NEXT_PUBLIC_*` variables. Mock mode requires no credential file.
-- Real AI calls are off by default, and at the moment they cannot be switched on: JourneyOS
-  allows them only for seven days after a developer has checked the prices of the AI model,
-  and the last check ran out on November 30, 2026. [AI setup](docs/AI_SETUP.md) has the
-  details.
-- Real AI calls are limited to USD 1 and 20 requests in total. The first start with real AI
-  creates `backend/data/ai-spending.sqlite3`, where they are counted, so keep that file.
-  This does not replace the limits of your OpenAI account.
-- JourneyOS sends no messages, calls no repair company, reserves no apartment and signs
-  no lease. There is no online version.
+| Part | Built with |
+| --- | --- |
+| Frontend | Next.js, React, TypeScript |
+| Backend | Python, FastAPI, Pydantic |
+| Saved records | SQLite, SQLAlchemy |
+| Connections | NetworkX |
 
-The [test record of milestone 6](docs/M6_VERIFICATION.md) describes a few tests with a
-real AI model. They do not show how good the model is in general. Results from mock mode
-say nothing about a real model.
+760 automatic tests check the rules and click through the pages in Microsoft Edge. More for
+programmers: [setup](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md),
+[saved data](docs/DATA_MODEL.md), [API](docs/API.md) and
+[quality checks](docs/EVALUATION.md).
 
-See [API contracts](docs/API.md), [Data model](docs/DATA_MODEL.md), and
-[Evaluation](docs/EVALUATION.md) for engineering details. The rules for working on the
-code are in [AGENTS.md](AGENTS.md) and [LOOP_ENGINEERING.md](LOOP_ENGINEERING.md).
+## What it can't do
+
+JourneyOS is not ready for real customers, so please don't type in anything real. You can
+save new repair reports, offers and answers, but you can't add buildings, people or new
+apartment searches. The app has no login, and it doesn't send messages, call a repair
+company or sign rental contracts. An accepted offer doesn't reserve the apartment, so two
+customers can say yes to the same one.
+
+The emergency check compares the words of a message with English word lists, and no list
+covers every danger. In a small, informal test with 60 made-up messages on December 26,
+2026, it missed 4 of 30 dangers and called 7 of 30 harmless messages an emergency. A few
+words were added to the lists after that, but someone still has to read every report.
 
 ## Rights
 
-This project is shared for viewing only. All rights reserved. Fonts and other third-party parts keep their own licences.
+This project is shared for viewing. You may run it on your own computer to try it. All rights reserved. Fonts and other third-party parts keep their own licences.
