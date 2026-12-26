@@ -6,7 +6,10 @@ from sqlalchemy import event, func, select
 
 
 def rejection(
-    client, event_id="m3:pricing", message="This apartment is too expensive for my budget."
+    client,
+    event_id="m3:pricing",
+    message="This apartment is too expensive for my budget.",
+    version=None,
 ):
     return client.post(
         "/api/v1/events",
@@ -16,6 +19,7 @@ def rejection(
             "workflow": "LEASING",
             "journey_id": fixture_id("leasing:3"),
             "message": message,
+            **({} if version is None else {"expected_journey_version": version}),
         },
     )
 
@@ -40,7 +44,7 @@ def test_pricing_offer_and_explicit_recovery_update_real_kpi(leasing_api):
     assert response.status_code == 201
     result = response.json()
     assert result["outcome"] == "OFFER_CREATED" and not result["needs_review"]
-    assert "$1,700.00" in result["reply"]
+    assert "offers 1 bedroom at a listed monthly rent of $1,700.00" in result["reply"]
     with store.session() as session:
         journey = session.get(Journey, fixture_id("leasing:3"))
         offer = session.get(LeasingOffer, result["offer_id"])
@@ -72,6 +76,18 @@ def test_pricing_offer_and_explicit_recovery_update_real_kpi(leasing_api):
             )
             == 1
         )
+
+
+def test_a_message_for_an_older_state_cannot_replace_a_newer_offer(leasing_api):
+    client, store, _ = leasing_api
+    shown = client.get(f"/api/v1/journeys/{fixture_id('leasing:3')}").json()["journey"]["version"]
+    newer = rejection(client).json()["offer_id"]
+    late = rejection(client, "m3:late", "I need two bedrooms.", shown)
+    assert late.status_code == 409 and late.json()["code"] == "STALE_VERSION"
+    with store.session() as session:
+        assert session.get(LeasingOffer, newer).status == "OFFERED"
+        now = session.get(Journey, fixture_id("leasing:3")).version
+    assert rejection(client, "m3:fresh", "It is still too expensive.", now).status_code == 201
 
 
 def test_duplicate_input_and_acceptance_return_saved_effects(leasing_api):

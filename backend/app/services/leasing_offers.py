@@ -136,7 +136,7 @@ def create_offer(
 
 def record_rejection(session, scope, journey, interaction, at):
     if journey.state in {"RECOVERED", "LOST"}:
-        raise DomainError("TERMINAL_JOURNEY", "This journey has already ended.")
+        raise DomainError("TERMINAL_JOURNEY", "This case has already ended.")
     for offer in session.scalars(
         select(LeasingOffer).where(
             LeasingOffer.journey_id == journey.id,

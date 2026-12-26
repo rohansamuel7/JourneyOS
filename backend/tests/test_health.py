@@ -1,4 +1,7 @@
+from inspect import iscoroutinefunction
+
 import pytest
+from app.api import activity, evaluations, health, leasing, maintenance, records
 from app.config import Settings
 from app.contracts.foundation import HealthResponse
 from app.main import create_app
@@ -110,3 +113,10 @@ def test_shutdown_closes_store_even_if_adapter_cleanup_fails(monkeypatch, failin
         with TestClient(application, base_url="http://127.0.0.1"):
             pass
     assert closed == ["client", "ledger", "store"]
+
+
+def test_no_request_can_hold_up_the_others():
+    """An async function does its database work in the one thread that answers everybody."""
+    parts = (activity, evaluations, health, leasing, maintenance, records)
+    routes = [route for part in parts for route in part.router.routes]
+    assert routes and not [route.path for route in routes if iscoroutinefunction(route.endpoint)]

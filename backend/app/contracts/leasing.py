@@ -21,6 +21,8 @@ class LeasingEvent(StrictContract):
     customer: ProspectIdentity
     workflow: Literal["LEASING"]
     journey_id: ApiUUID
+    # The version on screen, so a page that is out of date cannot replace a newer offer.
+    expected_journey_version: int | None = Field(default=None, ge=0)
     message: str = Field(min_length=1, max_length=4000)
 
     @field_validator("message")

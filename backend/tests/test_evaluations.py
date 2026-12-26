@@ -212,3 +212,14 @@ def test_interrupted_setup_does_not_hide_saved_runs_and_same_event_can_start(mai
     assert response.json()["id"] == identifier and response.json()["status"] == "SUCCEEDED"
     assert client.get("/api/v1/evaluations").json()["total"] == 2
     assert run(client, "C", event_id).json() == response.json()
+
+
+def test_a_check_that_was_cut_off_does_not_hide_the_saved_ones(maintenance_api):
+    from app.services.evaluation_storage import evaluation_id
+
+    client, demo, _ = maintenance_api
+    saved = run(client, "C", "evaluation:saved").json()
+    evaluation_path(demo, evaluation_id(demo, "evaluation:cut-off")).touch()
+    page = client.get("/api/v1/evaluations")
+    assert page.status_code == 200
+    assert [item["id"] for item in page.json()["items"]] == [saved["id"]]

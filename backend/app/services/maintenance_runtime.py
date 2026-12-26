@@ -26,7 +26,7 @@ from app.services.errors import DomainError
 from app.services.interactions import record_interaction
 from app.services.journeys import append_audit
 from app.services.maintenance_results import maintenance_result
-from app.services.maintenance_triage import classify_maintenance
+from app.services.maintenance_triage import POLICY_VERSION, classify_maintenance
 
 
 async def execute_maintenance(store, scope, body, *, adapter, clock):
@@ -87,7 +87,7 @@ async def execute_maintenance(store, scope, body, *, adapter, clock):
                 status="RUNNING",
                 started_at=received,
                 deadline_at=received + timedelta(seconds=60),
-                policy_version="maintenance-v1",
+                policy_version=POLICY_VERSION,
             )
             session.add(run)
             session.flush()

@@ -22,10 +22,11 @@ class LeasingCopyResponse(StrictContract):
 
 def grounded_offer_message(request: LeasingCopyRequest) -> str:
     dollars = f"${request.rent_cents / 100:,.2f}"
+    bedrooms = "1 bedroom" if request.bedrooms == 1 else f"{request.bedrooms} bedrooms"
     pets = " Pets are welcome." if request.pets_allowed else ""
     return (
         f"Hello {request.prospect_name}, apartment {request.unit_label} offers "
-        f"{request.bedrooms} bedroom(s) at a listed monthly rent of {dollars}, "
+        f"{bedrooms} at a listed monthly rent of {dollars}, "
         f"within your saved budget.{pets} This offer is valid for 15 minutes "
         "and does not reserve the apartment. Please confirm explicitly to accept."
     )

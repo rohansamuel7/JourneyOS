@@ -1,3 +1,4 @@
+from datetime import timedelta
 from uuid import uuid4
 
 import networkx as nx
@@ -58,7 +59,7 @@ def test_routine_high_and_review_classifications_are_explicit():
         urgent = classify_maintenance(message)
         assert urgent["category"] == "HVAC" and urgent["severity"] == "HIGH"
         assert urgent["urgency"] == urgent["priority"] == "URGENT"
-    uncertain = classify_maintenance("I smell something strange. General maintenance needed.")
+    uncertain = classify_maintenance("The bedroom door sticks. General maintenance needed.")
     assert uncertain["urgency"] == "REVIEW" and not uncertain["confident"]
     low = classify_maintenance("There are cosmetic paint scratches in the bedroom.")
     assert low["severity"] == "LOW" and low["priority"] == "NORMAL"
@@ -173,3 +174,30 @@ def test_projection_bounds_history_and_exposes_omissions(m2_store):
     messages = [item for item in context["nodes"] if item["kind"] == "Interaction"]
     assert len(messages) == 10
     assert all(len(item["fields"]["message_excerpt"]) <= 300 for item in messages)
+
+
+def test_newer_messages_of_the_apartment_do_not_push_out_those_of_the_case(m2_store):
+    scope = m2_store.scope(PROPERTY_IDS)
+    with m2_store.session(write=True) as session:
+        for index in range(12):
+            record_interaction(
+                session,
+                scope,
+                event_id=f"context:order:{index}",
+                customer_kind="RESIDENT",
+                customer_id=RESIDENT,
+                journey_id=JOURNEY if index == 0 else None,
+                message=f"Message {index}",
+                received_at=ANCHOR - timedelta(minutes=12 - index),
+            )
+    with m2_store.session() as session:
+        context = retrieve_maintenance_context(
+            session, scope, RESIDENT, journey_id=JOURNEY, at=ANCHOR
+        )
+    shown = [
+        item["fields"]["message_excerpt"]
+        for item in context["nodes"]
+        if item["kind"] == "Interaction"
+    ]
+    assert len(shown) == 10
+    assert "Message 0" in shown and "Message 11" in shown and "Message 1" not in shown

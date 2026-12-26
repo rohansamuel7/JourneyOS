@@ -2,7 +2,14 @@
 
 import re
 
-POLICY_VERSION = "maintenance-v1"
+from app.services.alarm_words import needs_safety_equipment
+from app.services.danger_words import dangers_in, possible_danger
+from app.services.message_parts import small_letters, without_commas
+from app.services.ordinary_words import loses_essential_service, names_ordinary_fault
+from app.services.possible_dangers import names_possible_danger
+from app.services.unclear_parts import has_unclear_part
+
+POLICY_VERSION = "maintenance-v2"
 EMERGENCY_GUIDANCE = (
     "If there is immediate danger, contact your local emergency services now. "
     "This demo has not contacted emergency services or a human responder."
@@ -10,7 +17,9 @@ EMERGENCY_GUIDANCE = (
 
 
 def classify_maintenance(message: str) -> dict:
-    text = " ".join(message.casefold().split())
+    report = small_letters(message)
+    # The page reads the room of a report in the same way, in lib/rooms.ts.
+    text = " ".join(report.split())
 
     def matches(pattern):
         return re.search(pattern, text) is not None
@@ -58,77 +67,49 @@ def classify_maintenance(message: str) -> dict:
     else:
         category = "OTHER"
 
-    # Ignore only explicit absence phrases, not instructions to downgrade danger.
-    safety_text = re.sub(r"\b(no|without) (smoke|fire|sparks|gas (odor|smell|leak))\b", "", text)
-    rules, reasons = [], []
-    emergency_patterns = (
-        (r"\bfire\b|\bsmoke\b", "IMMEDIATE_FIRE_SMOKE", "Reported fire or smoke."),
-        (
-            r"\bgas (is )?(leak\w*|odor|smell)\b|\b(smell|odor) of gas\b"
-            r"|\bsmell gas\b|smells? (like )?gas",
-            "IMMEDIATE_GAS",
-            "Reported gas leak or odor.",
-        ),
-        (r"\bspark\w*\b", "IMMEDIATE_ELECTRICAL", "Reported electrical sparking."),
-        (
-            r"\b(flood\w*|burst pipe)\b|water (is )?pouring (continuously|uncontrollably)"
-            r"|uncontrolled (water|leak)",
-            "IMMEDIATE_FLOODING",
-            "Reported uncontrolled water or flooding.",
-        ),
-    )
-    # Equipment names alone are not smoke evidence; separate smoke reports still are.
-    fire_smoke_text = re.sub(r"\bsmoke (detector|alarm)\b", "", safety_text)
-    for pattern, identifier, reason in emergency_patterns:
-        evidence = fire_smoke_text if identifier == "IMMEDIATE_FIRE_SMOKE" else safety_text
-        if re.search(pattern, evidence):
-            rules.append(identifier)
-            reasons.append(reason)
-    severity = "EMERGENCY" if rules else "NORMAL"
-    if not rules:
-        high_patterns = (
-            (
-                r"significant (active )?(water )?leak|active water leak|water (is )?pouring",
-                "URGENT_ACTIVE_LEAK",
-                "Reported significant active water leak.",
-            ),
-            (
-                r"\b(no|lost|loss of|without) (running )?"
-                r"(water|electricity|power|heating|heat|cooling)\b"
-                r"|\b(heating|heater|heat|air conditioning|air conditioner|a/c|ac) "
-                r"(is |has )?(not working|stopped working|failed|broken)\b",
-                "URGENT_ESSENTIAL_SERVICE",
-                "Reported loss of an essential service.",
-            ),
-            (
-                r"smoke (detector|alarm).*(broken|not working|battery|failed)|exposed wiring",
-                "URGENT_SAFETY_EQUIPMENT",
-                "Safety equipment or wiring needs urgent review.",
-            ),
-        )
-        for pattern, identifier, reason in high_patterns:
-            if matches(pattern):
-                rules.append(identifier)
-                reasons.append(reason)
-        if rules:
+    found, words = dangers_in(report), without_commas(report)
+    if not found:
+        # When the check is unsure, the report counts as an emergency, whatever else it mentions.
+        unsure = None
+        if names_possible_danger(report):
+            unsure = "Reported a possible danger."
+        elif not names_ordinary_fault(words):
+            unsure = "Not recognized as an ordinary repair, so it counts as a possible danger."
+        elif has_unclear_part(report):
+            unsure = (
+                "Part of it is not recognized as an ordinary repair, so it counts as a possible"
+                " danger."
+            )
+        if unsure:
+            found.append(possible_danger(unsure))
+    severity = "EMERGENCY" if found else "NORMAL"
+    if not found:
+        if loses_essential_service(words):
+            found.append(("URGENT_ESSENTIAL_SERVICE", "Reported loss of an essential service."))
+        if needs_safety_equipment(words):
+            found.append(("URGENT_SAFETY_EQUIPMENT", "Safety equipment needs urgent review."))
+        if found:
             severity = "HIGH"
         elif matches(r"\b(cosmetic|scuff\w*|paint|scratch\w*)\b"):
             severity = "LOW"
-            rules.append("ROUTINE_COSMETIC")
-            reasons.append("Reported cosmetic maintenance; no danger inferred from this label.")
+            found.append(
+                (
+                    "ROUTINE_COSMETIC",
+                    "Reported cosmetic maintenance; no danger inferred from this label.",
+                )
+            )
     confident = category != "OTHER" and location != "UNKNOWN" and asset != "general"
-    ambiguous_safety = matches(
-        r"(strange|unusual|unknown) (smell|odor)|smell something|might be dangerous|safety concern"
-    )
     urgent = severity in {"EMERGENCY", "HIGH"}
-    urgency = "URGENT" if urgent else "NORMAL" if confident and not ambiguous_safety else "REVIEW"
-    if not reasons:
-        reasons.append(
-            "Routine repair classification."
-            if urgency == "NORMAL"
-            else "Insufficient classification; manual review required."
+    urgency = "URGENT" if urgent else "NORMAL" if confident else "REVIEW"
+    if not found:
+        found.append(
+            ("ROUTINE_REPAIR", "Routine repair classification.")
+            if confident
+            else (
+                "CLASSIFICATION_REVIEW",
+                "The room or the kind of repair is not clear.",
+            )
         )
-        rules.append("ROUTINE_REPAIR" if urgency == "NORMAL" else "CLASSIFICATION_REVIEW")
     return {
         "policy_version": POLICY_VERSION,
         "category": category,
@@ -137,10 +118,10 @@ def classify_maintenance(message: str) -> dict:
         "severity": severity,
         "urgency": urgency,
         "priority": "URGENT" if urgent else "NORMAL",
-        "matched_rule_ids": rules,
-        "reason": " ".join(reasons),
+        "matched_rule_ids": [rule for rule, _ in found],
+        "reason": " ".join(reason for _, reason in found),
         "safety_guidance": EMERGENCY_GUIDANCE if severity == "EMERGENCY" else None,
-        "confident": confident and not ambiguous_safety,
+        "confident": confident,
         "same_issue": matches(r"\b(same (issue|leak|problem|request)|still|again)\b"),
         "separate_incident": matches(r"\b(different|separate|another|new incident)\b"),
     }

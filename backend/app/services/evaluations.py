@@ -3,6 +3,7 @@ from datetime import timedelta
 from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 
 from app.contracts.evaluations import EvaluationSummary
 from app.contracts.records import Page
@@ -22,6 +23,7 @@ from app.services.evaluation_storage import (
     saved_evaluation,
 )
 from app.services.live_workflow_evaluation import AI_INPUTS, evaluate_ai_case
+from app.services.maintenance_triage import POLICY_VERSION
 
 
 async def execute_evaluation(demo_store, property_ids, body, *, clock):
@@ -67,7 +69,7 @@ async def execute_evaluation(demo_store, property_ids, body, *, clock):
                     status="RUNNING",
                     started_at=clock(),
                     fixture_version="mvp-seed-1",
-                    policy_version="leasing-v1/maintenance-v1",
+                    policy_version=f"leasing-v1/{POLICY_VERSION}",
                 )
                 session.add(run)
                 session.flush()
@@ -158,7 +160,13 @@ def list_evaluations(demo_store, property_ids, query, *, clock):
                 UUID(path.stem)
             except ValueError:
                 continue
-            store = open_evaluation(path)
+            try:
+                store = open_evaluation(path)
+            except OperationalError as error:
+                # A check that is just starting, or was cut off then, has a file but no tables yet.
+                if "no such table" in str(error.orig):
+                    continue
+                raise
             try:
                 with store.session() as session:
                     identifiers = session.scalars(select(EvaluationRun.id).limit(2)).all()

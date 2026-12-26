@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated
 from uuid import UUID
 
@@ -44,18 +45,20 @@ def result_response(result, status):
 
 
 @router.post("/events", response_model=LeasingResult | MaintenanceResult, status_code=201)
-async def prospect_event(
+def prospect_event(
     body: Annotated[LeasingEvent | MaintenanceEvent, Body(discriminator="workflow")],
     request: Request,
     scope: Access,
 ):
     if isinstance(body, MaintenanceEvent):
-        result, status = await execute_maintenance(
-            request.app.state.store,
-            scope,
-            body,
-            adapter=request.app.state.model_adapter,
-            clock=request.app.state.clock,
+        result, status = asyncio.run(
+            execute_maintenance(
+                request.app.state.store,
+                scope,
+                body,
+                adapter=request.app.state.model_adapter,
+                clock=request.app.state.clock,
+            )
         )
         if status == 202:
             result = saved_event(
@@ -63,15 +66,18 @@ async def prospect_event(
             )
             status = 202 if result["run_status"] == "RUNNING" else 200
         return result_response(result, status)
-    result, status = await execute_leasing(
-        request.app.state.store,
-        scope,
-        event_id=body.event_id,
-        journey_id=str(body.journey_id),
-        prospect_id=str(body.customer.id),
-        message=body.message,
-        adapter=request.app.state.model_adapter,
-        clock=request.app.state.clock,
+    result, status = asyncio.run(
+        execute_leasing(
+            request.app.state.store,
+            scope,
+            event_id=body.event_id,
+            journey_id=str(body.journey_id),
+            prospect_id=str(body.customer.id),
+            message=body.message,
+            expected_version=body.expected_journey_version,
+            adapter=request.app.state.model_adapter,
+            clock=request.app.state.clock,
+        )
     )
     return result_response(result, status)
 
@@ -113,21 +119,23 @@ def offers(
 
 
 @router.post("/journeys/{journey_id}/offers", response_model=LeasingResult, status_code=201)
-async def new_offer(journey_id: UUID, body: CreateOffer, request: Request, scope: Access):
+def new_offer(journey_id: UUID, body: CreateOffer, request: Request, scope: Access):
     with request.app.state.store.session() as session:
         journey = leasing_journey(session, scope, str(journey_id))
         prospect_id = journey.prospect_id
-    result, status = await execute_leasing(
-        request.app.state.store,
-        scope,
-        event_id=body.event_id,
-        journey_id=str(journey_id),
-        prospect_id=prospect_id,
-        message=None,
-        operation=body.model_dump(mode="json"),
-        expected_version=body.expected_journey_version,
-        adapter=request.app.state.model_adapter,
-        clock=request.app.state.clock,
+    result, status = asyncio.run(
+        execute_leasing(
+            request.app.state.store,
+            scope,
+            event_id=body.event_id,
+            journey_id=str(journey_id),
+            prospect_id=prospect_id,
+            message=None,
+            operation=body.model_dump(mode="json"),
+            expected_version=body.expected_journey_version,
+            adapter=request.app.state.model_adapter,
+            clock=request.app.state.clock,
+        )
     )
     return result_response(result, status)
 

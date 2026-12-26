@@ -26,7 +26,8 @@ def maintenance_reply(request: MaintenanceCopyRequest) -> str:
     if request.escalated:
         reply += " Internal escalation is recorded."
     if request.safety_guidance:
-        reply += " " + request.safety_guidance
+        # It already says that nobody was contacted.
+        return reply + " " + request.safety_guidance
     return (
         reply + " This demo has not contacted emergency services, a vendor, or a human responder."
     )

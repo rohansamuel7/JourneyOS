@@ -1,3 +1,4 @@
+import asyncio
 from typing import Annotated
 from uuid import UUID
 
@@ -36,8 +37,10 @@ def evaluation_detail(evaluation_id: UUID, request: Request, scope: Access):
 
 
 @router.post("/evaluations", response_model=EvaluationDetail, status_code=201)
-async def run_evaluation(body: EvaluationInput, request: Request, scope: Access):
-    result, status = await execute_evaluation(
-        request.app.state.store, scope.property_ids, body, clock=request.app.state.clock
+def run_evaluation(body: EvaluationInput, request: Request, scope: Access):
+    result, status = asyncio.run(
+        execute_evaluation(
+            request.app.state.store, scope.property_ids, body, clock=request.app.state.clock
+        )
     )
     return JSONResponse(status_code=status, content=result.model_dump(mode="json"))

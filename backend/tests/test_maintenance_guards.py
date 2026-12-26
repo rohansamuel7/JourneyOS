@@ -202,7 +202,7 @@ def test_unknown_tool_attempt_is_counted(maintenance_api):
         ("The kitchen smoke detector is beeping and I smell smoke.", "EMERGENCY"),
         ("Smoke in the kitchen has set off the smoke alarm.", "EMERGENCY"),
         ("The kitchen smoke detector has a dead battery, no smoke.", "HIGH"),
-        ("The kitchen smoke detector is beeping.", "NORMAL"),
+        ("The kitchen smoke detector is beeping.", "EMERGENCY"),
     ],
 )
 def test_smoke_equipment_mentions_do_not_hide_actual_smoke(message, severity):

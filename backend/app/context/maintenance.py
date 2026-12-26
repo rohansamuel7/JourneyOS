@@ -83,6 +83,10 @@ def retrieve_maintenance_context(
         edge(item.id, apartment.id, "CONCERNS_APARTMENT")
         edge(item.id, item.resident_id, "REPORTED_BY")
 
+    def own_first(table):
+        # Newer entries of the same apartment must not push out those of the chosen case.
+        return [case((table.journey_id == selected.id, 0), else_=1)] if selected else []
+
     def recent(statement, name, limit=10):
         total = session.scalar(
             select(func.count()).select_from(statement.order_by(None).subquery())
@@ -182,7 +186,7 @@ def retrieve_maintenance_context(
     interactions = recent(
         select(Interaction)
         .where(Interaction.resident_id.in_(unit_residents), *scope.filters(Interaction))
-        .order_by(Interaction.received_at.desc(), Interaction.id),
+        .order_by(*own_first(Interaction), Interaction.received_at.desc(), Interaction.id),
         "interactions",
     )
     for item in interactions:
@@ -202,7 +206,9 @@ def retrieve_maintenance_context(
     audits = recent(
         select(AuditEvent)
         .where(AuditEvent.journey_id.in_(unit_journeys), *scope.filters(AuditEvent))
-        .order_by(AuditEvent.occurred_at.desc(), AuditEvent.sequence.desc()),
+        .order_by(
+            *own_first(AuditEvent), AuditEvent.occurred_at.desc(), AuditEvent.sequence.desc()
+        ),
         "audit_events",
     )
     for item in audits:

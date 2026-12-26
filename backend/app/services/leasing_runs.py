@@ -47,13 +47,12 @@ def claim_run(
                 raise DomainError("IDEMPOTENCY_CONFLICT", "Event is not a leasing execution.")
             return interaction.saved_result_json, False, None
         if journey.state in {"RECOVERED", "LOST"}:
-            raise DomainError("TERMINAL_JOURNEY", "This journey has already ended.")
+            raise DomainError("TERMINAL_JOURNEY", "This case has already ended.")
         if expected_version is not None and (
-            journey.state != "AT_RISK" or journey.version != expected_version
+            journey.version != expected_version
+            or (operation is not None and journey.state != "AT_RISK")
         ):
-            raise DomainError(
-                "STALE_VERSION", "Refresh the at-risk journey before creating an offer."
-            )
+            raise DomainError("STALE_VERSION", "Refresh this journey and try again.")
         if operation is not None:
             apartment = scope.get(session, Apartment, operation["apartment_id"])
             prospect = scope.get(session, Prospect, prospect_id)
