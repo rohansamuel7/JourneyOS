@@ -292,12 +292,11 @@ TIMED_OUT with partial_effects true and needs_review, not a false full rollback.
 Request-count/token/tool exhaustion yields PARTIAL if effects exist, otherwise
 FAILED, with a clear limit code. Do not restart automatically.
 
-## Aggregate live usage budget (disabled)
+## Aggregate live usage budget
 
-A future live evaluation requires a separately approved aggregate call/spending
-cap, verified model/pricing, and a persisted reservation ledger. Proposed first
-evaluation ceiling is USD 1.00 from available API credits. This does not enable
-live mode. Before each future call, reserve conservative input plus maximum-output
+Since M6 the spending ledger described above caps all live use together at USD 1 and
+20 requests. Live mode stays off until the model's price is verified again. Before
+each live call, reserve conservative input plus maximum-output
 cost atomically against the aggregate budget as well as run limits. Fail closed
 if pricing, approval, remaining balance, or reservation is unavailable. Retain
 reservations for unknown usage/timeouts until reconciled; never assume they cost

@@ -67,7 +67,8 @@ The subsequently authorized live verification is complete; evidence follows.
 The selected model is gpt-6.1-terra, verified against official model/support and
 pricing pages on 2026-11-23. Standard input/output rates are USD 1/5 per million
 tokens. See MODEL_PRICING.md for sources and fail-closed expiry at 2026-11-30 UTC.
-No account balance or account-specific model access was queried or verified.
+No account balance was queried. Access to the model was confirmed later by the live
+checks below.
 
 P5 remains 3 model attempts, 8 total tool attempts, 3 mutating attempts, 60 seconds
 overall, min(20 seconds, remaining deadline) per model call, 20 KiB serialized
@@ -85,7 +86,7 @@ Usage exceeding its reservation blocks further requests. The local ledger must
 not be deleted or replaced to replenish a budget. This is an application estimate,
 not control of spending from other programs or a provider billing guarantee.
 
-The credential file is C:\Projects\JourneyOS\.env; Git ignore checks
+The credential file is .env in the project folder; Git ignore checks
 confirmed it and the spending database are ignored. Sanitized .env.example values
 remain empty. The PowerShell script loads only allowlisted literal assignments
 when -EnvironmentFile is explicitly supplied, without evaluation or value logging.
@@ -217,7 +218,8 @@ No public deployment occurred. Any backend started for testing was stopped; the
 final isolated leasing harness closed its client and stores without starting a server.
 Deployment still requires separate approval, production authentication/authorization,
 protected secrets, reviewed real-world safety policy, billing controls, backups,
-retention, monitoring and deployment hardening. Pricing must be reverified before
-its 2026-11-30 UTC expiry. Preserve the existing spending ledger across restarts.
+retention, monitoring and deployment hardening. The recorded pricing expired on
+2026-11-30 UTC and must be verified again before any live call. Preserve the
+existing spending ledger across restarts.
 See [AI_SETUP.md](AI_SETUP.md) for local configuration. Further live calls require
 explicit authorization and remaining application allowance.

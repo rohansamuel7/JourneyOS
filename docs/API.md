@@ -19,9 +19,11 @@ tools, operator commands, graph, evaluations, and metrics.
 IDs are UUIDs. UTC dates use ISO 8601 Z. Currency is integer USD cents.
 Lists default to 25 rows, maximum 100; use offset/limit and return total/has_more.
 Message maximum: 4,000 characters and 16 KiB UTF-8. event_id is 1-100 characters
-without whitespace. Invalid input returns
-422 before business writes. Never include keys, provider debug bodies, or hidden
-reasoning in requests stored for audit or responses.
+without whitespace. GET /events/{event_id} cannot find one that contains a slash or is
+only one or two dots. Invalid input returns
+422 before business writes; a body that cannot be read at all returns 400. Never
+include keys, provider debug bodies, or hidden reasoning in requests stored for audit
+or responses.
 
 ## HTTP endpoints
 
@@ -134,7 +136,10 @@ server-owned scope. The existing /events route now discriminates workflow:
 Maintenance results extend the existing event envelope with nullable request_id,
 work_order_id, and triage. Intake runs safety policy and create/reuse/escalation in
 one transaction before the mock reply. EMERGENCY/HIGH map to existing URGENT
-priority; NORMAL/LOW map to NORMAL. Vague nonurgent reports request review.
+priority; NORMAL/LOW map to NORMAL. Vague nonurgent reports request review. A report that
+the rules do not recognize as an ordinary fault counts as an EMERGENCY, and so does one
+with such a part about something that can hurt people. The rules look for danger in the
+whole report, also beside an ordinary fault, but they can miss one.
 The reply never claims external dispatch or repair. Failed safety persistence for
 an urgent report returns 503 SAFETY_ACTION_FAILED, without claiming an escalation.
 
@@ -148,9 +153,11 @@ downgrades urgency or regresses IN_PROGRESS; later higher severity is retained.
 ## M3 implemented leasing contracts
 
 - POST /events accepts event_id, customer {kind:"PROSPECT",id}, workflow:"LEASING",
-  journey_id, and a nonblank message up to 4,000 characters/16 KiB. Unknown fields
-  are rejected. A pricing/preference rejection retrieves context, chooses the first
-  deterministic eligible alternative, and generates/persists an offer. Plain-text
+  journey_id, optional expected_journey_version, and a nonblank message up to 4,000
+  characters/16 KiB. With a version that is no longer current it returns 409 and saves
+  nothing. Unknown fields are rejected. A pricing/preference rejection retrieves
+  context, chooses the first deterministic eligible alternative, and
+  generates/persists an offer. Plain-text
   interest/acceptance returns CONFIRMATION_REQUIRED; it never recovers a journey.
   Unrecognized input requests review without changing saved preferences.
 - GET /journeys/{id}/context returns current prospect/journey/property, bounded
@@ -222,7 +229,8 @@ command or incoming-event policy action, not a scheduler; it cannot expire a
 still-valid offer. Reads never silently expire offers or mutate journeys.
 
 Commands enforce the transitions in DATA_MODEL.md, persist an Interaction event,
-and append audit. Reject invalid/stale/expired acceptance without writes. An
+and append audit. Reject invalid/stale/expired acceptance without changing the case or
+the offer; the refused attempt is recorded. An
 expiry/rejection command can separately invalidate an offer and return AT_RISK.
 Resolve requires IN_PROGRESS; close requires RESOLVED. No arbitrary PATCH-state API.
 

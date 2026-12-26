@@ -23,7 +23,7 @@ live verification is recorded separately in M6_VERIFICATION.md.
 | Frontend | Next.js, TypeScript | Dashboard routes, typed UI, backend API client |
 | Styling | Tailwind CSS, shadcn/ui | Light and dark themes, accessible controls and tables |
 | Typefaces | Bricolage Grotesque, Figtree, Atkinson Hyperlegible Mono | Headings, other text, and record identifiers; served from frontend/app/fonts |
-| Charts | Plain SVG; Recharts is installed but unused | Trends from backend records |
+| Charts | Plain SVG | Trends from backend records |
 | Runtime/API | Python 3.11, FastAPI | Single backend process and request lifecycle |
 | Contracts | Pydantic | Strict HTTP, tool, and decision schemas |
 | Persistence | SQLAlchemy, SQLite | Authoritative records, transactions, audit |
@@ -52,15 +52,15 @@ live verification is recorded separately in M6_VERIFICATION.md.
 
 1. Inspect installed Python/Node/npm and existing files before changing anything.
 2. Select maintained versions supporting Python 3.11 and the installed Node runtime.
-   Verify Next.js/React, Tailwind/shadcn, Recharts/React, FastAPI/Pydantic,
-   SQLAlchemy/SQLite, NetworkX, and SDK/schema compatibility together.
+   Verify Next.js/React, Tailwind/shadcn, FastAPI/Pydantic, SQLAlchemy/SQLite,
+   NetworkX, and SDK/schema compatibility together.
 3. Add only required dependencies. Record exact resolved frontend versions in the
    lockfile and Python versions in reproducible pinned requirements or a lock.
    Framework-required peers such as React do not represent a new stack decision.
 4. Verify native-Windows imports, frontend build/typecheck, SQLite transaction,
    NetworkX projection, mock SDK contract, and Pytest collection.
-5. Choose a compatible model only after explicit live-use authorization. This plan
-   selects neither a model name nor pricing and makes no model API calls.
+5. Choose a compatible model only after explicit live-use authorization. M6 chose
+   gpt-6.1-terra; see [MODEL_PRICING.md](MODEL_PRICING.md).
 
 Do not add Redis, Kafka, Kubernetes, vector/dedicated graph databases,
 microservices, or multi-agent frameworks without separate approval and need.
@@ -107,10 +107,7 @@ NetworkX 3.6.1 is compatible with Python 3.11.
 | next | 16.4.6 |
 | react | 19.3.1 |
 | react-dom | 19.3.1 |
-| react-is | 19.3.1 |
-| recharts | 3.11.0 |
 | tailwind-merge | 3.7.1 |
-| tw-animate-css | 1.4.0 |
 | @playwright/test | 1.65.1 |
 | @tailwindcss/postcss | 4.3.5 |
 | @types/node | 26.6.6 |
@@ -124,8 +121,7 @@ NetworkX 3.6.1 is compatible with Python 3.11.
 Full transitive pins: backend/requirements.txt and frontend/package-lock.json.
 shadcn/ui is configured manually with components.json, shared theme tokens,
 class utilities, and one local Button component; no unnecessary component set or
-CLI runtime is installed. Recharts is installed with its React peer and its module
-import is verified; no chart or sample metric is invented for the M1 shell.
+CLI runtime is installed.
 
 Compatibility choice: TypeScript 5.9.3 satisfies the current parser's <6.1 peer
 range. ESLint 9.39.2 satisfies the Next.js React/accessibility plugin peer ranges;

@@ -1,4 +1,4 @@
-# Connect the local OpenAI account after M6 review
+# Connect an OpenAI account for live AI (optional)
 
 ## Current boundary
 
@@ -11,13 +11,12 @@ Do not paste credentials into chat, Git, frontend settings or test output.
 
 ## Backend configuration
 
-The exact credential file is **C:\Projects\JourneyOS\.env**, ignored by Git.
+The credential file is **.env** in the project folder, ignored by Git.
 Authorized live verification loaded it without printing or modifying its values.
-Copy the sanitized template only
-if no local file exists, then edit it locally:
+Copy the sanitized template only if no local file exists, then edit it locally. Run
+this in the project folder:
 
 ~~~powershell
-Set-Location C:\Projects\JourneyOS
 if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
 notepad.exe .env
 ~~~
@@ -39,16 +38,17 @@ no interpolation or value logging, and only when explicitly given the file.
 Start only after review and separate authorization for a live test:
 
 ~~~powershell
-.\scripts\Start-Backend.ps1 -EnvironmentFile .env
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-Backend.ps1 -EnvironmentFile .env
 ~~~
 
-In another PowerShell terminal, use the existing frontend script. Inspect Agent
-activity for backend mode/model/spending status. The browser cannot activate live
-mode or change spending limits. Mock mode needs no environment file or key:
+In another PowerShell terminal, use the existing frontend script. On **AI activity**,
+the block **AI settings** shows the backend's mode, model and spending limits. The
+browser cannot activate live mode or change spending limits. Mock mode needs no
+environment file or key:
 
 ~~~powershell
 $env:JOURNEYOS_MODEL_MODE = 'mock'
-.\scripts\Start-Backend.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Start-Backend.ps1
 ~~~
 
 ## Selected model and costs
@@ -58,14 +58,17 @@ lists gpt-6.1-terra with Responses API, function calling and structured outputs.
 Standard text rates verified on 2026-11-23 are USD 1/million input tokens and
 USD 5/million output tokens. See [pricing verification](MODEL_PRICING.md).
 The application uses standard tier, no hosted/paid tools, no reasoning, and
-store=False. Account access and actual provider behavior require a later live test.
+store=False. Account access and real provider behavior were checked in authorized live
+tests; see [M6_VERIFICATION.md](M6_VERIFICATION.md).
 
 The shared application ledger is backend/data/ai-spending.sqlite3. It persists
 across restarts, workflow runs and evaluation datasets. Maximum total reservations
 plus settled costs are USD 1, with at most 20 live requests. Unknown usage remains
 reserved. Never delete or replace the ledger to retry a failed call. Expired
 pricing, missing usage bounds, exhausted budget or invalid configuration fails
-closed. Pricing expires on 2026-11-30 UTC; reverify before enabling later.
+closed. The recorded price check ended on 2026-11-30 UTC, so live mode does not start
+now. A developer must check the prices again and update the dates in
+`backend/app/agent/spending.py`; see [MODEL_PRICING.md](MODEL_PRICING.md).
 This application estimate does not control calls made outside JourneyOS or
 replace provider billing controls; do not assume the account credit balance was
 queried or independently verified.

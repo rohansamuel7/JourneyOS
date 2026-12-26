@@ -128,7 +128,7 @@ The system remains a local synthetic demo with mock-only model execution and
 loopback authority, not production authentication. No deployment, paid service,
 new dependency, Docker/WSL, live model call, commit or push was performed.
 Changes remain unstaged/uncommitted against approved M4 commit
-cc69c18744c822375cd8ef49cac2f811814e8313; M6 has not started.
+04f492bfed3a895eba1b3316ed255eff3c148c5c; M6 has not started.
 Final checks confirmed an empty Git index, valid documentation links, ignored
 screenshots/evaluation databases and no remaining listeners on ports 3000/8000.
 All 32 changed source files are under 250 lines (largest: 211 lines).

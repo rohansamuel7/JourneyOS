@@ -147,7 +147,7 @@ Final checks passed:
 - Of 36 changed source files, 35 are under 250 lines; the cohesive maintenance
   runtime is 260 lines. No file approaches thousands of lines.
 - Git index is empty; all 48 changed/new files remain unstaged and uncommitted.
-  HEAD remains approved M3 commit 4a611bf67b26972cfc17251dd898af3ba07cadc4.
+  HEAD remains approved M3 commit 6d7ac7b8f5179b04a8f559fa963f7cec3d3d226c.
 - Screenshots, caches, virtual environment and frontend build output remain
   ignored. No backend/frontend listeners remain on ports 8000 or 3000.
 

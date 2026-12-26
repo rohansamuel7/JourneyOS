@@ -138,7 +138,7 @@ Approval: the user approved recording this change on 2026-12-22.
 
 ### D2 - Handover visual direction (recorded 2026-12-22)
 
-Status: both steps implemented on 2026-12-22 and committed locally. Replaces D1. Its
+Status: both steps implemented on 2026-12-22 and committed. Replaces D1. Its
 look and page layouts were replaced the same day by D3.
 Requirement: dashboard appearance in PRODUCT_REQUIREMENTS.md.
 Change: all screens use cool grey and white surfaces, one teal primary and the
@@ -174,7 +174,7 @@ Approval: the user approved this step on 2026-12-22.
 
 ### D3 - Workspace remodel (recorded 2026-12-22)
 
-Status: implemented on 2026-12-22 and committed locally. Replaces the look and the page
+Status: implemented on 2026-12-22 and committed. Replaces the look and the page
 layouts of D2. Its typefaces and its rule for folding routine records stay. Its own look
 and page layouts were replaced by D4; its times and its rules for tables and saving stay.
 Requirement: dashboard appearance in PRODUCT_REQUIREMENTS.md.
@@ -195,7 +195,7 @@ ones, and then becomes a list, instead of scrolling sideways. One browser test r
 the scrolling and was replaced, and the tests that measured the lanes of the old case
 history now measure the list. The line of open cases asks the metrics endpoint for the
 count at each point, which adds up to nine small reads to a dashboard load. It is plain
-SVG: Recharts is installed, but no version of the app has used it. The three --hold
+SVG: no version of the app has used Recharts, so that package is gone. The three --hold
 colors are gone. README screenshots show an earlier look, and the skyline image is still
 unused. No backend, API or package changed.
 Saving: within one page, saves and reads now take turns, because the local API refuses a
@@ -208,12 +208,11 @@ was cut short. The lowest text contrast was 5.35 to 1 in light and 6.42 to 1 in 
 axe-core found no problem on nine pages in both themes, or in 26 special states such as
 loading and failed. Checked in Microsoft Edge only: not in Safari, with a screen reader
 or on a real phone.
-Approval: the user asked for the remodel on 2026-12-22 and has not yet reviewed the
-result.
+Approval: the user asked for the remodel on 2026-12-22. D4 has since replaced its look.
 
 ### D4 - Color-block design (recorded 2026-12-25)
 
-Status: implemented from 2026-12-23 to 2026-12-25 and committed locally. Replaces the look
+Status: implemented from 2026-12-23 to 2026-12-25 and committed. Replaces the look
 and the page layouts of D3.
 Requirement: dashboard appearance in PRODUCT_REQUIREMENTS.md.
 Change: the user supplied a finished design and asked for an exact match, one page at a

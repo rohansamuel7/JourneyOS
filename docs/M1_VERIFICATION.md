@@ -9,7 +9,7 @@ Application and follow-up documentation changes remain uncommitted and unstaged.
 Approved architecture checkpoint:
 feeaadeb7b842f65d6a6cdb49dc68c57f8e8f706
 
-The checkpoint is pushed to private origin/main with matching local/remote hashes.
+The checkpoint is pushed to origin/main with matching local/remote hashes.
 GitHub Actions secret-scan run 44945916989 completed successfully. That run checks
 architecture source; uncommitted M1 changes were verified locally as described below.
 

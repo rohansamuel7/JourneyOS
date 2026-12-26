@@ -5,7 +5,7 @@
 M1-M5 are approved, committed, and pushed. M6 AI integration passed offline and
 focused authorized live verification, including the full leasing function round
 trip, and is committed and pushed. Public deployment, real data, additional
-live calls, dependency installation and paid infrastructure require separate approval.
+live calls, new dependencies and paid infrastructure require separate approval.
 
 Earlier commit or push authorizations in these documents are history and grant
 nothing now. Every commit and push needs the user's explicit approval. Preserve
@@ -62,8 +62,9 @@ successful build. Build/test servers must not be left running after verification
 
 ## Tests, lint, types, and builds
 
-Run sequentially on the 8 GB laptop. The production build uses one worker; browser
-tests use one worker and the already-installed Microsoft Edge, not a downloaded browser.
+Run these one after the other. They are set up for a computer with 8 GB of memory: the
+production build uses one worker; browser tests use one worker and the already-installed
+Microsoft Edge, not a downloaded browser.
 
 ~~~powershell
 # Backend collection and tests
@@ -127,6 +128,12 @@ frontend/.env.example has an empty public URL placeholder. Never put credentials
 in NEXT_PUBLIC variables. Root .env.example retains its empty placeholders.
 The backend does not automatically load .env files; use explicit process variables.
 
+To use other ports, for example 3001 and 8001: change `8000` in
+`scripts/Start-Backend.ps1` and `3000` (twice) in `frontend/package.json`. Then set
+`$env:JOURNEYOS_FRONTEND_ORIGIN = 'http://127.0.0.1:3001'` in the backend window and
+`$env:NEXT_PUBLIC_API_BASE_URL = 'http://127.0.0.1:8001'` in the frontend window before
+the start. The sample data needs `--port 8001` at the end of its last line.
+
 The health contract is in [API.md](API.md). It reports process liveness and the
 configured model mode, not future business-service readiness. SQLite helpers enable foreign keys
 on every new connection and cap busy timeout at min(5 seconds, remaining deadline).
@@ -161,15 +168,18 @@ M4 adds the safety preflight and public maintenance event workflow described bel
 ## Sample data for showing JourneyOS
 
 Two made-up properties with a week of cases. Stop JourneyOS first, because the sample
-data uses the same ports. Then double-click `Start JourneyOS demo.cmd`, which is kept
-outside the repository, or run this in a new terminal and start the frontend as above:
+data uses the same ports. Then run this in a new PowerShell window in the `JourneyOS`
+folder, start the frontend as above, and open http://127.0.0.1:3000:
 
 ~~~powershell
-Set-Location C:\Projects\JourneyOS\backend
+Set-Location backend
 $env:DATABASE_URL = 'sqlite:///../.cache/sample-data.sqlite3'
 ..\.venv\Scripts\python.exe -m app.demo_data ..\.cache\sample-data.sqlite3
 ..\.venv\Scripts\python.exe -m uvicorn app.demo_data:demo_app --factory
 ~~~
+
+Close this window when you are done. `DATABASE_URL` stays set in it, so a normal start
+from the same window would not open your own records.
 
 Every start makes the sample data new, so changes from the last time are lost. It has
 its own file and refuses to open or replace any other database, so your own records
@@ -178,8 +188,8 @@ and the normal demo store are never touched.
 ## Run the M3 leasing scenario
 
 Start the same two PowerShell scripts above; no new dependency or credential is
-needed. Choose **Leasing** in the menu. Select the ACTIVE synthetic journey
-(initially the third seeded prospect), inspect saved preferences and alternatives,
+needed. Choose **Leasing** in the menu. Select **Demo prospect 78LG**
+(**No offer yet**), inspect saved preferences and alternatives,
 then choose **Write down their concern** and submit a pricing rejection with
 **Create an offer**. The state remains ALTERNATIVE_OFFERED until **They accepted**
 and then **Yes, they accepted** are used.
@@ -195,8 +205,9 @@ stale quote cannot be accepted.
 Acceptance does not reserve inventory or execute a lease.
 
 These controls mutate the normal synthetic demo and its metrics; the UI discloses
-this. They are not the isolated evaluation-suite runner planned for M5. No reset
-control is offered. Backend and browser tests use separate temporary stores.
+this. The sample checks on AI performance are separate and never change these
+records. No reset control is offered. Backend and browser tests use separate
+temporary stores.
 Completed journeys stay completed across restarts.
 
 The page shows matching rationale/exclusion counts, quote history, and chronological
@@ -209,7 +220,7 @@ The mock adapter makes one bounded local copy request at most, with no SDK clien
 or external call. Invalid/unavailable copy uses an audited deterministic fallback.
 Messages cannot change saved budgets, bedrooms, pets, property, or authority.
 Unknown input requests review; apparent acceptance requires explicit controls.
-After uncertain delivery, **Retry same request** retains the event ID/payload;
+After uncertain delivery, **Retry last action** retains the event ID/payload;
 there is no automatic retry or automatic new execution.
 
 POSTs require JSON and the configured frontend Origin. Nonbrowser test clients
@@ -287,7 +298,7 @@ For M6 backend-only environment setup and the first later live command, follow
 Start-Backend.ps1 -EnvironmentFile .env argument. Never load it during offline
 verification. Keep mock mode for tests. Do not delete the persistent spending
 ledger to replenish the USD 1/20-request aggregate limit. Model/pricing verification
-expires on 2026-11-30 UTC. Authorized live results are recorded in M6_VERIFICATION.md;
+expired on 2026-11-30 UTC. Authorized live results are recorded in M6_VERIFICATION.md;
 do not run further live checks without explicit authorization.
 
 ~~~powershell
@@ -322,5 +333,5 @@ fixtures, never live model calls. A future live evaluation requires verified
 model/pricing, an aggregate call/cost budget, and fail-closed reservations;
 the proposed USD 1.00 ceiling is not activation approval.
 
-See [EVALUATION.md](EVALUATION.md) for later business scenarios and
+See [EVALUATION.md](EVALUATION.md) for the test scenarios and
 [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for milestone boundaries.

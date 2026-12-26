@@ -44,8 +44,8 @@ adds requirements. Explicit user instructions take precedence.
 - Preserve Gitleaks built-in detection rules; do not add exclusions to hide findings.
 - Keep sanitized `.env.example` files empty or clearly free of credentials.
 - Use native Windows and PowerShell. Do not use WSL or Docker in this project.
-- Do not install application dependencies, create application source code, or create
-  a remote repository until that work is authorized.
+- Do not add application dependencies or create another remote repository until that
+  work is authorized.
 
 ## Code graph (Graphify, optional)
 
@@ -69,11 +69,11 @@ $graphify = "$env:LOCALAPPDATA\graphify-journeyos\venv\Scripts\graphify.exe"
 
 ## Current project scope
 
-JourneyOS has an approved engineering foundation and private repository. Phase 1
-defines product requirements and architecture in the project documentation.
-P1-P5 and the MVP architecture are approved with the refinements recorded in
-docs/DECISIONS.md. M1-M5 are approved, committed, and pushed. M6 Responses API
-integration, bounded tools, spending controls and focused live verification are
-complete, committed and pushed. No additional live calls are authorized.
-Mock remains the default. Further live testing or public deployment requires
-separate approval. Reuse existing dependencies; do not add infrastructure.
+JourneyOS has an approved engineering foundation. Its repository is public, so nothing
+private belongs in it. Phase 1 defines product requirements and architecture in the
+project documentation. P1-P5 and the MVP architecture are approved with the
+refinements recorded in docs/DECISIONS.md. M1-M5 are approved, committed, and pushed.
+M6 Responses API integration, bounded tools, spending controls and focused live
+verification are complete, committed and pushed. No additional live calls are
+authorized. Mock remains the default. Further live testing or public deployment
+requires separate approval. Reuse existing dependencies; do not add infrastructure.

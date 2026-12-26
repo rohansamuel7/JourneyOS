@@ -144,7 +144,7 @@ review found no Critical/Important issues. No issue exceeded three corrections.
 - Final Ruff check and formatting check pass for 61 Python files. Git whitespace
   check passes. Final collection confirms 119 tests.
 - Dependency manifests/locks unchanged; index empty; HEAD remains the approved M2
-  commit dfc0c85faf8482de012287144606476f94d999a9. No commit or push performed.
+  commit b954fe781ba7cafb7113eed96a2d98b6afbaca62. No commit or push performed.
 - No listeners remain on application ports 3000/8000. Database, screenshots,
   dependency directories, caches, and build output remain ignored.
 - No model SDK client or external model transport is constructed. Backend tests

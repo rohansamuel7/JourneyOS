@@ -67,9 +67,14 @@ persistent synthetic property-management data through authorized tools.
 - Categories: WATER_LEAK, PLUMBING_OTHER, ELECTRICAL, HVAC, OTHER. Unit locations:
   KITCHEN, BATHROOM, BEDROOM, LIVING_AREA, OTHER, UNKNOWN.
 - A versioned deterministic demo rule table inspects the raw message and validated
-  facts for active uncontrolled leaking/flooding, smoke/fire reports, gas odor
-  reports, and exposed sparking wiring reports. Possible but unclear safety issues
-  require visible manual review; no keyword match is never proof of safety.
+  facts for active uncontrolled leaking/flooding, smoke/fire reports, gas odor or
+  carbon monoxide reports, exposed sparking wiring, electric shocks, alarms that are
+  going off, and other signs of danger. When unsure, it treats a report as an
+  emergency: a possible danger counts as one, and so does a report that names no
+  ordinary fault. It looks at each part of a report, so that an ordinary fault is less
+  likely to hide a danger beside it: a part about something that can hurt people, such
+  as wiring or a ceiling, has to name an ordinary fault too. The check only looks for
+  words and can still miss a danger. No keyword match is never proof of safety.
 - Rule-matched reports become URGENT. Create/reuse and escalate the order before
   waiting for the model. The agent cannot downgrade matched urgency.
 - Escalation means a saved flag and operations-queue item, not contact with an
@@ -176,8 +181,8 @@ both limitations in help text. Supporting chart/list counts are not primary KPIs
   deadline before accessing the database. All typed policy/tool attempts share limits.
 - Aggregate live-model call/cost reservations must be persisted and checked before
   execution. Fail closed without verified pricing, remaining funds, and explicit
-  activation approval. Proposed initial live evaluation ceiling: USD 1.00 from API
-  credits; final call limits/pricing remain unverified and live mode stays disabled.
+  activation approval. The ceiling is USD 1.00 and 20 requests for all live use
+  together; live mode stays off until the price is verified again.
 - No automatic side-effect retries. Replaying a failed event returns saved state;
   an operator-approved new event may retry after inspecting persisted effects.
 - Reject message-requested SQL, shell, files, arbitrary URLs, new tools, and
