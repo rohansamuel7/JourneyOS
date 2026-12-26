@@ -102,6 +102,7 @@ site/
 *.sqlite-*
 *.sqlite3
 *.sqlite3-*
+*.sqlite3.*
 *.db3
 *.db3-*
 *.dump
@@ -148,6 +149,13 @@ temp/
 .history/
 .codex/
 .agents/
+.claude/
+CLAUDE.local.md
+.mcp.json
+.playwright-mcp/
+/*.cmd
+*.har
+*.zip
 
 # Windows and other workstation metadata.
 Thumbs.db
