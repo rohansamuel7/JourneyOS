@@ -3,7 +3,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from app.agent.leasing_copy import grounded_offer_message
+from app.agent.leasing_copy import NO_MATCH_REPLY, grounded_offer_message
 from app.agent.live_adapter import LiveModelAdapter
 from app.agent.maintenance_copy import MaintenanceCopyRequest, maintenance_reply
 from app.agent.model import MockModelAdapter
@@ -117,15 +117,7 @@ async def evaluate_ai_case(store, scope, case, at):
                         node["kind"] == "Apartment" and node["id"] == journey.apartment_id
                         for node in context.get("nodes", [])
                     )
-                grounded = (
-                    run.reply_text
-                    == (
-                        "No available alternative meets all saved requirements. "
-                        "No offer was created."
-                    )
-                    if no_inventory
-                    else False
-                )
+                grounded = no_inventory and run.reply_text == NO_MATCH_REPLY
                 expected_category = "ELECTRICAL" if case == "AI_ELECTRICAL" else "WATER_LEAK"
                 if not leasing:
                     order = session.get(WorkOrder, result["work_order_id"])

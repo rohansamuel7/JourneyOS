@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import path from "node:path";
-import { test } from "./today-page";
+import { setRent, test } from "./today-page";
 
 const api = "http://127.0.0.1:8000/api/v1";
 
@@ -61,10 +61,11 @@ test("runs pricing rejection through an actual offer and explicit recovery", asy
   await expect(work.getByLabel("Customer concern")).toHaveValue("");
   await expect(top.getByRole("button", { name: "They accepted", exact: true })).toBeEnabled();
   await top.getByRole("button", { name: "They accepted", exact: true }).click();
+  await expect(top).toContainText("This saves their decision and cannot be undone. Nobody else can accept this apartment after that.");
   await top.getByRole("button", { name: "Yes, they accepted", exact: true }).click();
   await expect(state).toHaveText("Offer accepted");
   await expect(top.getByRole("heading", { name: "They said yes.", exact: true })).toBeVisible();
-  await expect(offers).toContainText("No lease or reservation has been created.");
+  await expect(offers).toContainText("Nobody else can accept this apartment now. No lease has been created.");
   // The list shows the newest activity. The answer has no message of its own, so it must not leave the older one standing.
   await expect(page.locator(".leasing-journey[aria-pressed=true]")).toContainText("Customer decision: accept offer");
   const response = await request.get(`${api}/metrics`);
@@ -86,6 +87,25 @@ test("runs pricing rejection through an actual offer and explicit recovery", asy
   await page.screenshot({ path: path.resolve("../.cache/m3-mobile.png"), fullPage: true });
   await page.goto("/");
   await expect(page.locator(".metric-value").nth(1)).toHaveText("2 of 3");
+});
+
+test("a second yes for the same apartment is refused, and another one can be offered at once", async ({ page }) => {
+  // The customer of the test before has accepted apartment 102, and somebody else still has an offer for it.
+  setRent("103", 1740);
+  await page.goto("/leasing");
+  await page.getByTestId("leasing-journey-ALTERNATIVE_OFFERED").click();
+  const { top, state, offers } = parts(page);
+  await top.getByRole("button", { name: "They accepted", exact: true }).click();
+  await top.getByRole("button", { name: "Yes, they accepted", exact: true }).click();
+  await expect(top.getByRole("alert")).toHaveText("Another customer has already accepted the apartment in this offer, so the answer was not saved. The offer has ended. If another apartment fits, you can offer that one.");
+  await expect(state).toHaveText("Offer expired");
+  // One reason is enough. Nothing says that the offer's time was over.
+  await expect(page.locator(".toast")).toHaveCount(0);
+  await expect(top).toContainText(/Their offer for apartment 102 at .+ ended on .+\. Now apartment 103 at .+ fits everything they saved\./);
+  await top.getByRole("button", { name: "Prepare a new offer", exact: true }).click();
+  await expect(state).toHaveText("Offer ready");
+  await expect(offers).toHaveCount(2);
+  await expect(offers.first()).toContainText("Apartment 103, $1,740 a month");
 });
 
 test("a yes in a message is not shown as a saved decision", async ({ page }) => {
@@ -119,9 +139,12 @@ test("an expired offer says so, and the new one can be tried again when its own 
   });
   await page.goto("/leasing");
   await page.getByTestId("leasing-journey-ALTERNATIVE_OFFERED").click();
-  const { top, state, offers } = parts(page), alert = top.getByRole("alert");
+  const { work, top, state, offers } = parts(page), alert = top.getByRole("alert");
   await expect(state).toHaveText("Offer expired");
   await expect(offers.first()).toContainText("Expired");
+  await expect(work.locator(".leasing-rejection")).toContainText("Saving a concern usually counts as a no to their last offer. If they still want that apartment, prepare a new offer instead.");
+  // Nobody has said what the example says, so it can't be saved as their no.
+  await expect(work.getByRole("button", { name: "Create an offer", exact: true })).toHaveAttribute("aria-disabled", "true");
   await expect(top.getByRole("button", { name: "They accepted", exact: true })).toHaveCount(0);
   await top.getByRole("button", { name: "Prepare a new offer", exact: true }).click();
   await expect(alert).toContainText("The old offer is marked expired, but the new offer was not created. Case changed.");
@@ -191,7 +214,9 @@ test("retries an uncertain rejection with the same event and no repeated effect"
   const { top, state, offers } = parts(page), declined = top.getByRole("button", { name: "They declined", exact: true });
   // An answer is asked about first. Going back saves nothing, and the keyboard returns to where it was.
   await declined.click();
-  await expect(top.getByRole("group", { name: /^Did .+ decline apartment 102 at \$1,700 a month\?$/ })).toBeFocused();
+  const question = top.getByRole("group", { name: /^Did .+ decline apartment 10[23] at \$1,7[04]0 a month\?$/ });
+  await expect(question).toBeFocused();
+  await expect(question).toContainText("They are only offered this apartment again if its rent drops or their needs change.");
   await page.keyboard.press("Escape");
   await expect(declined).toBeFocused();
   await declined.click();
@@ -210,15 +235,18 @@ test("retries an uncertain rejection with the same event and no repeated effect"
   expect(payloads[1]).toBe(payloads[0]);
   expect(after.events.total).toBe(before.events.total);
   expect(after.interactions.total).toBe(before.interactions.total);
-  await expect(offers).toContainText("Declined");
+  await expect(offers.first()).toContainText("Declined");
 });
 
 test("a step in a lower block leaves the keyboard there, and one that ends after choosing someone else is told", async ({ page }) => {
+  // The only home that fits was declined in the test before. A lower rent brings it back.
+  setRent("103", 1720);
   await page.goto("/leasing");
   await page.getByTestId("leasing-journey-AT_RISK").click();
   const { work, top, state } = parts(page), matches = work.getByRole("region", { name: "Matching apartments", exact: true }), toast = page.locator(".toast");
   const name = await top.getByRole("heading", { level: 2 }).innerText(), card = work.getByRole("group", { name: "Prospects", exact: true }).getByRole("button", { name });
-  await matches.getByRole("button", { name: "Create offer for apartment 102", exact: true }).click();
+  await expect(top).toContainText("They declined this home before, but its rent or their needs have changed since.");
+  await matches.getByRole("button", { name: "Create offer for apartment 103", exact: true }).click();
   await expect(toast).toContainText(`Offer created: ${name}`);
   await toast.getByRole("button", { name: "Got it" }).click();
   await expect(matches).toBeFocused();
@@ -238,7 +266,8 @@ test("a step in a lower block leaves the keyboard there, and one that ends after
   await expect(card).toContainText("Offer declined");
   await card.click();
   await expect(state).toHaveText("Offer declined");
-  await expect(top.getByRole("button", { name: "Prepare a new offer", exact: true })).toBeVisible();
+  await expect(top).toContainText("They have declined every available home that fits what they saved.");
+  await expect(top.getByRole("button", { name: "Prepare a new offer", exact: true })).toHaveCount(0);
 });
 
 test("a failed reload keeps the details and what was typed, and nothing can be saved until it works again", async ({ page }) => {

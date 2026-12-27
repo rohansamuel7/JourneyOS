@@ -21,7 +21,7 @@ export function LeasingMatches({ data, blocked, outcome, onOffer }: { data: Leas
       <div className="card-head"><h3>Apartment {apartment.unit_label}</h3><strong>{rent(apartment.monthly_rent_cents)} a month</strong></div>
       <p className="hint">{rationale.map(readableRationale).join(" ")}</p>
       {ready && <ActionButton variant="outline" blocked={blocked} aria-label={`Create offer for apartment ${apartment.unit_label}`} onPress={() => onOffer(apartment.id)}>Create offer</ActionButton>}</li>)}</ul>
-      : <p className="block-card">No available apartment meets this customer&apos;s saved needs.</p>}
+      : <p className="block-card">No other available apartment meets this customer&apos;s saved needs.</p>}
     {wait && items.length > 0 && <p>{wait}</p>}
     {more && <p>Showing the first 20 matching apartments.</p>}
     {reasons.length > 0 && <details><summary>Why other apartments did not match</summary><FactGrid facts={reasons.map(([reason, count]) => [label(reason), count])} /></details>}

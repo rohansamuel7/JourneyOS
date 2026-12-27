@@ -6,7 +6,8 @@ import path from "node:path";
 process.env.TZ = "Asia/Tokyo";
 
 const frontendMode = process.env.JOURNEYOS_E2E_FRONTEND_MODE === "dev" ? "dev" : "start";
-const testDatabase = path.resolve(process.cwd(), "../.cache", `browser-${randomUUID()}.sqlite3`).replaceAll("\\", "/");
+// Every test process reads this file again, and a test that changes a record itself needs the same database.
+const testDatabase = process.env.JOURNEYOS_TEST_DATABASE ??= path.resolve(process.cwd(), "../.cache", `browser-${randomUUID()}.sqlite3`).replaceAll("\\", "/");
 
 export default defineConfig({
   testDir: "./tests",

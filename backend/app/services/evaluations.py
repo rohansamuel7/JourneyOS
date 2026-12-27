@@ -68,8 +68,8 @@ async def execute_evaluation(demo_store, property_ids, body, *, clock):
                     mode="MOCK",
                     status="RUNNING",
                     started_at=clock(),
-                    fixture_version="mvp-seed-1",
-                    policy_version=f"leasing-v1/{POLICY_VERSION}",
+                    fixture_version="mvp-seed-2",
+                    policy_version=f"leasing-v2/{POLICY_VERSION}",
                 )
                 session.add(run)
                 session.flush()

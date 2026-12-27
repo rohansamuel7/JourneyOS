@@ -66,9 +66,9 @@ export function LeasingCase({ person, revision, panel, children, onChange, onTel
     void action.execute(operation);
   }
   const prepare = (place: Place, home: string) => { if (data && !old) run(place, { told: "Offer created", ...newOfferRequests(data, home) }, home); };
-  // A refused offer can be tried again as a new request, made from the newest records, unless these show that no offer is needed any more.
+  // A refused offer can be tried again as a new request, made from the newest records, unless these show that no offer is needed any more or that the home is no match any more.
   // One that may have been saved is only checked.
-  const place = last?.place, home = last?.home, needed = !!data && canOffer(data.detail.journey.state, data.offers.items);
+  const place = last?.place, home = last?.home, needed = !!data && canOffer(data.detail.journey.state, data.offers.items) && data.context.alternatives.items.some(({ apartment }) => apartment.id === home);
   const again = place && home && needed && action.error && !action.blocked ? () => prepare(place, home) : undefined;
   const answer = <ActionOutcome result={action.result && unclear(action.result) ? action.result : undefined} error={action.error}
     retryName={action.retry ? "Retry last action" : "Try again"} blocked={!action.retry && old} onRetry={action.retry ?? again} />;

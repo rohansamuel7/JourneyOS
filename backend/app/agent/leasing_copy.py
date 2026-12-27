@@ -20,6 +20,11 @@ class LeasingCopyResponse(StrictContract):
     message: str = Field(min_length=1, max_length=2000)
 
 
+NO_MATCH_REPLY = (
+    "No other available apartment meets this customer's saved needs. No offer was created."
+)
+
+
 def grounded_offer_message(request: LeasingCopyRequest) -> str:
     dollars = f"${request.rent_cents / 100:,.2f}"
     bedrooms = "1 bedroom" if request.bedrooms == 1 else f"{request.bedrooms} bedrooms"

@@ -1,7 +1,7 @@
-import { expect } from "@playwright/test";
+import { expect, type APIRequestContext } from "@playwright/test";
 import { easternDay } from "../lib/format";
 import { counted } from "../lib/today";
-import { finish, openToday, quiet, read, report, save, saves, test } from "./today-page";
+import { finish, moveAcceptance, openToday, quiet, read, report, save, saves, setRent, test } from "./today-page";
 
 test("the headline, the list, the lit windows and the menu agree, under today's date and the page's own controls", async ({ page, request }) => {
   await report(request, "The living room heating is not working.");
@@ -138,21 +138,46 @@ test("on a phone the next case comes into view once one is finished", async ({ p
   await expect(panel.getByRole("heading", { level: 2 })).toBeInViewport();
 });
 
-test("an offer and the customer's answer are saved beside the list, each only after a choice", async ({ page, request }) => {
+/** A customer who waits for an offer. One that is still open is declined first. */
+async function waiting(request: APIRequestContext): Promise<{ id: string; name: string }> {
   const { items } = await read(request, "journeys?workflow=LEASING"), offered = items.find(({ state }: { state: string }) => state === "ALTERNATIVE_OFFERED");
   const { id } = offered ?? items.find(({ state }: { state: string }) => state === "AT_RISK"), { subject: { display_name: name } } = await read(request, `journeys/${id}`);
   if (offered) await save(request, `journeys/${id}/commands`, { expected_journey_version: offered.version,
     command: { type: "REJECT_OFFER", offer_id: (await read(request, `journeys/${id}/offers`)).items[0].id } });
+  return { id, name };
+}
+
+test("a yes is refused here too once somebody else has accepted the apartment, and the next step says what is left", async ({ page, request }) => {
+  const { id, name } = await waiting(request);
+  setRent("103", 1715);
+  const { items: [{ apartment: home }] } = await read(request, `journeys/${id}/alternatives`), { journey: { version } } = await read(request, `journeys/${id}`);
+  await save(request, `journeys/${id}/offers`, { expected_journey_version: version, apartment_id: home.id });
+  const { row, panel, press } = await openToday(page);
+  await row(`${name} has an offer to answer`).click();
+  await panel.getByRole("radio", { name: "Accepted", exact: true }).check();
+  moveAcceptance("104", home.unit_label);
+  await press("Record decision");
+  await expect(panel.getByRole("alert")).toHaveText("Another customer has already accepted the apartment in this offer, so the answer was not saved. The offer has ended. If another apartment fits, you can offer that one.");
+  await expect(panel).toContainText("No other apartment fits");
+  await expect(panel.getByRole("link", { name: "Open the full case", exact: true })).toBeVisible();
+  moveAcceptance(home.unit_label, "104");
+});
+
+test("an offer and the customer's answer are saved beside the list, each only after a choice", async ({ page, request }) => {
+  const { id, name } = await waiting(request);
   const { sky, rows, row, panel, cards, message, press } = await openToday(page), sent = saves(page), before = await rows.count();
-  for (const [answer, told] of [["Declined", "Decline recorded"], ["Accepted", "Acceptance recorded"]]) {
+  for (const [answer, told, dollars] of [["Declined", "Decline recorded", 1710], ["Accepted", "Acceptance recorded", 1705]] as const) {
+    // After a no, the same apartment is only offered again once it costs less.
+    setRent("103", dollars);
+    await page.getByRole("button", { name: "Refresh data", exact: true }).click();
     await row(`${name} needs a new offer`).click();
     await press("Create offer");
     await expect(panel.getByRole("alert")).toHaveText("Choose an apartment first.");
-    await panel.getByRole("radio", { name: "Apartment 102, $1,700 a month", exact: true }).check();
+    await panel.getByRole("radio", { name: `Apartment 103, $${dollars.toLocaleString("en-US")} a month`, exact: true }).check();
     await press("Create offer");
     await expect(message).toContainText(`Offer created: ${name}`);
     await expect(row(`${name} has an offer to answer`)).toHaveAttribute("aria-pressed", "true");
-    await expect(sky.getByRole("button", { name: "Apartment 102, 1 case needs you", exact: true })).toBeVisible();
+    await expect(sky.getByRole("button", { name: "Apartment 103, 1 case needs you", exact: true })).toBeVisible();
     await press("Record decision");
     await expect(panel.getByRole("alert")).toHaveText("Choose their decision first.");
     await panel.getByRole("radio", { name: answer, exact: true }).check();
@@ -181,6 +206,9 @@ test("an expired offer is marked expired before a new one can be made", async ({
   await change(/\/api\/v1\/journeys\?/, (answer: { items: { id: string; state: string }[] }) => answer.items.filter((item) => item.id === id).forEach((item) => { item.state = state; }));
   await change(new RegExp(`/journeys/${id}$`), (answer: { journey: { state: string }; offers: object[] }) => { answer.journey.state = state; answer.offers.forEach((offer) => Object.assign(offer, { status: "OFFERED", expires_at: past })); });
   await change(new RegExp(`/journeys/${id}/offers\\?`), (answer: { items: object[] }) => answer.items.forEach((offer) => Object.assign(offer, { status: "OFFERED", effective_status: "EXPIRED", expires_at: past })));
+  // Earlier tests can have given away every apartment that fits, so the one to offer next is prepared too.
+  const { items: [home] } = await read(request, "apartments?limit=1");
+  await change(new RegExp(`/journeys/${id}/alternatives$`), (answer: { items: object[] }) => { answer.items = [{ apartment: home, score: 0, rationale: [] }]; });
   await page.route(`**/api/v1/journeys/${id}/commands`, (route) => {
     state = "AT_RISK";
     return route.fulfill({ status: 201, json: { event_id: route.request().postDataJSON().event_id, journey_id: id, run_status: "SUCCEEDED", outcome: "EXPIRED", reply: "Saved.", needs_review: false, partial_effects: false, offer_id: null } });

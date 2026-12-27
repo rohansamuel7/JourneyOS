@@ -76,7 +76,7 @@ test("the case status decides who acts next, and an ended case waits for nobody"
   }
   const offer = (expires: string) => [{ id: "offer", apartment_id: "home", quoted_rent_cents: 170000, status: "OFFERED", created_at: at(0), expires_at: expires, accepted_at: null }];
   expect(next("ALTERNATIVE_OFFERED", "LEASING", offer(at(59)))).toMatchObject({ lane: "customer", text: `Record their answer by ${at(59)}.` });
-  expect(next("ALTERNATIVE_OFFERED", "LEASING", offer(at(1)))).toMatchObject({ lane: "team", text: "The offer has expired. Prepare a new offer in Leasing." });
+  expect(next("ALTERNATIVE_OFFERED", "LEASING", offer(at(1)))).toMatchObject({ lane: "team", text: "The offer has expired. If an apartment still fits, prepare a new offer in Leasing." });
   expect(next("A_LATER_STATUS")).toBeNull();
   expect(progressSteps(detail("IN_PROGRESS"), false).map((step) => step.state)).not.toContain("ESCALATED");
   expect(progressSteps(detail("IN_PROGRESS"), true).find((step) => step.state === "ESCALATED")?.status).toBe("done");

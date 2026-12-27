@@ -7,7 +7,8 @@ import type { LeasingCommand } from "@/lib/leasing-types";
 
 export type Decision = Exclude<LeasingCommand, "EXPIRE_OFFER">;
 const decisions = ["ACCEPT_OFFER", "REJECT_OFFER"] as const;
-const words = { ACCEPT_OFFER: { said: "They accepted", did: "accept" }, REJECT_OFFER: { said: "They declined", did: "decline" } };
+const words = { ACCEPT_OFFER: { said: "They accepted", did: "accept", then: "Nobody else can accept this apartment after that. It does not sign a lease." },
+  REJECT_OFFER: { said: "They declined", did: "decline", then: "They are only offered this apartment again if its rent drops or their needs change." } };
 
 /**
  * The two answers to an open offer. Each one is confirmed first, because a saved decision cannot be taken back. `offer`
@@ -33,7 +34,7 @@ export function LeasingAnswer({ customer, offer, blocked, saving, onDecide }: {
   return <div className="lead-question rise" ref={question} tabIndex={-1} role="group" aria-labelledby={`${id}-question`} aria-describedby={`${id}-note`}
     onKeyDown={(event) => { if (event.key === "Escape") close(asked); }}>
     <p id={`${id}-question`}><strong>Did {customer} {words[asked].did} {offer}?</strong></p>
-    <p id={`${id}-note`}>This saves their decision and cannot be undone. It signs no lease and reserves nothing.</p>
+    <p id={`${id}-note`}>This saves their decision and cannot be undone. {words[asked].then}</p>
     <div className="lead-actions"><ActionButton blocked={blocked} onPress={() => { close(asked); onDecide(asked); }}>Yes, {words[asked].said.toLowerCase()}</ActionButton>
       <ActionButton variant="outline" onPress={() => close(asked)}>Go back</ActionButton></div>
   </div>;

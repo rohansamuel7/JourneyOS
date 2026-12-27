@@ -2,7 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent.leasing_bounds import LeasingBudget
-from app.agent.leasing_copy import grounded_offer_message
+from app.agent.leasing_copy import NO_MATCH_REPLY, grounded_offer_message
 from app.agent.live_tools import LiveTool
 from app.context.leasing import retrieve_leasing_context
 from app.models import AgentRun, Apartment, AuditEvent, Interaction, LeasingOffer, Prospect
@@ -13,6 +13,7 @@ from app.services.leasing_offers import (
     create_offer,
     leasing_journey,
     record_rejection,
+    unanswered_offer,
 )
 from app.services.leasing_runs import claim_run, finish_run, saved_event
 from app.services.live_workflow_support import (
@@ -58,9 +59,19 @@ async def execute_live_leasing(
     evidence, usage, events, error, decision = [], {}, [], None, None
     created = {}
 
-    def context_read(_args):
+    def read_context():
         with store.session(remaining_seconds=budget.remaining()) as session:
             context = retrieve_leasing_context(session, scope, journey_id, at=clock())
+            offer = unanswered_offer(session, scope, journey_id) if operation is None else None
+            declined = offer and offer.apartment_id
+        # A concern counts as a no to their last offer, so its apartment is no alternative.
+        found = context["alternatives"]
+        left = [item for item in found["items"] if item["apartment"]["id"] != declined]
+        found.update(items=left, total=found["total"] - len(found["items"]) + len(left))
+        return context
+
+    def context_read(_args):
+        context = read_context()
         return {
             "journey_id": journey_id,
             "prospect_id": prospect_id,
@@ -98,9 +109,7 @@ async def execute_live_leasing(
         }
 
     def alternatives(_args):
-        with store.session(remaining_seconds=budget.remaining()) as session:
-            context = retrieve_leasing_context(session, scope, journey_id, at=clock())
-        return context["alternatives"]
+        return read_context()["alternatives"]
 
     def request_offer(args):
         budget.remaining()
@@ -143,7 +152,9 @@ async def execute_live_leasing(
             prospect = scope.get(session, Prospect, prospect_id)
             apartment = scope.get(session, Apartment, str(args.apartment_id))
             request = copy_request(prospect, apartment)
-            record_rejection(session, scope, journey, item, clock())
+            # When the team chooses an apartment itself, the customer has said nothing new.
+            if operation is None:
+                record_rejection(session, scope, journey, item, clock())
             offer = create_offer(
                 session,
                 scope,
@@ -247,14 +258,12 @@ async def execute_live_leasing(
             "CONFIRMATION_REQUIRED",
             "Use the explicit offer response controls to accept. No recovery was recorded.",
         )
+    # Whether a clear no counts is not for the model to decide.
+    turned_down = decision and (
+        claimed["clear_no"] or decision.intent in {"pricing", "bedroom", "location", "preference"}
+    )
     try:
-        if (
-            decision
-            and not created
-            and decision.intent in {"pricing", "bedroom", "location", "preference"}
-            and not claimed["confirmation"]
-            and not error
-        ):
+        if turned_down and not created and not claimed["confirmation"] and not error:
             budget.tool(mutating=True)
             with store.session(write=True, remaining_seconds=budget.remaining()) as session:
                 item = scope.get(session, Interaction, initial["interaction_id"])
@@ -278,10 +287,7 @@ async def execute_live_leasing(
                     )
             budget.tool()
             if not alternatives(NoArguments())["items"]:
-                outcome, reply = (
-                    "NO_ELIGIBLE_ALTERNATIVE",
-                    "No available alternative meets all saved requirements. No offer was created.",
-                )
+                outcome, reply = "NO_ELIGIBLE_ALTERNATIVE", NO_MATCH_REPLY
     except DomainError as failure:
         error, outcome = failure.code, "NEEDS_REVIEW"
         reply = "Execution could not finish. Review saved effects before another event."

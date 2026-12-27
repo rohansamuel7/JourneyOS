@@ -20,13 +20,13 @@ export function nextAction({ journey, offers, offers_truncated: cut }: JourneyDe
     case "RESOLVED": return team("Save the resident's feedback or close the case.");
     case "CLOSED": return ended("The repair is finished and this case is closed.");
     case "NEW": case "ACTIVE": return prospect("If the apartment does not suit them, save why and create an offer.");
-    case "AT_RISK": return team("Create an offer that meets their saved needs.");
+    case "AT_RISK": return team("Offer an apartment that fits their saved needs, if there is one.");
     case "ALTERNATIVE_OFFERED": {
       const open = offers.filter((offer) => offer.status === "OFFERED" && Date.parse(offer.expires_at) > now);
       return open.length ? prospect(`Record their answer by ${time(open[open.length - 1].expires_at)}.`)
-        : team(cut ? "Check in Leasing whether an offer is still open." : "The offer has expired. Prepare a new offer in Leasing.");
+        : team(cut ? "Check in Leasing whether an offer is still open." : "The offer has expired. If an apartment still fits, prepare a new offer in Leasing.");
     }
-    case "RECOVERED": return ended("The prospect accepted the offer. This does not reserve the apartment.");
+    case "RECOVERED": return ended("The prospect accepted the offer. This does not sign a lease.");
     case "LOST": return ended("The apartment search has ended.");
     default: return null;
   }

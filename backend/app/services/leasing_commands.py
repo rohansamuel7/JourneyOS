@@ -1,11 +1,16 @@
 from sqlalchemy import select
 
 from app.models import Apartment, Interaction, LeasingOffer, Prospect
-from app.services.apartment_matching import eligibility_reasons
+from app.services.apartment_matching import TAKEN, eligibility_reasons, is_accepted
 from app.services.errors import DomainError
 from app.services.interactions import record_interaction
 from app.services.journeys import append_audit, transition_journey
 from app.services.leasing_offers import leasing_journey
+
+TAKEN_REPLY = (
+    "Another customer has already accepted the apartment in this offer, so the answer was not "
+    "saved. The offer has ended. If another apartment fits, you can offer that one."
+)
 
 
 def execute_command(store, scope, journey_id, command, *, clock):
@@ -43,6 +48,9 @@ def execute_command(store, scope, journey_id, command, *, clock):
         if action == "ACCEPT_OFFER":
             if offer.expires_at <= at:
                 raise DomainError("OFFER_EXPIRED", "Offer expired; request a new alternative.")
+            # Only one write session is open at a time, so nobody can accept it in between.
+            if is_accepted(session, scope, offer.apartment_id):
+                raise DomainError(TAKEN, TAKEN_REPLY)
             prospect = scope.get(session, Prospect, journey.prospect_id)
             apartment = scope.get(session, Apartment, offer.apartment_id)
             if eligibility_reasons(prospect, apartment):
@@ -56,7 +64,7 @@ def execute_command(store, scope, journey_id, command, *, clock):
             offer.status, offer.accepted_at = "ACCEPTED", at
             target, reply = (
                 "RECOVERED",
-                "Offer accepted. Your journey is recovered; no apartment is reserved.",
+                "Offer accepted. Your journey is recovered; no lease is signed.",
             )
         else:
             if action == "EXPIRE_OFFER" and offer.expires_at > at:
@@ -154,3 +162,40 @@ def audit_rejected_command(store, scope, journey_id, command, code, *, clock):
             effect_key=effect,
             result_json={"code": code},
         )
+        if code == TAKEN:
+            offer_id = str(command.command.offer_id)
+            effects = end_taken_offer(session, scope, journey, interaction, offer_id, at=clock())
+            interaction.saved_result_json = {
+                **interaction.saved_result_json,
+                "reply": TAKEN_REPLY,
+                "partial_effects": bool(effects),
+                "committed_effect_ids": effects,
+            }
+
+
+def end_taken_offer(session, scope, journey, interaction, offer_id, *, at):
+    """Without an open offer, the team can offer this customer something else right away."""
+    offer = scope.get(session, LeasingOffer, offer_id)
+    # Someone else can have ended it since the acceptance was refused.
+    if offer.status != "OFFERED":
+        return []
+    offer.status, offer.expires_at = "EXPIRED", at
+    ended = append_audit(
+        session,
+        scope,
+        journey,
+        interaction,
+        kind="OFFER_SUPERSEDED",
+        at=at,
+        result_json={"offer_id": offer.id, "status": offer.status},
+    )
+    moved = transition_journey(
+        session,
+        scope,
+        journey.id,
+        "AT_RISK",
+        interaction,
+        expected_version=journey.version,
+        at=at,
+    )
+    return [ended.id, moved.id]

@@ -138,6 +138,10 @@ test("a card turns over to say how its figure is counted, in the same words as b
 for (const [width, height] of [[1280, 720], [1920, 1080], [768, 1024], [390, 844], [375, 812]]) {
   test(`the place of everything is kept while the records load at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
+    // On the smallest phone a wide time such as "10:04 PM" takes one more row. So it is always the same time here, on the page and in its answer.
+    const week = { start: "2026-12-10T19:07:00Z", end: "2026-12-17T19:07:00Z" };
+    await page.clock.setFixedTime(week.end);
+    await page.route(/\/api\/v1\/metrics\?/, async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), ...week } }); });
     let start = () => {}, answer = () => {};
     const started = new Promise<void>((resolve) => { start = resolve; }), released = new Promise<void>((resolve) => { answer = resolve; });
     await page.route(/\/_next\/static\/.*\.js/, async (route) => { await started; await route.continue(); });

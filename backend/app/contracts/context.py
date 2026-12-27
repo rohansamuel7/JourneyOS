@@ -15,7 +15,7 @@ class ApartmentAlternatives(StrictContract):
     total: int
     has_more: bool
     exclusions: dict[str, int]
-    policy_version: Literal["leasing-v1"] = "leasing-v1"
+    policy_version: Literal["leasing-v2"] = "leasing-v2"
 
 
 class ContextNode(StrictContract):

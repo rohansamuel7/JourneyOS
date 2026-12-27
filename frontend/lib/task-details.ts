@@ -30,10 +30,10 @@ function leadProgress({ state, offers: [offer], matches }: LeadDetails, unit: (a
   const done = ["Needs saved"];
   if (offer) done.push(`${unit(offer.apartment_id)} offered at ${rent(offer.quoted_rent_cents)}`);
   if (state === "ALTERNATIVE_OFFERED" && offer) return offer.effective_status === "OFFERED" ? { done, next: "Record their decision", step: "DECIDE" }
-    : { done, next: "Offer expired, send a new one", step: "RENEW" };
+    : matches.length ? { done, next: "Offer expired, send a new one", step: "RENEW" } : { done, next: "Offer expired, and no other apartment fits", step: "NONE" };
   if (state !== "AT_RISK") return { done, next: "Nothing is waiting", step: "NONE" };
   if (offer) done.push(offer.status === "REJECTED" ? "Offer declined" : "Old offer marked expired");
-  return matches.length ? { done, next: "Choose an apartment to offer", step: "OFFER" } : { done, next: "No available apartment fits", step: "NONE" };
+  return matches.length ? { done, next: "Choose an apartment to offer", step: "OFFER" } : { done, next: "No other apartment fits", step: "NONE" };
 }
 
 /** `unit` names an apartment. `finishing` means that someone chose to finish a started repair, instead of only reviewing it. */

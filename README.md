@@ -120,7 +120,7 @@ saved before the AI gets its task, because the AI may answer late or not at all.
 | Saved records | SQLite, SQLAlchemy |
 | Connections | NetworkX |
 
-760 automatic tests check the rules and click through the pages in Microsoft Edge. More for
+817 automatic tests check the rules and click through the pages in Microsoft Edge. More for
 programmers: [setup](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md),
 [saved data](docs/DATA_MODEL.md), [API](docs/API.md) and
 [quality checks](docs/EVALUATION.md).
@@ -130,8 +130,7 @@ programmers: [setup](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md),
 JourneyOS is not ready for real customers, so please don't type in anything real. You can
 save new repair reports, offers and answers, but you can't add buildings, people or new
 apartment searches. The app has no login, and it doesn't send messages, call a repair
-company or sign rental contracts. An accepted offer doesn't reserve the apartment, so two
-customers can say yes to the same one.
+company or sign rental contracts.
 
 The emergency check compares the words of a message with English word lists, and no list
 covers every danger. In a small, informal test with 60 made-up messages on December 26,

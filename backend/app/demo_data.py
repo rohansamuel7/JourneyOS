@@ -3,9 +3,10 @@
     python -m app.demo_data FILE                 makes it new in FILE
     uvicorn app.demo_data:demo_app --factory     opens the file in DATABASE_URL
 
-seed.py stays as it is, because the tests and the quality checks count on it. The app has no way to
-add properties, apartments, people or a prospect's first message, so those are written here. Every
-step after that goes through the services that the API uses, always with the mock model.
+The starter data in seed.py stays small, because the tests and the quality checks count on it. The
+app has no way to add properties, apartments, people or a prospect's first message, so those are
+written here. Every step after that goes through the services that the API uses, always with the
+mock model.
 """
 
 import asyncio
@@ -96,7 +97,8 @@ STEPS = [
     (ago(4, 20), "work", "socket", "CLOSE_WORK"),
     (ago(1, 0, 30), "report", "toilet", "Linus", "The bathroom toilet keeps running."),
     (ago(1), "work", "toilet", "START_WORK"),
-    (ago(0, 21), "work", "toilet", "RESOLVE_WORK", "Replaced the flush valve."),
+    # Not a round time, because an average of exactly 4.25 hours is shown as 4.2 or 4.3 by chance.
+    (ago(0, 20, 58), "work", "toilet", "RESOLVE_WORK", "Replaced the flush valve."),
     (ago(0, 2, 20), "report", "door", "Beatrix", "The bedroom door sticks."),
     (ago(0, 1, 30), "report", "cold", "Marigold", "The living room heating is not working."),
     (ago(0, 22), "say", "Caspian", "Apartment 101 is over my budget."),

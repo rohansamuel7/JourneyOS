@@ -33,11 +33,23 @@ the right number of bedrooms. If the customer has a pet, pets must be allowed. A
 cheap enough, but people already live in three of them. That left 102 for $1,700 and 202 for
 $1,740, and the rules begin with the cheapest.
 
-An offer is valid for 15 minutes. In that time somebody else could rent the apartment, or
-its rent could change. That is why the app checks everything once more when the customer
-says yes. If something no longer fits, it doesn't save the yes. On the Today page, "Leasing
-won back, 1 of 4" means that four customers needed a different apartment this week and one
-of them has accepted an offer.
+After Pia's no to 102, the rules only offer that apartment to Pia again if its rent drops or
+Pia's needs change. No page can change a rent or a customer's needs yet, so in this demo a
+no stays a no. Somebody who has said no to everything that fits stays on the Today page,
+because no page can end a search either. The team can also write down what a customer says.
+"No thanks" or a concern such as "too expensive" usually counts as a no to the last offer
+too. A plain question doesn't, and neither does an offer that simply ran out.
+
+An offer is valid for 15 minutes, but it doesn't hold the apartment. Two customers can have
+an offer for the same one, and then only the first yes counts. In the sample week Otis
+Marbleton has said yes to 102 in Juniper Court, so nobody else can get that one now. If
+somebody still had an offer for it, the app would refuse their yes, say why, and show the
+next apartment that fits, if there is one. The rent could also change in those 15 minutes.
+That is why the app checks everything once more when a customer says yes. If something no
+longer fits, it doesn't save the yes.
+
+On the Today page, "Leasing won back, 1 of 4" means that four customers needed a different
+apartment this week and one of them has accepted an offer.
 
 ### Maintenance
 

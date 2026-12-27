@@ -25,7 +25,7 @@ function formFor(step: Exclude<Step, "NONE">, details: TaskDetails, unit: (apart
     case "RENEW": return { button: "Prepare a new offer", hint: "First, this marks the old offer expired." };
     case "DECIDE": return { button: "Record decision", field: { name: "What did they decide?", missing: "Choose their decision first.",
       options: [["ACCEPT_OFFER", "Accepted"], ["REJECT_OFFER", "Declined"]] },
-      hint: `${lead?.offers[0] ? `The offer is open until ${easternTime(lead.offers[0].expires_at)}. ` : ""}Saving does not sign a lease or reserve an apartment.` };
+      hint: `${lead?.offers[0] ? `The offer is open until ${easternTime(lead.offers[0].expires_at)}. ` : ""}Saving does not sign a lease.` };
     case "OFFER": return { button: "Create offer", field: { name: "Which apartment do you want to offer?", missing: "Choose an apartment first.",
       options: lead?.matches.map((home) => [home.id, `${unit(home.id)}, ${rent(home.monthly_rent_cents)} a month`]) },
       hint: "The offer expires in 15 minutes and does not reserve the apartment." };

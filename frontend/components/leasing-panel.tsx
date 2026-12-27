@@ -26,7 +26,8 @@ function waiting(last: LeasingOffer, home: (id: string) => string, shown?: Shown
   if (last.effective_status === "OFFERED") return `Their offer for ${home(last.apartment_id)} is ready and waiting. What did they decide?`;
   const now = !shown?.fits ? "No available home fits everything they saved now."
     : shown.home.id === last.apartment_id ? "The home still fits everything they saved." : `Now ${home(shown.home.id)} fits everything they saved.`;
-  return <>Their offer for {home(last.apartment_id)} ran out on <When at={last.expires_at} />. {now}</>;
+  // It can also have ended because somebody else accepted the apartment.
+  return <>Their offer for {home(last.apartment_id)} ended on <When at={last.expires_at} />. {now}</>;
 }
 
 /**

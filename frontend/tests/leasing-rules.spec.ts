@@ -50,11 +50,15 @@ test("the home beside the budget is the one that was offered while it fits, then
   expect(shown([offer("EXPIRED", "104")], [cheap, next])).toEqual(["104", 1725, "EXPIRED", true]);
   expect(shown([offer("EXPIRED", "104")], [cheap])).toEqual(["102", 1700, undefined, true]);
   expect(shown([offer("REJECTED")], [cheap, next])).toEqual(["104", 1725, undefined, true]);
-  // Once every home that fits is declined, it says so about the last one of them.
+  // One they declined only fits again once its rent or their needs have changed. Any other one still comes first.
   expect(shown([offer("REJECTED")], [cheap])).toEqual(["102", 1700, "REJECTED", true]);
   expect(shown([offer("REJECTED", "104"), offer("REJECTED")], [cheap, next])).toEqual(["104", 1725, "REJECTED", true]);
   expect(shown([offer("REJECTED", "104"), offer("REJECTED")], [cheap])).toEqual(["102", 1700, "REJECTED", true]);
   expect(shown([offer("REJECTED", "104"), offer("EXPIRED")], [cheap, next])).toEqual(["102", 1700, undefined, true]);
+  // Without a match it is about the last one they declined. One that someone else has accepted is never called the closest.
+  expect(shown([offer("REJECTED", "104"), offer("REJECTED")], [], [cheap, next, dear])).toEqual(["104", 1725, "REJECTED", false]);
+  expect(shown([offer("EXPIRED")], [], [cheap, dear])).toEqual(["203", 1800, undefined, false]);
+  expect(shown([offer("EXPIRED")], [], [cheap])).toBeUndefined();
   expect(shown([], [], [asked, small, taken, dear])).toEqual(["203", 1800, undefined, false]);
   expect(shown([], [], [asked])).toBeUndefined();
 });
@@ -84,8 +88,9 @@ test("whoever waits for an offer comes first, an offer that has just run out is 
   const journeys = Object.entries(states).map(([id, state]) => ({ ...bundle(state, [], []).detail.journey, id }));
   const overview: LeasingOverview = { journeys: page(journeys), prospects: page([]), interactions: page([]), leads: new Map() };
   expect(people(overview).map(({ id }) => id)).toEqual(["waiting", "offered", "looking", "won"]);
-  // Only an offer that was open before is news.
-  const later = (effective: Status) => ({ ...overview, leads: new Map([["offered", lead([offer(effective)])]]) });
-  expect([justRanOut(later("OFFERED"), later("EXPIRED")), justRanOut(later("EXPIRED"), later("EXPIRED")), justRanOut(undefined, later("EXPIRED")), justRanOut(later("OFFERED"), later("REJECTED"))]).toEqual([["Customer"], [], [], []]);
+  // Only an offer that was open before is news, and only when its time was over. A refused yes ends one too, and says so itself.
+  const later = (effective: Status, saved?: Partial<LeasingOffer>) => ({ ...overview, leads: new Map([["offered", lead([offer(effective, "102", saved)])]]) });
+  expect([justRanOut(later("OFFERED"), later("EXPIRED")), justRanOut(later("EXPIRED"), later("EXPIRED")), justRanOut(undefined, later("EXPIRED")), justRanOut(later("OFFERED"), later("REJECTED")),
+    justRanOut(later("OFFERED"), later("EXPIRED", { status: "EXPIRED" }))]).toEqual([["Customer"], [], [], [], []]);
   expect(["Demo prospect 47NY", "Ana Brown", "Li", "Jo Ann Smith"].map(shortName)).toEqual(["47", "AB", "LI", "JS"]);
 });

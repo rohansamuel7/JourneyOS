@@ -156,6 +156,9 @@ def test_expiry_is_checked_after_waiting_for_writer_lock(leasing_api):
 
 def test_rejection_preserves_history_and_allows_new_offer(leasing_api):
     client, store, _ = leasing_api
+    # They get the declined apartment only once, so the new offer is for another one.
+    with store.session(write=True) as session:
+        session.get(Apartment, fixture_id("apartment:103")).monthly_rent_cents = 174000
     first = rejection(client).json()
     response = command(client, first["offer_id"], "REJECT_OFFER", "m3:reject")
     assert response.status_code == 201
@@ -163,13 +166,13 @@ def test_rejection_preserves_history_and_allows_new_offer(leasing_api):
     version = client.get(f"/api/v1/journeys/{journey_id}").json()["journey"]["version"]
     body = {
         "event_id": "m3:manual",
-        "apartment_id": fixture_id("apartment:102"),
+        "apartment_id": fixture_id("apartment:103"),
         "expected_journey_version": version,
     }
     response = client.post(f"/api/v1/journeys/{journey_id}/offers", json=body)
     assert response.status_code == 201 and response.json()["offer_id"] != first["offer_id"]
     with store.session(write=True) as session:
-        session.get(Apartment, fixture_id("apartment:102")).availability = "UNAVAILABLE"
+        session.get(Apartment, fixture_id("apartment:103")).availability = "UNAVAILABLE"
     assert client.post(f"/api/v1/journeys/{journey_id}/offers", json=body).status_code == 200
     with store.session() as session:
         assert session.get(LeasingOffer, first["offer_id"]).status == "REJECTED"

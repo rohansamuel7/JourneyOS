@@ -7,11 +7,11 @@ import "./leasing.css";
 
 /** What to know about this home before the next step. `ready` means that an offer for it can be created now. */
 function note({ offer, fits }: ShownHome, ready: boolean): ReactNode {
-  if (!fits) return "No available home fits everything they saved. This one comes closest.";
+  if (!fits) return offer ? "They have declined every available home that fits what they saved." : "No available home fits everything they saved. This one comes closest.";
   switch (offer?.effective_status) {
     case "OFFERED": return <>Good until <When at={offer.expires_at} />. It does not reserve the apartment, so ask them to confirm.</>;
     case "EXPIRED": return <>Their last offer ran out on <When at={offer.expires_at} />. The home still fits everything they saved.</>;
-    case "REJECTED": return "They have declined every available home that fits what they saved.";
+    case "REJECTED": return "They declined this home before, but its rent or their needs have changed since.";
     default: return `This home fits everything they saved.${ready ? "" : " To offer it, write down why their first choice does not suit them."}`;
   }
 }

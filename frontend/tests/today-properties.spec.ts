@@ -108,7 +108,7 @@ test("Maintenance, Leasing and Customer cases name the property too", async ({ p
   await expect(page.getByRole("list", { name: "What they need", exact: true }).getByRole("listitem")).toHaveText(["1 bedroom", "Juniper Court only"]);
   const customers = page.locator(".prospect"), offer = page.getByRole("region", { name: "Offer", exact: true });
   await customers.filter({ hasText: "Caspian Nettleby" }).click();
-  await expect(offer).toContainText("Their offer for apartment 102 at Larkwick Hall ran out on");
+  await expect(offer).toContainText("Their offer for apartment 102 at Larkwick Hall ended on");
   await customers.filter({ hasText: "Juno Thistle" }).click();
   await expect(offer).toContainText("Their offer for apartment 102 at Larkwick Hall is ready and waiting.");
   await expect(page.getByRole("region", { name: "Matching apartments", exact: true })).toContainText("Larkwick Hall");

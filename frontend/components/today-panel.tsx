@@ -75,7 +75,9 @@ export function TodayPanel({ task: listed, data, old, onChange, onTell, onHold, 
   };
   const next = details && progress(details, unit, finishing), step: Step | undefined = next?.step;
   useEffect(() => { if (step) onStep(); }, [step, onStep]);
-  const field = step && noteOf[step], given = field ? notes[field] ?? "" : choice.step === step && choice.offer === offer ? choice.answer : "";
+  // An apartment that was chosen can be gone from the newest list.
+  const chosen = choice.step === step && choice.offer === offer && (step !== "OFFER" || (details?.kind === "LEASING" && details.matches.some(({ id }) => id === choice.answer)));
+  const field = step && noteOf[step], given = field ? notes[field] ?? "" : chosen ? choice.answer : "";
   // Somebody else can have moved the case on, so that these words have no place in it any more.
   const possible = details && noteOf[progress(details, unit, true).step];
   const lost = details && !action.blocked ? Object.values(noteOf).flatMap((name) => name !== possible && notes[name]?.trim() || []) : [];

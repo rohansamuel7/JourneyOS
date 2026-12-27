@@ -71,14 +71,14 @@ export const homesIn = ({ nodes }: LeasingContext): Map<string, ApartmentRecord>
 /** The property a case belongs to. */
 export const propertyIn = ({ nodes }: Pick<LeasingContext, "nodes">): string => propertyName(nodes.find(({ kind }) => kind === "Property")?.label ?? "");
 
-/** The home the page is about. `offer` is the last offer, when that was for this home, or an older one that was declined. Without `fits` the home only comes closest. */
+/** The home the page is about. `offer` is the last offer, when that was for this home, or an older one that was declined. Without `fits` it cannot be offered: they declined it, or it only comes closest. */
 export type ShownHome = { home: ApartmentRecord; offer?: LeasingOffer; fits: boolean };
 
-/** Who had an open offer in the older records that has run out in the newer ones. */
+/** Who had an open offer in the older records that has run out in the newer ones. An offer that a step has ended is not among them, because that step says so itself. */
 export const justRanOut = (older: LeasingOverview | undefined, newer: LeasingOverview): string[] =>
-  people(newer).filter(({ id, status }) => status.value === "EXPIRED" && openOffer(older?.leads.get(id)?.offers ?? [])).map(({ name }) => name);
+  people(newer).filter(({ id }) => runOut(newer.leads.get(id)?.offers ?? []) && openOffer(older?.leads.get(id)?.offers ?? [])).map(({ name }) => name);
 
-/** The home of the open offer. Otherwise the last one offered while it still fits, and then the best one not declined yet. */
+/** The home of the open offer. Otherwise the last one offered while it still fits, then the best other one, and when nothing fits the one they declined or the closest. */
 export function homeToShow({ context, offers: { items: offers }, detail: { subject } }: Pick<LeasingBundle, "context" | "offers" | "detail">): ShownHome | undefined {
   const homes = homesIn(context), open = openOffer(offers), offered = open && homes.get(open.apartment_id);
   // Their answer is about the rent in the offer, also when the listed one has changed since.
@@ -89,9 +89,13 @@ export function homeToShow({ context, offers: { items: offers }, detail: { subje
   // An older offer for this home is only worth a word when it was declined.
   if (best) return { home: best, offer: before === newest || before?.effective_status === "REJECTED" ? before : undefined, fits: true };
   const asked = context.nodes.find((node) => node.kind === "Prospect")?.fields.interested_apartment_id;
-  const [closest] = [...homes.values()].filter((home) => home.id !== asked && home.availability === "AVAILABLE" && home.bedrooms === subject.required_bedrooms
+  const near = [...homes.values()].filter((home) => home.id !== asked && home.availability === "AVAILABLE" && home.bedrooms === subject.required_bedrooms
     && (home.pets_allowed || !subject.pets_required)).sort((a, b) => a.monthly_rent_cents - b.monthly_rent_cents);
-  return closest && { home: closest, fits: false };
+  // One of these within the budget is no match only because they declined it, or because someone else has accepted it.
+  const dear = (home: ApartmentRecord) => home.monthly_rent_cents > subject.budget_cents;
+  const declined = offers.find((offer) => offer.effective_status === "REJECTED" && near.some((home) => home.id === offer.apartment_id && !dear(home)));
+  const closest = near.find((home) => declined ? home.id === declined.apartment_id : dear(home));
+  return closest && { home: closest, offer: declined, fits: false };
 }
 
 /** "$1,700 a month, 1 bedroom, pets welcome". */

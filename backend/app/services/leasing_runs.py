@@ -4,11 +4,38 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from app.models import AgentRun, Apartment, AuditEvent, Interaction, Journey, Prospect
-from app.services.apartment_matching import eligibility_reasons
+from app.services.apartment_matching import (
+    DECLINED,
+    TAKEN,
+    answer_reasons,
+    answered_offers,
+    eligibility_reasons,
+)
 from app.services.errors import DomainError
 from app.services.interactions import record_interaction
 from app.services.journeys import append_audit
 from app.services.leasing_offers import leasing_journey, record_rejection
+from app.services.message_parts import small_letters
+
+# A concern counts as a no to the last offer, so a plain question must not look like one. The words
+# in the last line only count outside of a question such as "Does the rent include water?".
+CONCERN = (
+    r"expensive|cheaper|bigger|\blower\b|n[o']?t afford|prefer|different"
+    r"|\btoo (?:far|small|big|high|much)\b"
+    r"|(?:budget|pric(?:e|ing)|\brent|bedroom|location)[^?]*?(?:[,.!;\n]|$)"
+)
+# A clear no counts like a concern. "I don't want to wait" and "I don't want it to expire" are none.
+CLEAR_NO = (
+    r"^\W*no(?:pe)?\W*$|\bno,? thank|\bsaid no\b|\bdeclin|\bnot interested"
+    r"|n[o']?t want (?:it|this|that|the)\b(?!(?: \w+)? to\b)"
+)
+YES = r"\b(?:accept(?:ed|ing|ance|s)?|take\s+it|yes|i'm\s+interested|works\s+for\s+(?:me|us))\b"
+CHOICE_REFUSED = {
+    TAKEN: "Another customer has already accepted the apartment you chose. "
+    "If another one fits, you can offer that.",
+    DECLINED: "This customer has already declined the apartment you chose. "
+    "It can be offered again once its rent drops or their needs change.",
+}
 
 
 def claim_run(
@@ -60,28 +87,15 @@ def claim_run(
                 raise DomainError(
                     "INELIGIBLE_APARTMENT", "Apartment does not meet saved requirements."
                 )
+            answered = answered_offers(session, scope, journey.property_id)
+            refused = answer_reasons(prospect, apartment, answered)
+            if refused:
+                raise DomainError(refused[0], CHOICE_REFUSED[refused[0]])
+        said = small_letters(message or "")
         # Plain-text interest/acceptance is never authority to accept an offer.
-        confirmation = operation is None and bool(
-            re.search(
-                r"\b(?:accept(?:ed|ing|ance|s)?|take\s+it|yes|i'm\s+interested)\b",
-                message.casefold(),
-            )
-        )
-        rejection = operation is not None or any(
-            term in (message or "").casefold()
-            for term in (
-                "expensive",
-                "budget",
-                "price",
-                "pricing",
-                "rent",
-                "bedroom",
-                "location",
-                "far",
-                "need",
-                "prefer",
-            )
-        )
+        confirmation = operation is None and bool(re.search(YES, said))
+        clear_no = bool(re.search(CLEAR_NO, said))
+        rejection = operation is not None or clear_no or bool(re.search(CONCERN, said))
         if not live and operation is None and rejection and not confirmation:
             record_rejection(session, scope, journey, interaction, clock())
         run = AgentRun(
@@ -90,7 +104,7 @@ def claim_run(
             started_at=at,
             deadline_at=at + timedelta(seconds=60),
             status="RUNNING",
-            policy_version="leasing-v1",
+            policy_version="leasing-v2",
             limits_json=budget.snapshot(),
         )
         session.add(run)
@@ -127,6 +141,7 @@ def claim_run(
             {
                 "version": journey.version,
                 "process_rejection": rejection and not confirmation,
+                "clear_no": clear_no,
                 "confirmation": confirmation,
             },
         )

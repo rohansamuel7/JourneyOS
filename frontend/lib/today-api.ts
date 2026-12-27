@@ -37,8 +37,8 @@ export async function loadTaskDetails(task: Task, known: MaintenanceRequest[], s
   const { journey: { state, version, workflow }, work_order: work } = await loadJourneyDetail(task.id, signal);
   if (version === undefined) throw new HealthError("error", "Journey response could not be verified.");
   if (workflow === "LEASING") {
-    const [offers, matches, words] = await Promise.all([loadOffers(task.id, signal), state === "AT_RISK" ? loadMatches(task.id, signal) : undefined, loadLastWords(task.id, signal)]);
-    return { kind: "LEASING", state, version, message: words?.text, offers: offers.items, matches: matches?.items.map((item) => item.apartment) ?? [] };
+    const [offers, matches, words] = await Promise.all([loadOffers(task.id, signal), loadMatches(task.id, signal), loadLastWords(task.id, signal)]);
+    return { kind: "LEASING", state, version, message: words?.text, offers: offers.items, matches: matches.items.map((item) => item.apartment) };
   }
   if (work) {
     const { work_order: order, journey, requests } = await loadWorkOrder(work.id, signal);

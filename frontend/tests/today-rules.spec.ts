@@ -171,10 +171,11 @@ test("the checklist holds what is saved, and offers only the step that the API a
   expect(seen(repair("IN_PROGRESS", "IN_PROGRESS"), true)).toEqual(["Message received / Work order opened / Marked urgent / Work started", "Describe the finished repair", "RESOLVE"]);
   expect([seen(repair("ESCALATED", "OPEN"), true)[2], seen(repair("RESOLVED", "RESOLVED"))[2], seen(repair("RESOLVED", "RESOLVED"), true)[2]]).toEqual(["START", "NONE", "NONE"]);
   expect(seen(leasing("AT_RISK"))).toEqual(["Needs saved", "Choose an apartment to offer", "OFFER"]);
-  expect(seen(leasing("AT_RISK", undefined, []))).toEqual(["Needs saved", "No available apartment fits", "NONE"]);
+  expect(seen(leasing("AT_RISK", undefined, []))).toEqual(["Needs saved", "No other apartment fits", "NONE"]);
   expect(seen(leasing("AT_RISK", { status: "REJECTED", effective_status: "REJECTED" }))).toEqual(["Needs saved / Apartment 102 offered at $1,700 / Offer declined", "Choose an apartment to offer", "OFFER"]);
   expect(seen(leasing("ALTERNATIVE_OFFERED", { status: "OFFERED", effective_status: "OFFERED" }))).toEqual(["Needs saved / Apartment 102 offered at $1,700", "Record their decision", "DECIDE"]);
   expect(seen(leasing("ALTERNATIVE_OFFERED", { status: "OFFERED", effective_status: "EXPIRED" }))).toEqual(["Needs saved / Apartment 102 offered at $1,700", "Offer expired, send a new one", "RENEW"]);
+  expect(seen(leasing("ALTERNATIVE_OFFERED", { status: "OFFERED", effective_status: "EXPIRED" }, []))).toEqual(["Needs saved / Apartment 102 offered at $1,700", "Offer expired, and no other apartment fits", "NONE"]);
   expect(seen(leasing("RECOVERED", { status: "ACCEPTED", effective_status: "ACCEPTED" }))[2]).toBe("NONE");
 });
 

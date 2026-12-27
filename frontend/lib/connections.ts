@@ -176,7 +176,7 @@ const progress: Record<string, string> = { OPEN: "A work order exists and the re
   RESOLVED: "The repair is finished. The case is not closed yet.", CLOSED: "The repair is finished and the case is closed." };
 const checks: Record<string, string> = { URGENT: "The check found it urgent.", NORMAL: "The check found nothing urgent.", REVIEW: "The check could not tell the room or the kind of repair." };
 const results: Record<string, string> = { NEW_ORDER: "A work order was created.", DUPLICATE_PREVENTED: "It was linked to a work order that already existed.", NEEDS_REVIEW: "It was left for a person to review." };
-const outcomes: Record<string, string> = { ACCEPTED: "The prospect accepted it. This does not reserve the apartment.", REJECTED: "The prospect declined it.",
+const outcomes: Record<string, string> = { ACCEPTED: "The prospect accepted it. This does not sign a lease.", REJECTED: "The prospect declined it.",
   SUPERSEDED: "A newer offer replaced it." };
 
 function search({ budget_cents: budget, required_bedrooms: rooms, pets_required: pets }: Record<string, unknown>): string {
@@ -196,14 +196,14 @@ export function aboutStop({ node, relation }: Stop, from: ContextNode, context: 
       const home = named(find(fields.interested_apartment_id));
       return say(search(fields), home && `They asked about ${home}.`);
     }
-    case "Apartment": return apartmentRecord(fields) ? say(links.includes("INTERESTED_IN") && "The home they asked about.", links.includes("FOR_APARTMENT") && "The home that was offered.", `${homeLine(fields)}.`, `It is ${inSentence(fields.availability)}.`)
+    case "Apartment": return apartmentRecord(fields) ? say(links.includes("INTERESTED_IN") && "The home they asked about.", links.includes("FOR_APARTMENT") && "The home that was offered.", `${homeLine(fields)}.`, `It is listed as ${inSentence(fields.availability)}.`)
       : from.kind === "Journey" ? "The home this case is about." : from.kind === "Resident" ? "The home they live in." : from.kind === "Property" ? "One of the homes here." : "The home this is about.";
     case "Property": return from.kind === "Apartment" ? "The property this home is in." : from.kind === "Prospect" ? "The property they are looking in." : "The property this case belongs to.";
     case "WorkOrder": return say(`${issue(node, context)}.`, progress[text(fields.status)], fields.priority === "URGENT" && ["OPEN", "IN_PROGRESS"].includes(text(fields.status)) && "It is marked urgent.");
     case "LeasingOffer": {
       const status = offerStatus(node, now), home = named(find(fields.apartment_id));
       return say(typeof fields.quoted_rent_cents === "number" && `${rent(fields.quoted_rent_cents)} a month${home ? ` for ${home}` : ""}.`,
-        status === "OFFERED" ? `It is open until ${on(fields.expires_at)}.` : status === "EXPIRED" ? `It ran out on ${on(fields.expires_at)}.` : outcomes[status]);
+        status === "OFFERED" ? `It is open until ${on(fields.expires_at)}.` : status === "EXPIRED" ? `It ended on ${on(fields.expires_at)}.` : outcomes[status]);
     }
     case "Interaction": {
       const at = `Saved on ${on(fields.received_at)}.`, person = context.nodes.some((item) => item.kind === "Prospect") ? "prospect" : "resident";

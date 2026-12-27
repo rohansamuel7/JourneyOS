@@ -16,7 +16,7 @@ const few = 3;
 
 /** Every offer of one customer, newest first: its message, why the home matched, and its dates. */
 export function LeasingOffers({ data, blocked, outcome, onExpire }: { data: LeasingBundle; blocked: boolean; outcome: ReactNode; onExpire: (offer: LeasingOffer) => void }) {
-  const { items, has_more: more } = data.offers, old = runOut(items), homes = homesIn(data.context);
+  const { items, has_more: more } = data.offers, old = runOut(items), homes = homesIn(data.context), fits = data.context.alternatives.items.length > 0;
   const [all, setAll] = useState(false);
   return <section className="color-block lead-wide" data-color="pink" aria-label="Leasing offers" tabIndex={-1}>
     <h2>Offers <span className="count">{items.length}</span></h2>
@@ -28,9 +28,9 @@ export function LeasingOffers({ data, blocked, outcome, onExpire }: { data: Leas
       <FactGrid facts={[["Created", <When key="created" at={offer.created_at} />], offer.accepted_at ? ["Accepted", <When key="accepted" at={offer.accepted_at} />]
         : [offerEnd[offer.effective_status], <When key="until" at={offer.expires_at} />]]} />
       {offer === old && <div className="actions"><ActionButton variant="outline" blocked={blocked} onPress={() => onExpire(offer)}>Mark offer expired</ActionButton>
-        <p className="hint">Preparing a new offer also does this.</p></div>}
-      {offer.effective_status === "ACCEPTED" && <p className="hint">No lease or reservation has been created.</p>}</li>)}</ul>
-      : <p className="block-card">No offers yet. Save the customer&apos;s concern to create one.</p>}
+        {fits && <p className="hint">Preparing a new offer also does this.</p>}</div>}
+      {offer.effective_status === "ACCEPTED" && <p className="hint">Nobody else can accept this apartment now. No lease has been created.</p>}</li>)}</ul>
+      : <p className="block-card">No offers yet.{fits && " Save the customer's concern to create one."}</p>}
     {items.length > few && <Button variant="outline" onClick={() => setAll(!all)}>{all ? `Show the newest ${few} offers` : `Show all ${items.length} offers`}</Button>}
     {more && <p>Showing the first 100 offers.</p>}
   </section>;

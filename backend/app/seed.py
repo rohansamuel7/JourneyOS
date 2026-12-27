@@ -118,13 +118,15 @@ def seed_demo(session: Session, scope: Scope, anchor: datetime) -> None:
         offer_event = event(
             f"offer:{number}", "PROSPECT", prospect_id, journey, -40 if number == 1 else -2
         )
+        # The accepted offer has an apartment of its own, because nobody else can get that one.
+        label, rent = ("104", 160000) if number == 1 else ("102", 170000)
         offer = LeasingOffer(
             id=fixture_id(f"offer:{number}"),
             journey_id=journey.id,
             prospect_id=prospect_id,
-            apartment_id=fixture_id("apartment:102"),
+            apartment_id=fixture_id("apartment:" + label),
             source_interaction_id=offer_event.id,
-            quoted_rent_cents=170000,
+            quoted_rent_cents=rent,
             created_at=offer_event.received_at,
             expires_at=offer_event.received_at + timedelta(minutes=15),
             **fields,

@@ -7,7 +7,7 @@ from app.agent.leasing_copy import LeasingCopyRequest, grounded_offer_message
 from app.contracts.leasing import LeasingOfferView
 from app.models import Apartment, Journey, LeasingOffer, Prospect
 from app.repositories.scope import Scope
-from app.services.apartment_matching import eligibility_reasons, find_alternatives
+from app.services.apartment_matching import eligibility_reasons, find_alternatives, is_accepted
 from app.services.errors import DomainError
 from app.services.journeys import append_audit, transition_journey
 
@@ -134,17 +134,29 @@ def create_offer(
     return offer
 
 
+def unanswered_offer(session, scope, journey_id):
+    """The customer's last offer, if they have not answered it. Its 15 minutes can be over."""
+    offer = session.scalar(
+        select(LeasingOffer)
+        .where(LeasingOffer.journey_id == journey_id, *scope.filters(LeasingOffer))
+        .order_by(LeasingOffer.status != "OFFERED", LeasingOffer.created_at.desc())
+        .limit(1)
+    )
+    if offer is None or offer.status in {"ACCEPTED", "REJECTED"}:
+        return None
+    # They can also have said yes, when somebody else had already accepted the apartment.
+    if offer.status == "EXPIRED" and is_accepted(session, scope, offer.apartment_id):
+        return None
+    return offer
+
+
 def record_rejection(session, scope, journey, interaction, at):
     if journey.state in {"RECOVERED", "LOST"}:
         raise DomainError("TERMINAL_JOURNEY", "This case has already ended.")
-    for offer in session.scalars(
-        select(LeasingOffer).where(
-            LeasingOffer.journey_id == journey.id,
-            LeasingOffer.status == "OFFERED",
-            *scope.filters(LeasingOffer),
-        )
-    ).all():
-        offer.status = "EXPIRED" if offer.expires_at <= at else "REJECTED"
+    # A concern is a no to their last offer, also when it comes after the 15 minutes.
+    offer = unanswered_offer(session, scope, journey.id)
+    if offer:
+        offer.status = "REJECTED"
         append_audit(
             session,
             scope,

@@ -4,13 +4,22 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.agent.leasing_bounds import LeasingBudget
-from app.agent.leasing_copy import LeasingCopyResponse, grounded_offer_message
+from app.agent.leasing_copy import NO_MATCH_REPLY, LeasingCopyResponse, grounded_offer_message
 from app.context.leasing import retrieve_leasing_context
 from app.models import AgentRun, Apartment, Interaction, Prospect
 from app.services.errors import DomainError
 from app.services.journeys import append_audit
 from app.services.leasing_offers import copy_request, create_offer, leasing_journey
 from app.services.leasing_runs import claim_run, finish_run, saved_event
+
+YES_REPLY = (
+    "The message is saved, but it changed nothing. Save a yes to an open offer with the answer "
+    "buttons. If the offer has run out, prepare a new one first."
+)
+OTHER_REPLY = (
+    "The message is saved, but it changed nothing. Only a clear no, or a concern about the rent, "
+    "the bedrooms or the location, turns a message into a new offer."
+)
 
 
 async def execute_leasing(
@@ -66,10 +75,7 @@ async def execute_leasing(
                 scope,
                 initial,
                 outcome="CONFIRMATION_REQUIRED" if claimed["confirmation"] else "NEEDS_REVIEW",
-                reply=(
-                    "Use the explicit offer response controls to accept. "
-                    "Saved preferences are unchanged."
-                ),
+                reply=YES_REPLY if claimed["confirmation"] else OTHER_REPLY,
                 clock=clock,
                 budget=budget,
             ), 201
@@ -138,9 +144,7 @@ async def execute_leasing(
                 scope,
                 initial,
                 outcome="NO_ELIGIBLE_ALTERNATIVE",
-                reply=(
-                    "No available alternative meets all saved requirements. No offer was created."
-                ),
+                reply=NO_MATCH_REPLY,
                 clock=clock,
                 budget=budget,
                 evidence=evidence,

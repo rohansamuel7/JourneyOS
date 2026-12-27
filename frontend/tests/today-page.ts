@@ -40,6 +40,14 @@ export function checksInApi(messages: string[]): Triage[] {
   const ask = "import json, sys; from app.services.maintenance_triage import classify_maintenance as read; print(json.dumps([read(each) for each in json.load(sys.stdin)]))";
   return JSON.parse(execFileSync(path.resolve("../.venv/Scripts/python.exe"), ["-X", "utf8", "-c", ask], { cwd: path.resolve("../backend"), input: JSON.stringify(messages), encoding: "utf8" }));
 }
+/** Changes one record in the test database, for what the app has no step for. */
+function change(sql: string, ...values: string[]) {
+  const write = "import sqlite3, sys; database = sqlite3.connect(sys.argv[1]); changed = database.execute(sys.argv[2], sys.argv[3:]); assert changed.rowcount == 1; database.commit()";
+  execFileSync(path.resolve("../.venv/Scripts/python.exe"), ["-c", write, process.env.JOURNEYOS_TEST_DATABASE!, sql, ...values]);
+}
+export const setRent = (apartment: string, dollars: number) => change("UPDATE apartments SET monthly_rent_cents = ?, version = version + 1 WHERE unit_label = ?", String(dollars * 100), apartment);
+/** Lets the customer who has accepted one apartment have accepted another one instead. */
+export const moveAcceptance = (from: string, to: string) => change("UPDATE leasing_offers SET apartment_id = (SELECT id FROM apartments WHERE unit_label = ?) WHERE status = 'ACCEPTED' AND apartment_id = (SELECT id FROM apartments WHERE unit_label = ?)", to, from);
 /** Moves a repair on until it is closed, so later tests can report the same problem as something new. */
 export async function finish(request: APIRequestContext, id: string | null) {
   const { work_order: { status } } = await read(request, `work-orders/${id}`);
@@ -81,7 +89,9 @@ export async function openToday(page: BrowserPage) {
 export async function answerWith<T>(page: BrowserPage, list: RegExp, make: (saved: T[]) => T[]) {
   let all: T[] | undefined;
   await page.route(list, async (route) => {
-    const response = await route.fetch(), answer = await response.json(), query = new URL(route.request().url()).searchParams, limit = Number(query.get("limit") ?? 25), offset = Number(query.get("offset") ?? 0);
+    const { origin, pathname, searchParams: query } = new URL(route.request().url()), limit = Number(query.get("limit") ?? 25), offset = Number(query.get("offset") ?? 0);
+    // Without the filters, because the menu asks only for urgent repairs, and there can be none to start from.
+    const response = await route.fetch({ url: origin + pathname }), answer = await response.json();
     all ??= make(answer.items);
     await route.fulfill({ response, json: { items: all.slice(offset, offset + limit), total: all.length, limit, offset, has_more: offset + limit < all.length } });
   });
