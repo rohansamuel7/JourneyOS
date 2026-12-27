@@ -13,7 +13,8 @@ def create_model_adapter(settings):
         raise ValueError("Live execution is disabled without explicit activation.")
     from datetime import UTC, datetime
 
-    from openai import AsyncOpenAI
+    from httpx2 import Limits
+    from openai import AsyncOpenAI, DefaultAsyncHttpxClient
 
     from app.agent.live_adapter import LiveModelAdapter
     from app.agent.spending import SpendingLedger, check_pricing
@@ -26,7 +27,12 @@ def create_model_adapter(settings):
     ledger = SpendingLedger(ledger_path)
     try:
         client = AsyncOpenAI(
-            api_key=key, base_url="https://api.openai.com/v1", max_retries=0, timeout=20
+            api_key=key,
+            base_url="https://api.openai.com/v1",
+            max_retries=0,
+            timeout=20,
+            # Each save has its own event loop, and an open connection can't move to the next one.
+            http_client=DefaultAsyncHttpxClient(limits=Limits(max_keepalive_connections=0)),
         )
     except Exception:
         ledger.close()

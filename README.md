@@ -120,7 +120,7 @@ saved before the AI gets its task, because the AI may answer late or not at all.
 | Saved records | SQLite, SQLAlchemy |
 | Connections | NetworkX |
 
-817 automatic tests check the rules and click through the pages in Microsoft Edge. More for
+818 automatic tests check the rules and click through the pages in Microsoft Edge. More for
 programmers: [setup](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md),
 [saved data](docs/DATA_MODEL.md), [API](docs/API.md) and
 [quality checks](docs/EVALUATION.md).

@@ -198,8 +198,9 @@ offer for apartment 102, so nothing fits this prospect there. Choose **Leasing**
 then choose **Write down their concern** and submit a pricing rejection with
 **Create an offer**. The state remains ALTERNATIVE_OFFERED until **They accepted**
 and then **Yes, they accepted** are used.
-Acceptance changes the persisted cohort from 1/2 to 2/3 (displayed as "2 of 3") in
-the initial reporting window. Other KPIs continue to query the database.
+The saved concern changes the persisted cohort from 1/2 to 1/3, and the acceptance
+changes that to 2/3 (displayed as "2 of 3") in the initial reporting window. Other KPIs
+continue to query the database.
 
 **They declined** and then **Yes, they declined** records REJECTED and returns
 AT_RISK without deleting the quote. The same apartment is only offered to them again once
@@ -211,8 +212,9 @@ stale quote cannot be accepted.
 Acceptance does not execute a lease. Nobody else can accept the same apartment afterwards:
 a second acceptance is refused and ends its offer.
 
-These controls mutate the normal synthetic demo and its metrics; the UI discloses
-this. The sample checks on AI performance are separate and never change these
+These controls mutate the normal synthetic demo and its metrics. The UI says that a
+decision is saved and cannot be undone, but not that the figures on Today change too.
+The sample checks on AI performance are separate and never change these
 records. No reset control is offered. Backend and browser tests use separate
 temporary stores.
 Completed journeys stay completed across restarts.

@@ -218,7 +218,8 @@ already accepted is refused too. A second transaction then marks that offer EXPI
 its expires_at to that moment and returns AT_RISK, so another apartment can be offered.
 A separate EXPIRE_OFFER command records EXPIRED and AT_RISK at processing time; no
 scheduler or backdated transition. A concern that arrives after the expiry is a no to
-that offer, so it records REJECTED, also when the offer was already marked EXPIRED. An
+that offer if it is the journey's last one, so it records REJECTED, also when the offer
+was already marked EXPIRED. Earlier expired offers stay as they are. An
 EXPIRED offer for an apartment that another prospect has accepted stays as it is,
 because it can have ended with a refused acceptance. Availability/rent changes never
 rewrite the historical quote.

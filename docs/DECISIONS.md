@@ -198,8 +198,8 @@ count at each point, which adds up to nine small reads to a dashboard load. It i
 SVG: no version of the app has used Recharts, so that package is gone. The three --hold
 colors are gone. README screenshots show an earlier look, and the skyline image is still
 unused. No backend, API or package changed.
-Saving: within one page, saves and reads now take turns, because the local API refuses a
-save that overlaps a read; see SQLite write contention below. The page's lists therefore
+Saving: within one page, saves and reads now take turns, because the local API then refused a
+save that overlapped a read; see SQLite write contention below. The page's lists therefore
 wait while a save is running, which in live mode can take up to 65 seconds. Closing a
 form or leaving its page no longer cancels its save.
 Verification: typecheck, lint, build and all 89 browser tests passed, 37 of them new. No
@@ -274,8 +274,9 @@ from the time of the offer are compared with the current ones through the ration
 with it, word for word, so its text must not change. The oldest offers have none, so for
 them only a lower rent counts. No page can change a rent or a need yet, so in practice a
 no stays a no. Before a page can change rents, an acceptance that is refused because the
-rent has changed should end its offer too. Otherwise the customer has to decline it first,
-and then a higher rent does not bring the apartment back. A no in a message is recognized
+rent has changed should end its offer too. Otherwise the customer has to decline it, or
+the team has to wait until its 15 minutes are over. After a decline, a higher rent does
+not bring the apartment back. A no in a message is recognized
 by a short list of words, so a harmless message can count as one, and an unusual no does
 not. Then the reply says that nothing has changed. With a real model the list still
 decides about a clear no, and the model about a concern. Saved runs now carry the policy
@@ -298,12 +299,13 @@ Approval: the user asked for both rules on 2026-12-26.
 - SQLite write contention, audit retention growth, context truncation, model
   reliability, and desktop hardware performance: measure in M6.
 - SQLite write contention, measured on 2026-12-22: POST /events, /evaluations and
-  /journeys/{id}/offers save on the server's main loop. When a read overlaps, the API
-  stops answering for about 5 seconds and returns 503. In four local trials with
+  /journeys/{id}/offers saved on the server's main loop. When a read overlapped, the API
+  stopped answering for about 5 seconds and returned 503. In four local trials with
   overlapping reads, 6, 5, 2 and 1 of 6 saves failed this way; with nothing else
-  running, none did. The frontend now lets saves and reads take turns, and none of 700
-  saves sent straight after 15 reads failed. A second browser tab can still cause it.
-  The backend is unchanged; a fix there needs separate approval.
+  running, none did. Since then the frontend lets saves and reads take turns, and since
+  2026-12-26 these routes save in worker threads, so a waiting save no longer stops the
+  other requests. A save still returns 503 when something else keeps the database locked
+  for more than 5 seconds.
 - Four-to-six-day scope assumes the approved lean UI; report overruns honestly.
 
 ## Future record format
