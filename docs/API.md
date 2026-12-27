@@ -159,11 +159,16 @@ downgrades urgency or regresses IN_PROGRESS; later higher severity is retained.
   context, chooses the first deterministic eligible alternative, and
   generates/persists an offer. Plain-text
   interest/acceptance returns CONFIRMATION_REQUIRED; it never recovers a journey.
-  Unrecognized input requests review without changing saved preferences.
+  Unrecognized input requests review without changing saved preferences. A recognized
+  concern or a clear no is also a rejection of the prospect's last offer if that is
+  unanswered, even after it has expired.
 - GET /journeys/{id}/context returns current prospect/journey/property, bounded
   typed nodes/edges, source fields/versions, retrieved_at, omission counts, and the
   alternative search result. GET /journeys/{id}/alternatives returns only that
   search result. Graph truncation does not narrow the inventory eligibility search.
+  The search leaves out an apartment that another customer has accepted. It also leaves
+  out one that this customer has declined, until its rent drops or one of their saved
+  needs changes.
 - GET /journeys/{id}/offers returns the normal page envelope. Items include
   id/prospect_id/journey_id/apartment_id, quote, message, matching_rationale, timestamps,
   status, and effective_status. An expired OFFERED row reads as effective EXPIRED
@@ -171,11 +176,17 @@ downgrades urgency or regresses IN_PROGRESS; later higher severity is retained.
 - POST /journeys/{id}/offers accepts event_id, apartment_id, and integer
   expected_journey_version. The journey must be AT_RISK, the selected apartment must
   be an eligible returned alternative, and there must be no outstanding OFFERED row.
-  Generate another offer after explicit rejection or processed expiry.
+  Generate another offer after explicit rejection or processed expiry. An apartment that
+  another customer has accepted returns 409 with ACCEPTED_BY_ANOTHER_CUSTOMER. One that
+  this customer has declined returns 409 with DECLINED_BY_CUSTOMER, until its rent drops
+  or one of their saved needs changes.
 - POST /journeys/{id}/commands accepts event_id, expected_journey_version, and
   command {type:"ACCEPT_OFFER"|"REJECT_OFFER"|"EXPIRE_OFFER",offer_id}. Acceptance
   rechecks ownership, expiry after lock acquisition, availability, saved preferences,
-  and unchanged quoted rent. It returns ACCEPTED and RECOVERED once. Rejection or
+  and unchanged quoted rent. It returns ACCEPTED and RECOVERED once. An apartment can
+  have only one accepted offer. The next acceptance returns 409
+  ACCEPTED_BY_ANOTHER_CUSTOMER, marks its offer EXPIRED and returns the journey to
+  AT_RISK, so another apartment can be offered at once. Rejection or
   valid processed expiry returns AT_RISK. These commands invoke no model.
 - GET /events/{event_id} returns the saved execution result with 200, including
   run_status=RUNNING while work continues. A RUNNING record past
@@ -225,12 +236,14 @@ endpoint accepts it, although the state model still defines LOST. Offer commands
 require offer_id; work commands take the order ID from the path and require
 expected_work_order_version. Strict schemas reject unknown fields. ACCEPT_OFFER represents explicit confirmation in the
 synthetic customer control; it is never a model tool. Expiry is a guarded explicit
-command or incoming-event policy action, not a scheduler; it cannot expire a
-still-valid offer. Reads never silently expire offers or mutate journeys.
+command, not a scheduler; it cannot expire a still-valid offer. Only a refused second
+acceptance ends one early, and expires_at then becomes that moment. Reads never silently
+expire offers or mutate journeys.
 
 Commands enforce the transitions in DATA_MODEL.md, persist an Interaction event,
 and append audit. Reject invalid/stale/expired acceptance without changing the case or
-the offer; the refused attempt is recorded. An
+the offer; the refused attempt is recorded. Only a refused second acceptance of the same
+apartment also ends its offer. An
 expiry/rejection command can separately invalidate an offer and return AT_RISK.
 Resolve requires IN_PROGRESS; close requires RESOLVED. No arbitrary PATCH-state API.
 
@@ -289,7 +302,7 @@ implemented. Never echo raw exception bodies or credential-bearing input.
 | --- | --- |
 | 403 | SCOPE_DENIED, NON_DEMO_DATASET, SUBJECT_MISMATCH for a resident/apartment mismatch |
 | 404 | RESOURCE_NOT_FOUND within authorized scope; do not reveal cross-scope existence |
-| 409 | IDEMPOTENCY_CONFLICT, STALE_VERSION, INVALID_TRANSITION, OFFER_EXPIRED, PRICE_CHANGED, INELIGIBLE_APARTMENT, WORKFLOW_MISMATCH |
+| 409 | IDEMPOTENCY_CONFLICT, STALE_VERSION, INVALID_TRANSITION, OFFER_EXPIRED, PRICE_CHANGED, INELIGIBLE_APARTMENT, ACCEPTED_BY_ANOTHER_CUSTOMER, DECLINED_BY_CUSTOMER, WORKFLOW_MISMATCH |
 | 422 | INVALID_WINDOW, INVALID_ARGUMENT; schema and size failures have no code |
 | 503 | STORAGE_UNAVAILABLE, SAFETY_ACTION_FAILED, INVALID_DATA; inspect the event before any operator-approved retry |
 
@@ -316,6 +329,10 @@ the accepted customer, journey and versions, so most tools take no arguments.
 | request_validated_offer | Leasing | apartment_id; concern: pricing, bedroom, location or preference | Mutating. Rechecks run, version and eligibility, then saves the offer and its transitions. Never accepts an offer or recovers a journey |
 | get_work_order_context | Maintenance | None | Current order ID, status, priority, escalation and details, or needs_review when no order exists. Read-only |
 | classify_maintenance | Maintenance | None | The saved deterministic classification. Read-only; cannot downgrade it |
+
+For a typed message, both leasing read tools leave out the apartment of an offer that is
+still unanswered, because a concern is a no to it. GET /journeys/{id}/alternatives still
+lists that apartment.
 
 Policy operations are called by Python before any model work, in mock and live mode.
 They are never offered to the model.

@@ -44,19 +44,25 @@ persistent synthetic property-management data through authorized tools.
 - Eligible apartments have the same property, AVAILABLE status, rent <= saved
   budget, required bedroom count, and pet compatibility when required. Money uses
   integer USD cents. No negotiation, fees, or concessions; disclose listed-rent scope.
+  An apartment that another prospect has accepted is not eligible. One that this
+  prospect has declined is eligible again only once its rent drops or a saved need changes.
 - Filter in Python, rank by rent ascending then apartment ID, and permit selection
   only from that eligible list. Recheck all constraints when creating the offer.
 - Save one OFFERED alternative per rejection event and move to ALTERNATIVE_OFFERED.
   No eligible result leaves AT_RISK with outcome NO_ELIGIBLE_ALTERNATIVE.
-- Approved offer validity: 15 minutes; an offer does not reserve inventory.
+- Approved offer validity: 15 minutes; an offer does not reserve inventory. An apartment
+  can have only one accepted offer. The next acceptance is refused, its offer ends, and
+  another apartment can be offered.
 - RECOVERED requires an explicit typed acceptance event for that valid offer,
   confirmed in the demo customer control. Recheck offer ownership, expiry, current
   availability, budget, eligibility, and current rent equal to the saved quote
   transactionally. Any price change requires a fresh offer/confirmation. Apparent acceptance in
   free text requests confirmation; model opinion alone never authorizes recovery.
-- Acceptance records recovered_at and the accepted offer; it is not a lease or
-  reservation. No other MVP recovery event exists.
-- Explicit rejection or processed expiry returns ALTERNATIVE_OFFERED to AT_RISK.
+- Acceptance records recovered_at and the accepted offer; it is not a lease. No other
+  MVP recovery event exists.
+- Explicit rejection or processed expiry returns ALTERNATIVE_OFFERED to AT_RISK. A
+  concern or a clear no in a message is also a rejection of the last offer, even after
+  that has expired. An expired offer alone is not a rejection.
   Explicitly ending the search permits LOST. No automatic LOST timeout.
 - Full state set: NEW, ACTIVE, AT_RISK, ALTERNATIVE_OFFERED, RECOVERED, LOST.
   [DATA_MODEL.md](DATA_MODEL.md) is canonical for allowed transitions.

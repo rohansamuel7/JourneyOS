@@ -132,8 +132,10 @@ write transaction rechecks versions, eligibility, and active offers before savin
 the quote, generated message, rationale, transition, and audit together.
 
 Only explicit offer commands can recover a journey. Acceptance uses processing
-time after acquiring the writer lock, rechecks the current listed rent against the
-quote, and does not reserve inventory. Rejection/processed expiry returns AT_RISK.
+time after acquiring the writer lock and rechecks the current listed rent against the
+quote. Under the same lock it checks that no other offer for this apartment has been
+accepted, so the first acceptance wins. It does not change the apartment's own record.
+Rejection/processed expiry returns AT_RISK.
 Event delivery reuses saved results, including failed responses; no automatic
 write or model retry occurs. Interrupted runs reconcile once on status inspection,
 retaining actual committed offer IDs and partial effects.

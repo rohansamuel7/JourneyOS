@@ -86,7 +86,7 @@ B explicit successful recovery, C expired acceptance, D no eligible alternatives
 E duplicate interaction. They do not rename the original MVP maintenance B/C below.
 See M3_VERIFICATION.md for actual results.
 
-Tests use the unchanged M2 seed's ACTIVE third prospect/journey as the independent
+Tests use the M2 seed's ACTIVE third prospect/journey as the independent
 starting point. The stored requirements match the shared pricing fixture; A-102 is
 the only eligible apartment. Each backend test gets its own temporary store.
 Browser tests use a separate per-run store, never the normal demo database.

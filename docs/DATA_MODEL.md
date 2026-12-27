@@ -138,7 +138,9 @@ including offer/apartment IDs and expected journey version. Failed command write
 roll back first; a separate safe rejection record reserves that event ID, so a
 later changed payload cannot repurpose it. Offer status changes preserve earlier
 rows. One OFFERED row per journey is enforced in serialized write transactions
-with a fresh active-offer guard and journey version comparison.
+with a fresh active-offer guard and journey version comparison. One ACCEPTED row per
+apartment is enforced the same way. Both are checks in the code, not constraints in the
+database.
 
 Leasing runs retain the bounded graph/context snapshot and the exact smaller
 model-copy request before awaiting the adapter. Saved decisions, limits,
@@ -185,7 +187,7 @@ persisted; actual provider usage is null because no provider is contacted.
 | NEW | ACTIVE, LOST | Recorded first engagement, or explicit end-search event |
 | ACTIVE | AT_RISK, LOST | Pricing rejection, or explicit end-search event |
 | AT_RISK | ALTERNATIVE_OFFERED, LOST | Valid offer committed, or explicit end-search |
-| ALTERNATIVE_OFFERED | RECOVERED, AT_RISK, LOST | Valid typed acceptance; rejection/processed expiry; explicit end-search |
+| ALTERNATIVE_OFFERED | RECOVERED, AT_RISK, LOST | Valid typed acceptance; rejection, processed expiry or a refused second acceptance of the apartment; explicit end-search |
 | RECOVERED, LOST | None | Terminal in MVP |
 
 A rejection received at NEW first records ACTIVE, then AT_RISK. A fresh rejection
@@ -203,7 +205,7 @@ stateDiagram-v2
     AT_RISK --> ALTERNATIVE_OFFERED: eligible offer committed
     AT_RISK --> LOST: end search
     ALTERNATIVE_OFFERED --> RECOVERED: explicit valid acceptance
-    ALTERNATIVE_OFFERED --> AT_RISK: rejection or processed expiry
+    ALTERNATIVE_OFFERED --> AT_RISK: rejection, processed expiry or apartment already accepted
     ALTERNATIVE_OFFERED --> LOST: end search
     RECOVERED --> [*]
     LOST --> [*]
@@ -211,9 +213,15 @@ stateDiagram-v2
 
 Expired OFFERED rows are invalid at read/accept time even before status cleanup.
 Reads label expiry without writing. An expired acceptance is rejected without
-changing the offer or journey. A separate EXPIRE_OFFER command or incoming-message
-policy action records EXPIRED and AT_RISK at processing time; no scheduler or
-backdated transition. Availability/rent changes never rewrite the historical quote.
+changing the offer or journey. An acceptance of an apartment that another prospect has
+already accepted is refused too. A second transaction then marks that offer EXPIRED, sets
+its expires_at to that moment and returns AT_RISK, so another apartment can be offered.
+A separate EXPIRE_OFFER command records EXPIRED and AT_RISK at processing time; no
+scheduler or backdated transition. A concern that arrives after the expiry is a no to
+that offer, so it records REJECTED, also when the offer was already marked EXPIRED. An
+EXPIRED offer for an apartment that another prospect has accepted stays as it is,
+because it can have ended with a refused acceptance. Availability/rent changes never
+rewrite the historical quote.
 Acceptance requires current rent equal to quoted_rent_cents as well as eligibility;
 even a changed rent still within budget requires a fresh offer and confirmation.
 

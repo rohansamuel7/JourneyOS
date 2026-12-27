@@ -192,7 +192,8 @@ own file and refuses to open any other, so your own records are never touched.
 ## Run the M3 leasing scenario
 
 Start the same two PowerShell scripts above; no new dependency or credential is
-needed. Choose **Leasing** in the menu. Select **Demo prospect 78LG**
+needed. These steps need a new database. One from before December 26, 2026 has an accepted
+offer for apartment 102, so nothing fits this prospect there. Choose **Leasing** in the menu. Select **Demo prospect 78LG**
 (**No offer yet**), inspect saved preferences and alternatives,
 then choose **Write down their concern** and submit a pricing rejection with
 **Create an offer**. The state remains ALTERNATIVE_OFFERED until **They accepted**
@@ -201,12 +202,14 @@ Acceptance changes the persisted cohort from 1/2 to 2/3 (displayed as "2 of 3") 
 the initial reporting window. Other KPIs continue to query the database.
 
 **They declined** and then **Yes, they declined** records REJECTED and returns
-AT_RISK without deleting the quote.
+AT_RISK without deleting the quote. The same apartment is only offered to them again once
+its rent drops or their needs change. In the starter data nothing else fits then.
 An AT_RISK journey can use an eligible alternative's create-offer control.
 Expired quotes display as expired; **Mark offer expired** explicitly processes
 expiry, and **Prepare a new offer** does so before creating another. An expired or
 stale quote cannot be accepted.
-Acceptance does not reserve inventory or execute a lease.
+Acceptance does not execute a lease. Nobody else can accept the same apartment afterwards:
+a second acceptance is refused and ends its offer.
 
 These controls mutate the normal synthetic demo and its metrics; the UI discloses
 this. The sample checks on AI performance are separate and never change these

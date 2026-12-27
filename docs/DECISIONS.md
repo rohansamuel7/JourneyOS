@@ -254,6 +254,39 @@ Approval: the user approved the design on 2026-12-23 and each finished page up t
 activity by 2026-12-24. On 2026-12-25 the user reviewed the app and approved AI
 performance, the final cleanup and with them the finished result.
 
+### D5 - One accepted offer for each apartment, and a no that counts (recorded 2026-12-26)
+
+Status: implemented on 2026-12-26. Refines P2, whose tradeoff said that an accepted offer
+does not secure inventory. Now nobody else can accept the same apartment.
+Requirement: leasing policy in PRODUCT_REQUIREMENTS.md.
+Change: an apartment can have only one accepted offer. The next acceptance is refused with
+a clear message, its offer ends, and the journey returns to AT_RISK, so that another
+apartment can be offered at once. An apartment that a customer declined is left out of
+their matches until its rent drops or one of their saved needs changes. A concern or a
+clear no in a message counts as a no to the customer's last offer, also when it comes
+after the 15 minutes. An offer that only ran out does not count as a no.
+Options: a unique index in the database, or a check inside the write step. The check was
+chosen because only one write step runs at a time, so it needs no database change.
+Rationale: two customers could accept the same apartment, and after a no the rules
+suggested the same apartment again.
+Consequences: an open offer still holds nothing, so the first acceptance wins. The needs
+from the time of the offer are compared with the current ones through the rationale saved
+with it, word for word, so its text must not change. The oldest offers have none, so for
+them only a lower rent counts. No page can change a rent or a need yet, so in practice a
+no stays a no. Before a page can change rents, an acceptance that is refused because the
+rent has changed should end its offer too. Otherwise the customer has to decline it first,
+and then a higher rent does not bring the apartment back. A no in a message is recognized
+by a short list of words, so a harmless message can count as one, and an unusual no does
+not. Then the reply says that nothing has changed. With a real model the list still
+decides about a clear no, and the model about a concern. Saved runs now carry the policy
+version leasing-v2. In the starter data the accepted offer is now for apartment 104. A
+database from before this change keeps its accepted offer for apartment 102.
+Verification: on 2026-12-26 typecheck, lint, build, all 578 backend tests and all 239
+browser tests passed, 57 of them new. The last of several independent reviews could not
+break either rule, and the problems that they found around the rules are fixed. Checked in
+Microsoft Edge only, and without live calls.
+Approval: the user asked for both rules on 2026-12-26.
+
 ## Deferred decisions and risks
 
 - Dependency versions and installed Node compatibility: implementation M1.
